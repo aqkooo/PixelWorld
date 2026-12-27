@@ -1,4 +1,5 @@
 import { economy, lastEra, priorities, modes } from "./registry/eras";
+import { powers } from "./registry/disasters";
 import { Game } from "./game";
 import { fields } from "./entities/people";
 export function save(g: Game) {
@@ -110,6 +111,26 @@ export function restore(json: string) {
     )
       invalid();
     else if (trip.mode !== undefined && !modes[trip.mode]) invalid();
+  if (d.data.hazards !== undefined) {
+    if (!Array.isArray(d.data.hazards) || d.data.hazards.length > 48) invalid();
+    g.hazards = d.data.hazards;
+    for (const h of g.hazards)
+      if (
+        ![h.id, h.x, h.y, h.start, h.hit, h.end, h.r, h.ring].every(
+          Number.isSafeInteger,
+        ) ||
+        !w.inside(h.x, h.y) ||
+        !powers[h.id] ||
+        h.r < 1 ||
+        h.r > 90 ||
+        h.ring < -1 ||
+        h.ring > h.r ||
+        h.hit <= h.start ||
+        h.end <= h.hit ||
+        h.end > g.tick + 2000
+      )
+        invalid();
+  }
   g.borders = new Map(d.data.borders);
   g.r.state = d.random;
   for (const [k, v] of d.changes)

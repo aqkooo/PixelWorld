@@ -8,6 +8,8 @@ import { nature, Point, Beast } from "./nature";
 import { line, relations } from "./registry/tools";
 import { advance } from "./industry";
 import { economy, era } from "./registry/eras";
+import { disasters, cast } from "./disasters";
+import { Hazard, powerIndex } from "./registry/disasters";
 export type House = Point & { kind: number; hp: number; level: number };
 export type Nation = {
   name: string;
@@ -56,6 +58,7 @@ export class Game {
   nations: Nation[] = [];
   tick = 0;
   animals: Beast[] = [];
+  hazards: Hazard[] = [];
   history: (Point & { tick: number; type: number; msg: string })[] = [];
   effects: (Point & { id: number; end: number })[] = [];
   trips: Trip[] = [];
@@ -197,6 +200,11 @@ export class Game {
       q = { x, y },
       id = materials.findIndex((m) => m.name === tool);
     if (!w.inside(x, y)) return;
+    const power = powerIndex(tool);
+    if (power >= 0) {
+      cast(this, power, x, y, r);
+      return;
+    }
     if (tool === "Человек" || tool === "Поселенцы") {
       const i = this.nearest(q),
         t = this.towns[i],
@@ -223,9 +231,7 @@ export class Game {
           this.relation(t.nation, i, tool === "Мир" ? 2 : 3);
       return;
     }
-    const damage = ["Метеорит", "Разлом", "Молния", "Вихрь", "Вулкан"].includes(
-      tool,
-    );
+    const damage = ["Разлом", "Молния", "Вихрь", "Вулкан"].includes(tool);
     if (damage) {
       this.log(q, 3, tool);
       this.fx(x, y, tool === "Молния" ? 2 : 0);
@@ -291,7 +297,6 @@ export class Game {
           w.write(u, v, m === 4 ? 20 : m, hAt(w, u, v), 20);
         else if (tool === "Плодородие" && this.walk(u, v))
           w.write(u, v, 4, 130, 196);
-        else if (tool === "Метеорит") w.write(u, v, d < r * r * 0.65 ? 10 : 9);
         else if (tool === "Вулкан")
           w.write(u, v, d < r * r * 0.6 || !d ? 11 : 6);
         else if (
@@ -303,10 +308,20 @@ export class Game {
           w.write(u, v, 9);
       }
   }
+  death(i: number) {
+    const p = this.p,
+      t = this.towns[p.town[i]];
+    const cell = p.grid.get((p.y[i] >> 4) * 1024 + (p.x[i] >> 4));
+    if (!cell?.delete(i)) return;
+    p.hp[i] = 0;
+    t.pop--;
+    if (t.mayor === i || this.nations[t.nation].king === i) this.succeed(t, i);
+  }
   step() {
     this.tick++;
     if (this.tick % 80 === 0) this.#paths.clear();
     const { p, w, tick } = this;
+    if (this.hazards.length) disasters(this);
     nature(w, this.r, tick, this.animals, this.fx);
     this.effects = this.effects.filter((a) => a.end > tick);
     for (let i = tick % 4; i < p.count; i += 4) {
@@ -349,10 +364,7 @@ export class Game {
       }
       if (m === 9 || m === 11 || water(m)) p.hp[i] = Math.max(0, p.hp[i] - 12);
       if (!p.hp[i]) {
-        t.pop--;
-        p.grid.get((y >> 4) * 1024 + (x >> 4))?.delete(i);
-        if (t.mayor === i || this.nations[t.nation].king === i)
-          this.succeed(t, i);
+        this.death(i);
         continue;
       }
       if (p.cargo[i] && Math.abs(x - t.x) + Math.abs(y - t.y) < 3) {

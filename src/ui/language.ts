@@ -77,6 +77,10 @@ pairs(
   "World map|Map layer|Tools|Brush radius|Volume|Slot|Events|Empty slot|World too large|Invalid file|Corrupt save|Resident|City|Neutral|Alliance|Fishers|Ship|Colonists|Army|Caravan|Fleet|Spear|Bow|Armor|Sword|Pause|Zoom in|Zoom out|Favorites|Help",
 );
 pairs("Эпохи|Стартовая эпоха", "Eras|Starting era");
+pairs(
+  "Катастрофы|Ракета|Бомба|Царь-бомба|Чёрная дыра|Метеоритный дождь|Спасатели|Эвакуация|Отменить удар|Возврат к моменту до последнего события. Продолжить?|Слишком много событий|Включите время",
+  "Disasters|Rocket|Bomb|Tsar Bomba|Black hole|Meteor shower|Rescuers|Evacuate|Undo event|Rewind the entire world to before the last event?|Too many events|Resume time",
+);
 export const english = location.hash === "#en";
 export function tr(s: string) {
   return english

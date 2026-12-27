@@ -1,10 +1,13 @@
 import { materials } from "./materials";
+import { powers } from "./disasters";
 export const tools = {
   Обзор: ["Инспектор", "Рука", "Пипетка"],
   Земля: ["Выше", "Ниже", "Сгладить", ...materials.map((m) => m.name)],
   Жизнь: [
     "Человек",
     "Поселенцы",
+    "Спасатели",
+    "Эвакуация",
     "Олень",
     "Волк",
     "Стая рыб",
@@ -12,6 +15,7 @@ export const tools = {
     "Мир",
     "Война",
   ],
+  Катастрофы: powers.map((p) => p.name),
   Силы: [
     "Дождь",
     "Засуха",

@@ -147,6 +147,10 @@ el("shape").onclick = () => {
 el("fps").onclick = () => {
   show = !show;
 };
+el("undo").onclick = () => {
+  if (confirm(tr("Возврат к моменту до последнего события. Продолжить?")))
+    send("undo");
+};
 el("fit").onclick = () => send("fit");
 for (const id of ["plus", "minus"])
   el(id).onclick = () =>
@@ -242,6 +246,7 @@ el("rename").onclick = () => {
 el("star").onclick = () => send("star");
 el("follow").onclick = () => send("follow");
 worker.onmessage = async ({ data: d }) => {
+  if (typeof d.undo === "boolean") el("undo").hidden = !d.undo;
   if (d.error) note(d.error);
   if (d.reset) {
     config = d.reset;

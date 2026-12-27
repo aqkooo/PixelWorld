@@ -41,8 +41,12 @@ let clock = new Clock(),
   prev = 0,
   revision = 0,
   zoom = 1;
+import { powerIndex, radiusFor } from "../sim/registry/disasters";
+let backup: string | undefined;
 const send = (data: object) => self.postMessage(data);
 function reset(config: WorldConfig, existing?: Game) {
+  backup = undefined;
+  send({ undo: false });
   g = existing ?? new Game(config);
   c = new Camera(g.w.c);
   c.w = base.width;
@@ -160,6 +164,21 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
   }
   if (tool === "Пипетка") {
     send({ pick: materials[g.w.read(u, v)].name });
+    return;
+  }
+  const power = powerIndex(tool);
+  if (power >= 0) {
+    if (old || !g.w.inside(u, v)) return;
+    if (g.hazards.length + (power === 5 ? 9 : 1) > 48) {
+      send({ error: "Слишком много событий" });
+      return;
+    }
+    if (power < 6) {
+      backup = g.w.changes.size <= 150000 ? save(g) : undefined;
+      send({ undo: !!backup });
+    }
+    g.brush(tool, u, v, radius);
+    if (!speed) send({ error: "Включите время" });
     return;
   }
   const a = old ? c.screenToWorld(old.x, old.y) : q;
@@ -311,6 +330,14 @@ self.onmessage = ({ data: d }) => {
         send({ card: inspect() });
         break;
       }
+      case "undo":
+        if (backup) {
+          const next = restore(backup),
+            camera = c;
+          reset(next.w.c, next);
+          c = camera;
+        }
+        break;
       case "save":
         send({ save: save(g), slot: d.slot });
         break;
@@ -352,8 +379,10 @@ function frame(now: number) {
     layer,
     mx,
     my,
-    tool === "Инспектор" || tool === "Рука" ? 0 : radius,
-    square,
+    tool === "Инспектор" || tool === "Рука"
+      ? 0
+      : radiusFor(powerIndex(tool), radius),
+    square && powerIndex(tool) < 0,
     selected,
     english,
   );

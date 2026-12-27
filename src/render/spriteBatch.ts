@@ -1,3 +1,4 @@
+import { drawHazards } from "./disasters";
 import { Game } from "../sim/game";
 import { Camera } from "./camera";
 import { clamp } from "../sim/world/world";
@@ -367,6 +368,7 @@ export function sprites(
       );
     }
   }
+  drawHazards(ctx, g, c);
   for (const a of g.effects) {
     const q = c.worldToScreen(a.x, a.y),
       t = 11 - a.end + tick;
