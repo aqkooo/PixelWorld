@@ -1,0 +1,278 @@
+import { noise } from "../math/noise";
+import { hash } from "../math/rng";
+import { materials, water } from "../registry/materials";
+export const templates = [
+  "Континенты",
+  "Архипелаг",
+  "Пангея",
+  "Внутреннее море",
+  "Холст",
+  "Атолл",
+];
+export const sizes = [512, 1024, 2048, 4096, 8192, 10000];
+export type WorldConfig = {
+  width: number;
+  height: number;
+  seed: number;
+  template: number;
+};
+export const clamp = (a: number, b = 0, c = 255) => Math.min(c, Math.max(b, a));
+export function validate(c: WorldConfig) {
+  if (
+    ![c.width, c.height].every(
+      (x) => Number.isInteger(x) && x >= 256 && x <= 10000,
+    ) ||
+    !Number.isSafeInteger(c.seed) ||
+    !Number.isInteger(c.template) ||
+    !templates[c.template]
+  )
+    throw Error("Размер 256–10000, сид и шаблон должны быть целыми");
+}
+export function biome(m: number, t: number, h: number) {
+  return water(m)
+    ? 0
+    : m === 3
+      ? 1
+      : m === 6 || m === 7
+        ? 8
+        : t < 72
+          ? h > 130
+            ? 4
+            : 5
+          : h < 69
+            ? 6
+            : h > 155
+              ? t > 170
+                ? 7
+                : 3
+              : 2;
+}
+export function samplePixel(c: WorldConfig, x: number, y: number) {
+  const { width, height, seed: s, template: k } = c,
+    u = (x / width) * 2 - 1,
+    v = (y / height) * 2 - 1,
+    d = u * u + v * v,
+    r = hash(x, y, s);
+  const f = [2, 4, 1.4, 2, 1, 3][k],
+    a = noise(u * f + 0.51, v * f + 0.3, s),
+    b = noise(u * 9, v * 9, s + 43);
+  const e = Math.round(
+    clamp(
+      k === 4
+        ? 123
+        : [
+            127 - d * 49,
+            100 - d * 20,
+            171 - d * 98,
+            57 + d * 199 - d * d * 106,
+            123,
+            139 - 223 * Math.abs(d - 0.52),
+          ][k] +
+            a * 112 +
+            b * 32 +
+            noise(u * 36, v * 36, s) * 13 +
+            (r % 5) -
+            2,
+    ),
+  );
+  const h = clamp(133 + noise(u * 3, v * 3, s + 1) * 175) | 0,
+    t = clamp(236 - Math.abs(v) * 181 - e * 0.19 + b * 42) | 0;
+  let m =
+    k === 4
+      ? 4
+      : e < 54
+        ? 0
+        : e < 82
+          ? 1
+          : e < 99
+            ? 2
+            : e < 107
+              ? 3
+              : e > 198
+                ? 7
+                : e > 168
+                  ? 6
+                  : h < 69
+                    ? 3
+                    : h + (r % 89) > 210
+                      ? 5
+                      : 4;
+  if (k !== 4) {
+    if (m === 6 && r % 9 === 0) m = r % 27 ? 12 : 13;
+    else if (m === 5 && r % 29 === 0) m = 14;
+    else if (m === 1 && r % 211 === 0) m = 18;
+  }
+  return { m, e, h, t, b: biome(m, t, h) };
+}
+export class Chunk {
+  material = new Uint8Array(65536);
+  elevation = new Uint8Array(65536);
+  biome = new Uint8Array(65536);
+  flags = new Uint8Array(65536);
+  humidity = new Uint8Array(65536);
+  temperature = new Uint8Array(65536);
+  dirtyRender = true;
+  dirtySim = false;
+  modifiedByPlayer = false;
+  hasEntities = false;
+  constructor(
+    public x: number,
+    public y: number,
+    public width: number,
+    public height: number,
+  ) {}
+}
+export const index = (x: number, y: number) => (y & 255) * 256 + (x & 255);
+export const key = (x: number, y: number) => (y >> 8) * 40 + (x >> 8);
+export class ChunkStore {
+  chunks = new Map<number, Chunk>();
+  changes = new Map<number, number>();
+  active = new Set<number>();
+  fires = new Set<number>();
+  overview: Chunk;
+  step: number;
+  // Sparse intermediate zoom levels share the terrain cache budget.
+  lod = new Map<string, Chunk>();
+  detail(x: number, y: number, stride: number) {
+    const id = [x, y, stride].join("/");
+    let tile = this.lod.get(id);
+    if (!tile) {
+      tile = this.generate(x, y, stride);
+      for (let j = 0; j < tile.height; j++)
+        for (let i = 0; i < tile.width; i++) {
+          const u = x + i * stride,
+            v = y + j * stride,
+            a = this.chunks.get(key(u, v));
+          if (!a) continue;
+          const k = index(u, v),
+            n = j * 256 + i;
+          tile.material[n] = a.material[k];
+          tile.elevation[n] = a.elevation[k];
+          tile.humidity[n] = a.humidity[k];
+          tile.biome[n] = a.biome[k];
+        }
+    }
+    this.lod.delete(id);
+    this.lod.set(id, tile);
+    if (this.lod.size > 55) this.lod.delete(this.lod.keys().next().value!);
+    return tile;
+  }
+  constructor(
+    public c: WorldConfig,
+    public limit = 64,
+  ) {
+    validate(c);
+    this.step = Math.ceil(Math.max(c.width, c.height) / 256);
+    this.overview = this.generate(0, 0, this.step);
+  }
+  generate(x: number, y: number, stride = 1) {
+    const a = new Chunk(
+      x,
+      y,
+      Math.min(256, Math.ceil((this.c.width - x) / stride)),
+      Math.min(256, Math.ceil((this.c.height - y) / stride)),
+    );
+    for (let j = 0; j < a.height; j++)
+      for (let i = 0; i < a.width; i++) {
+        const p = samplePixel(this.c, x + i * stride, y + j * stride),
+          n = j * 256 + i;
+        a.material[n] = p.m;
+        a.elevation[n] = p.e;
+        a.biome[n] = p.b;
+        a.humidity[n] = p.h;
+        a.temperature[n] = p.t;
+      }
+    return a;
+  }
+  inside(x: number, y: number) {
+    return (
+      Number.isInteger(x) &&
+      Number.isInteger(y) &&
+      x >= 0 &&
+      y >= 0 &&
+      x < this.c.width &&
+      y < this.c.height
+    );
+  }
+  getOrCreateChunk(cx: number, cy: number) {
+    if (
+      !this.inside(cx * 256, cy * 256) ||
+      !Number.isInteger(cx) ||
+      !Number.isInteger(cy)
+    )
+      throw RangeError();
+    const id = cy * 40 + cx,
+      a = this.chunks.get(id) ?? this.generate(cx * 256, cy * 256);
+    const cached = this.chunks.delete(id);
+    this.chunks.set(id, a);
+    if (cached) return a;
+    if (
+      this.chunks.size > this.limit &&
+      [...this.chunks.values()].filter(
+        (c) => !c.modifiedByPlayer && !c.hasEntities && !c.dirtySim,
+      ).length > Math.min(Math.max(1, this.limit - 1), 48)
+    )
+      for (const [k, v] of this.chunks) {
+        if (v !== a && !v.modifiedByPlayer && !v.hasEntities && !v.dirtySim) {
+          this.chunks.delete(k);
+          break;
+        }
+      }
+    return a;
+  }
+  read(x: number, y: number) {
+    if (!this.inside(x, y)) return 0;
+    return (
+      this.chunks.get(key(x, y))?.material[index(x, y)] ??
+      samplePixel(this.c, x, y).m
+    );
+  }
+  write(
+    x: number,
+    y: number,
+    m: number,
+    e?: number,
+    h?: number,
+    player = true,
+  ) {
+    if (!this.inside(x, y) || !materials[m]) return;
+    const a =
+        this.chunks.get(key(x, y)) ?? this.getOrCreateChunk(x >> 8, y >> 8),
+      n = index(x, y),
+      p = y * 10000 + x;
+    const z = clamp(e ?? materials[m].height) | 0,
+      w = clamp(h ?? a.humidity[n]) | 0;
+    const b = biome(m, samplePixel(this.c, x, y).t, w);
+    for (let stride = 2; stride < this.step; stride *= 2) {
+      const size = 256 * stride,
+        v = this.lod.get([x - (x % size), y - (y % size), stride].join("/"));
+      if (v) {
+        const i =
+          Math.floor((y - v.y) / stride) * 256 + Math.floor((x - v.x) / stride);
+        v.material[i] = m;
+        v.elevation[i] = z;
+        v.humidity[i] = w;
+        v.biome[i] = b;
+        v.dirtyRender = true;
+      }
+    }
+    for (const v of [a, this.overview]) {
+      const i =
+        v === a
+          ? n
+          : Math.floor(y / this.step) * 256 + Math.floor(x / this.step);
+      v.material[i] = m;
+      v.elevation[i] = z;
+      v.humidity[i] = w;
+      v.biome[i] = b;
+      v.flags[i] = +(m === 9 || m === 11);
+      v.dirtyRender = true;
+    }
+    a.modifiedByPlayer ||= player;
+    a.dirtySim = true;
+    this.active.add(key(x, y));
+    if (m === 9 || m === 11) this.fires.add(p);
+    else this.fires.delete(p);
+    this.changes.set(p, m + 256 * z + 65536 * w);
+  }
+}

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>PixelWorld · Атлас</title>
+  </head>
+  <body>
+    <main>
+      <canvas id="base"></canvas
+      ><canvas id="overlay" aria-label="Карта мира" tabindex="0"></canvas>
+    </main>
+    <header>
+      <b><i></i>PixelWorld</b><span id="stats"></span><span id="coords"></span
+      ><button id="fps" title="FPS">FPS</button><button id="new">＋ Мир</button
+      ><button id="archive">Архив</button><button id="lang">EN</button
+      ><button id="help">?</button>
+    </header>
+    <aside>
+      <select id="layer" aria-label="Слой карты"></select
+      ><button id="fit">⊞ Весь мир</button><button id="plus">＋</button
+      ><button id="minus">−</button>
+    </aside>
+    <section id="card" hidden>
+      <button id="close">×</button>
+      <div id="lines"></div>
+      <div id="actions">
+        <button id="star">☆</button><button id="rename">Имя</button
+        ><button id="follow">Следить</button>
+      </div>
+    </section>
+    <footer>
+      <div id="news">
+        <button id="history">Летопись</button><span id="event"></span>
+      </div>
+      <div role="toolbar" aria-label="Инструменты">
+        <nav id="groups"></nav>
+        <div id="tools"></div>
+        <div id="control">
+          <select id="radius" aria-label="Радиус кисти"></select
+          ><button id="shape">Круг</button>
+          <div id="time"></div>
+          <button id="sound">Звук</button
+          ><input
+            id="volume"
+            aria-label="Громкость"
+            type="range"
+            min="0"
+            max="100"
+            value="30"
+          />
+        </div>
+      </div>
+    </footer>
+    <dialog id="world">
+      <form id="form">
+        <h2>Новый мир</h2>
+        <label>Размер<select id="preset"></select></label
+        ><label
+          >Ширина<input
+            id="width"
+            type="number"
+            min="256"
+            max="10000"
+            required /></label
+        ><label
+          >Высота<input
+            id="height"
+            type="number"
+            min="256"
+            max="10000"
+            required /></label
+        ><label
+          >Сид<input id="seed" type="number" required /><button
+            id="dice"
+            type="button"
+          >
+            ⚄
+          </button></label
+        ><label>Ландшафт<select id="template"></select></label>
+        <p>Несохранённые изменения будут потеряны.</p>
+        <button type="button" data-close>Назад</button
+        ><button class="on">Создать</button>
+      </form>
+    </dialog>
+    <dialog id="files">
+      <h2>Архив миров</h2>
+      <select id="slot" aria-label="Слот"></select
+      ><button id="save">Записать</button><button id="load">Загрузить</button>
+      <hr />
+      <button id="export">Экспорт .pxw</button
+      ><button id="import">Импорт</button
+      ><input id="file" hidden type="file" accept=".pxw" />
+      <p>Загрузка заменяет открытый мир.</p>
+      <button data-close>Закрыть</button>
+    </dialog>
+    <dialog id="journal">
+      <h2>Летопись</h2>
+      <select id="filter" aria-label="События"></select
+      ><button data-close>Закрыть</button>
+      <article></article>
+    </dialog>
+    <dialog id="guide">
+      <h2>Полевой справочник</h2>
+      <p>
+        Колесо и щипок меняют масштаб. Перемещайте карту правой кнопкой,
+        пробелом с мышью, стрелками или рукой.
+      </p>
+      <p>
+        Поставьте поселенцев на луг и ускорьте время. Выберите инспектор и
+        нажмите на жителя. Для обзора границ смените слой карты.
+      </p>
+      <p>
+        Мир и война меняют отношения ближайшего королевства со всеми остальными.
+        Архив хранит три мира в этом браузере.
+      </p>
+      <button data-close>Понятно</button>
+    </dialog>
+    <output hidden></output>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
