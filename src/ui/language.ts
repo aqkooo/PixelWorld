@@ -76,6 +76,7 @@ pairs(
   "Карта мира|Слой карты|Инструменты|Радиус кисти|Громкость|Слот|События|Пустой слот|Слишком большой мир|Неверный файл|Повреждённое сохранение|Житель|Город|Нейтралитет|Союз|Рыбаки|Корабль|Колонисты|Армия|Караван|Флот|Копьё|Лук|Броня|Меч|Пауза|Увеличить|Уменьшить|Избранное|Справка",
   "World map|Map layer|Tools|Brush radius|Volume|Slot|Events|Empty slot|World too large|Invalid file|Corrupt save|Resident|City|Neutral|Alliance|Fishers|Ship|Colonists|Army|Caravan|Fleet|Spear|Bow|Armor|Sword|Pause|Zoom in|Zoom out|Favorites|Help",
 );
+pairs("Эпохи|Стартовая эпоха", "Eras|Starting era");
 export const english = location.hash === "#en";
 export function tr(s: string) {
   return english

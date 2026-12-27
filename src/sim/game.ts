@@ -6,6 +6,8 @@ import { Random, hash } from "./math/rng";
 import { People } from "./entities/people";
 import { nature, Point, Beast } from "./nature";
 import { line, relations } from "./registry/tools";
+import { advance } from "./industry";
+import { economy, era } from "./registry/eras";
 export type House = Point & { kind: number; hp: number; level: number };
 export type Nation = {
   name: string;
@@ -13,6 +15,9 @@ export type Nation = {
   king: number;
   culture: number;
   knowledge: number;
+  policy: number;
+  tax: number;
+  satellite: boolean;
   gold: number;
   star: boolean;
 };
@@ -21,6 +26,7 @@ export type Town = Point & {
   nation: number;
   pop: number;
   stock: number[];
+  economy: ReturnType<typeof economy>;
   houses: House[];
   mayor: number;
   loyalty: number;
@@ -36,6 +42,8 @@ export type Trip = Point & {
   route: Point[];
   round?: number;
   weapon?: number;
+  mode?: number;
+  freight?: "chips" | "oil" | "coal";
 };
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const territory = (x: number, y: number) => (y >> 3) * 2048 + (x >> 3);
@@ -98,7 +106,8 @@ export class Game {
         )
           return true;
         if (v === 3 && trip.kind.includes("Караван")) {
-          from.stock[0] += trip.power;
+          if (trip.freight) from.economy[trip.freight] += trip.power;
+          else from.stock[0] += trip.power;
           return false;
         }
         return v === 3 || !trip.kind.includes("Армия");
@@ -136,7 +145,10 @@ export class Game {
         color: "hsl(" + ((n * 137 + 22) % 360) + " 86% 62%)",
         king: this.p.count,
         culture: hash(n, x, y) % 3,
-        knowledge: 0,
+        knowledge: (this.w.c.startEra ?? 0) * 100,
+        policy: 0,
+        tax: 1,
+        satellite: false,
         gold: 0,
         star: false,
       });
@@ -146,6 +158,7 @@ export class Game {
       nation: n,
       name,
       pop: count,
+      economy: economy(),
       stock: [count * 8, 8, 4, 0, 0, 0],
       houses: [{ x, y, kind: 0, hp: 100, level: 1 }],
       mayor: this.p.count,
@@ -224,7 +237,12 @@ export class Game {
         p.sick[i] = 0;
       }
       if (tool === "Чума") p.sick[i] = 1;
-      if (damage) p.hp[i] = Math.max(1, p.hp[i] - 60);
+      if (damage)
+        p.hp[i] = Math.max(
+          1,
+          p.hp[i] -
+            (this.nations[this.towns[p.town[i]].nation].satellite ? 32 : 60),
+        );
       if (tool === "Вихрь" && this.walk(x, y)) p.move(i, x, y);
     });
     if (damage)
@@ -310,6 +328,10 @@ export class Game {
           }
         }
         p.age[i]++;
+        if (t.economy.smog > 65 && this.r.next() < 0.18)
+          p.hp[i] = Math.max(1, p.hp[i] - 5);
+        if (t.economy.health >= 40 && !p.sick[i] && p.hp[i] > 1)
+          p.hp[i] = Math.min(100, p.hp[i] + 3);
         p.hunger[i] += 5;
         if (s[0] > 0) {
           s[0]--;
@@ -317,17 +339,13 @@ export class Game {
         }
         if (p.age[i] === 120 && trait !== 7 && this.r.next() < 0.25)
           p.trait[i] = p.job[i] === 6 ? 4 : 1;
-        if (p.sick[i] && this.r.next() < 0.3)
+        if (p.sick[i] && this.r.next() < 0.3 * (1 - t.economy.health / 100))
           p.near(x, y, 2, (j) => (p.sick[j] = 1));
-        if (
-          p.sick[i] &&
-          this.nations[t.nation].knowledge >= 700 &&
-          this.r.next() < 0.25
-        )
-          p.sick[i] = 0;
+        if (p.sick[i] && this.r.next() < t.economy.health / 100) p.sick[i] = 0;
         if (p.hp[i] <= 1 || p.hunger[i] > 25 || p.sick[i])
           p.hp[i] = Math.max(0, p.hp[i] - 10);
-        if (p.age[i] > (trait === 5 ? 600 : 360)) p.hp[i] = 0;
+        if (p.age[i] > (trait === 5 ? 600 : 360) + t.economy.health)
+          p.hp[i] = 0;
       }
       if (m === 9 || m === 11 || water(m)) p.hp[i] = Math.max(0, p.hp[i] - 12);
       if (!p.hp[i]) {
@@ -338,7 +356,9 @@ export class Game {
         continue;
       }
       if (p.cargo[i] && Math.abs(x - t.x) + Math.abs(y - t.y) < 3) {
-        s[p.cargo[i] - 1] += trait === 0 || trait >= 6 ? 5 : 3;
+        s[p.cargo[i] - 1] +=
+          (trait === 0 || trait >= 6 ? 5 : 3) +
+          (p.job[i] === 2 && this.nations[t.nation].knowledge >= 300 ? 2 : 0);
         p.cargo[i] = 0;
       }
       if (!p.cargo[i] && x === p.targetX[i] && y === p.targetY[i]) {
@@ -403,6 +423,7 @@ export class Game {
         }
       }
     }
+    if (tick % 20 === 0) advance(this);
     if (tick % 20 === 0)
       this.towns.forEach((t, i) => {
         if (t.pop) this.manage(t, i);
@@ -432,15 +453,14 @@ export class Game {
       s = t.stock,
       k = this.p.trait[n.king],
       w = this.w;
-    n.knowledge = Math.min(
-      799,
-      n.knowledge + 5 + (k === 1 ? 4 : 0) + n.culture,
-    );
-    const level = Math.floor(n.knowledge / 100);
+    const level = era(n.knowledge);
     t.houses = t.houses.filter((b) => {
       if (w.read(b.x, b.y) === 9 || !this.walk(b.x, b.y)) b.hp -= 40;
       if (b.hp <= 0) return false;
-      if (b.kind === 2) s[0] += t.culture === 0 ? 12 : 8;
+      if (b.kind === 2)
+        s[0] +=
+          level === 0 ? 2 : (t.culture === 0 ? 12 : 8) + (level >= 5 ? 4 : 0);
+      if (level === 0 && b.kind === 0) s[0] += 3;
       if (b.kind === 8) s[0] += t.culture === 2 ? 10 : 6;
       if (this.tick % 200 === 0) {
         b.hp -= 2;
@@ -448,7 +468,7 @@ export class Game {
           b.hp = 100;
           s[1] -= 2;
         }
-        if (s[2] > 4 && b.level < 3) {
+        if (level >= b.level && s[2] > 4 && b.level < 3) {
           b.level++;
           s[2] -= 4;
           b.hp = 100;
@@ -458,15 +478,23 @@ export class Game {
       return true;
     });
     if (!t.houses.length && !this.walk(t.x, t.y)) return;
-    if (s[1] >= 4 && s[2] >= 2 && t.houses.length < Math.min(40, t.pop + 2)) {
-      const a = t.houses.length,
+    const standard = t.houses.filter((h) => h.kind < 11 && h.kind !== 8);
+    if (s[1] >= 4 && s[2] >= 2 && standard.length < Math.min(40, t.pop + 2)) {
+      const a = standard.length,
         theta = a * 2.4 + this.tick * 0.003,
         d = 3 + 2 * Math.sqrt(a);
       let x = t.x + Math.round(Math.cos(theta) * d),
         y = t.y + Math.round(Math.sin(theta) * d),
-        kind = a < 8 ? a : a % 4 === 2 ? 2 : 1;
+        kind =
+          [0, 1, 2, 3, 4, 5, 6, 7].find(
+            (k) =>
+              !standard.some(
+                (h) => h.kind === k || (k === 1 && [9, 10].includes(h.kind)),
+              ) &&
+              (k !== 2 || level >= 1),
+          ) ?? (a % 4 === 2 && level >= 1 ? 2 : 1);
       if (t.port && !t.houses.some((b) => b.kind === 8)) t.port = undefined;
-      if (level >= 4 && !t.port) {
+      if (level >= 4 && !t.port && a >= 4) {
         for (let j = 0; j < 100; j++) {
           const u = t.x + Math.round(Math.cos(j) * j * 0.25),
             v = t.y + Math.round(Math.sin(j) * j * 0.25);
@@ -493,18 +521,19 @@ export class Game {
       }
     }
     if (t.culture === 1 && this.tick % 100 === 0) s[2]++;
-    if (s[3] && s[1] && t.pop >= 5) {
+    if (level >= 2 && s[3] && s[1] && t.pop >= 5) {
       s[3]--;
       s[1]--;
       s[5]++;
     }
     if (
       t.houses.some((b) => b.kind === 6) &&
-      s[5] > 0 &&
+      (level < 2 ? s[1] > 2 : s[5] > 0) &&
       t.soldiers < Math.ceil(t.pop / 5)
     ) {
       t.soldiers++;
-      s[5]--;
+      if (level < 2) s[1] -= 2;
+      else s[5]--;
     }
     if (s[4]) {
       s[4]--;
@@ -559,7 +588,9 @@ export class Game {
       t.culture = n.culture;
     if (this.tick % 100) return;
     const peers = this.towns.filter((a) => a.nation === t.nation && a.pop);
-    if (peers.length > 4 && peers[0] !== t) t.loyalty -= k === 2 ? 9 : 4;
+    if (peers.length > 4 && peers[0] !== t)
+      t.loyalty -= k === 2 ? 9 : n.knowledge >= 1200 ? 2 : 4;
+    if (peers.length === 1) t.loyalty = Math.max(10, t.loyalty);
     if (t.loyalty <= 0) {
       t.nation = this.nations.length;
       this.nations.push({
@@ -629,7 +660,11 @@ export class Game {
     const rel = this.relation(t.nation, other.nation),
       war = rel === 3;
     if (rel === 2 && n !== b && n.knowledge > b.knowledge)
-      b.knowledge += Math.min(3, n.knowledge - b.knowledge);
+      b.knowledge += Math.min(
+        t.economy.signal ? 15 : 3,
+        n.knowledge - b.knowledge,
+        99 - (b.knowledge % 100),
+      );
     if (
       !rel ||
       this.trips.some((a) => a.source === i && a.target === j) ||
@@ -637,11 +672,36 @@ export class Game {
       (!war && s[0] < 12)
     )
       return;
-    const route = findPath(w, t, other, !!t.port);
+    const airport = (city: Town) =>
+      city.houses.some((h) => h.kind === 14) && city.economy.power > 0;
+    const fly =
+      !war && level >= 11 && airport(t) && airport(other) && t.economy.oil >= 2;
+    const route: Point[] = fly ? [] : findPath(w, t, other, !!t.port);
+    if (fly) line(other.x, other.y, t.x, t.y, (x, y) => route.push({ x, y }));
     if (!route.length) return;
-    const sea = route.some((q) => water(w.read(q.x, q.y)));
+    const sea = !fly && route.some((q) => water(w.read(q.x, q.y)));
+    const mode = fly
+      ? 3
+      : sea || war
+        ? 0
+        : level >= 10 && t.economy.oil
+          ? 2
+          : level >= 8 && t.economy.coal
+            ? 1
+            : 0;
+    if (mode === 3) t.economy.oil -= 2;
+    if (mode === 2) t.economy.oil--;
+    if (mode === 1) t.economy.coal--;
     const squad = Math.min(t.soldiers, Math.ceil(t.pop / 8));
-    if (war) t.soldiers -= squad;
+    const freight =
+      !war && level >= 8
+        ? (["chips", "oil", "coal"] as const).find(
+            (resource) =>
+              t.economy[resource] >= 20 && other.economy[resource] < 10,
+          )
+        : undefined;
+    if (freight) t.economy[freight] -= 10;
+    else if (war) t.soldiers -= squad;
     else s[0] -= 10;
     this.trips.push({
       x: t.x,
@@ -650,6 +710,8 @@ export class Game {
       target: j,
       kind: (sea ? "Флот · " : "") + (war ? "Армия" : "Караван"),
       power: war ? squad + level : 10,
+      mode,
+      freight,
       weapon: war ? Math.min(3, level) : undefined,
       route,
     });
@@ -658,21 +720,29 @@ export class Game {
     this.trips = this.trips.filter((a) => {
       const t = this.towns[a.source],
         b = this.towns[a.target],
-        q = a.route.pop();
-      if (q) {
-        const m = this.w.read(q.x, q.y);
-        if (
-          !materials[m].walk &&
-          !(
-            water(m) &&
-            (a.kind.includes("Флот") ||
-              a.kind === "Корабль" ||
-              a.kind === "Рыбаки")
+        boost =
+          [1, 4, 6, 14][a.mode ?? 0] +
+          (a.kind.includes("Караван")
+            ? +(this.nations[t.nation].knowledge >= 600) + t.economy.ai * 2
+            : 0);
+      if (a.route.length) {
+        for (let step = 0; step < boost && a.route.length; step++) {
+          const q = a.route.pop()!;
+          const m = this.w.read(q.x, q.y);
+          if (
+            a.mode !== 3 &&
+            !materials[m].walk &&
+            !(
+              water(m) &&
+              (a.kind.includes("Флот") ||
+                a.kind === "Корабль" ||
+                a.kind === "Рыбаки")
+            )
           )
-        )
-          return false;
-        a.x = q.x;
-        a.y = q.y;
+            return false;
+          a.x = q.x;
+          a.y = q.y;
+        }
         return true;
       }
       if (!b) {
@@ -687,7 +757,10 @@ export class Game {
         if (this.relation(t.nation, b.nation) !== 3) return false;
         this.fx(a.x, a.y, 0);
         const defense =
-          b.soldiers + b.pop / 12 + this.nations[b.nation].knowledge / 130;
+          (this.nations[b.nation].knowledge >= 500 ? 2 : 0) +
+          b.soldiers +
+          b.pop / 12 +
+          this.nations[b.nation].knowledge / 130;
         a.round = (a.round ?? 0) + 1;
         if (a.round < 7) {
           if (this.r.next() * (a.power + defense) < defense) a.power--;
@@ -710,8 +783,9 @@ export class Game {
           this.log(b, 2, "Захвачен " + b.name);
         } else if (b.houses.length > 1) b.houses.pop();
       } else {
-        b.stock[0] += a.power;
-        this.nations[t.nation].gold++;
+        if (a.freight) b.economy[a.freight] += a.power;
+        else b.stock[0] += a.power;
+        this.nations[t.nation].gold += a.freight ? 3 : 1;
         this.log(b, 4, t.name + " → " + b.name);
       }
       return false;

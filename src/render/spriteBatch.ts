@@ -104,6 +104,89 @@ export function sprites(
       for (const b of t.houses) {
         const { x, y } = c.worldToScreen(b.x, b.y);
         if (x < -80 || x > w + 80 || y < -80 || y > h + 80) continue;
+        if (b.kind >= 11) {
+          const k = b.kind - 11;
+          const block = (
+            i: number,
+            j: number,
+            u: number,
+            v: number,
+            color: string,
+          ) => rect(x + i * s, y + j * s, u * s, v * s, color);
+          const metal = "#43516b",
+            white = "#e4e6db",
+            lit = t.economy.power ? "#ffdc73" : "#506178";
+          block(-5, 0, 11, 2, "#233646");
+          if (k === 7) {
+            block(-1, -4, 2, 5, metal);
+            for (let i = -5; i < 5; i += 3)
+              for (let j = -6; j < 0; j += 3) {
+                block(i, j, 3, 3, "#8dd3eb");
+                block(i, j, 2, 2, "#305caa");
+              }
+          } else if (k === 4) {
+            block(-2, -8, 4, 8, white);
+            block(-1, -11, 2, 3, "#e65844");
+            block(-3, -3, 6, 3, "#ca5032");
+            block(-1, -7, 2, 2, metal);
+          } else if (k === 6) {
+            block(0, -10, 1, 11, metal);
+            block(-2, -6, 5, 1, white);
+            block(-1, -11, 3, 2, tick % 12 < 6 ? "#ff5753" : white);
+          } else {
+            const h = k === 8 ? 12 : k === 3 ? 9 : 6;
+            block(-5, -h, 10, h, metal);
+            block(
+              -4,
+              -h,
+              8,
+              h,
+              [
+                "#af6c53",
+                "#788391",
+                "#c49657",
+                "#a5c9cc",
+                "#fff",
+                "#7b7fba",
+                "#fff",
+                "#fff",
+                "#2b5480",
+              ][k],
+            );
+            block(-5, -h - 1, 10, 2, white);
+            for (let i = -3; i <= 3; i += 3)
+              for (let j = 2; j < h; j += 3)
+                block(i, -j, 2, 1, k === 8 && t.economy.ai ? "#58fff4" : lit);
+            if (k < 2) {
+              block(2, -11, 2, 6, "#804640");
+              block(2, -10, 2, 1, white);
+              if (t.economy.smog > 4)
+                block(
+                  2 + (tick % 7) * 0.4,
+                  -12 - (tick % 7),
+                  2,
+                  2,
+                  "#cbd1ce99",
+                );
+            }
+            if (k === 3) block(-6, -10, 12, 2, "#3f7491");
+          }
+          continue;
+        }
+        if (b.kind === 10 && g.nations[t.nation].knowledge >= 900) {
+          rect(x - 3 * s, y - 10 * s, 7 * s, 12 * s, "#495b73");
+          rect(x - 3 * s, y - 11 * s, 7 * s, s, "#d4dce0");
+          for (let j = 2; j < 10; j += 3)
+            for (let i = -2; i < 4; i += 3)
+              rect(
+                x + i * s,
+                y - j * s,
+                2 * s,
+                s,
+                t.economy.power ? "#ffe38a" : "#92a9bb",
+              );
+          continue;
+        }
         if (!b.kind) {
           rect(x - 2 * s, y, 4 * s, 2 * s, "#693e31");
           rect(x - s, y - 3 * s, s * 2, s * 3, "#f94622");
@@ -206,6 +289,26 @@ export function sprites(
     const { x, y } = c.worldToScreen(a.x, a.y),
       boat =
         a.kind.includes("Флот") || a.kind === "Корабль" || a.kind === "Рыбаки";
+    if ("mode" in a && a.mode) {
+      if (a.mode === 3) {
+        rect(x - 6 * s, y - s, 12 * s, 2 * s, "#f4f6ec");
+        rect(x - s, y - 5 * s, 2 * s, 10 * s, "#ebf1ed");
+        rect(x - 5 * s, y - 2 * s, s, 4 * s, "#eb5441");
+      } else {
+        rect(
+          x - 4 * s,
+          y - 2 * s,
+          8 * s,
+          4 * s,
+          a.mode === 1 ? "#264b60" : "#ffbc4e",
+        );
+        rect(x + 2 * s, y - s, 2 * s, s, "#beeaea");
+        for (const i of [-3, 2])
+          rect(x + i * s, y + s, 2 * s, 2 * s, "#1e2734");
+        if (a.mode === 1) rect(x - 10 * s, y - 2 * s, 5 * s, 4 * s, "#933e35");
+      }
+      continue;
+    }
     rect(
       x - 2 * s,
       y,

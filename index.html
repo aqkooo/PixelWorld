@@ -31,7 +31,8 @@
     </section>
     <footer>
       <div id="news">
-        <button id="history">Летопись</button><span id="event"></span>
+        <button id="timeline">Эпохи</button
+        ><button id="history">Летопись</button><span id="event"></span>
       </div>
       <div role="toolbar" aria-label="Инструменты">
         <nav id="groups"></nav>
@@ -52,6 +53,21 @@
         </div>
       </div>
     </footer>
+    <dialog id="ages">
+      <div class="title">
+        <h2 id="ageTitle"></h2>
+        <button data-close>×</button>
+      </div>
+      <div id="realmControls">
+        <select id="realm"></select
+        ><button id="locate">↗</button
+        ><select id="policy"></select>
+      </div>
+      <select id="tax"></select>
+      <div id="metrics"></div>
+      <progress id="science" max="100"></progress>
+      <div id="road"></div>
+    </dialog>
     <dialog id="world">
       <form id="form">
         <h2>Новый мир</h2>
@@ -78,6 +94,7 @@
             ⚄
           </button></label
         ><label>Ландшафт<select id="template"></select></label>
+        <label>Стартовая эпоха<select id="startEra"></select></label>
         <p>Несохранённые изменения будут потеряны.</p>
         <button type="button" data-close>Назад</button
         ><button class="on">Создать</button>

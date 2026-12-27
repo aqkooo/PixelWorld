@@ -1,0 +1,199 @@
+import type { Game, Town } from "./game";
+import { era, facilities, lastEra, government } from "./registry/eras";
+import { clamp } from "./world/world";
+export function develop(g: Game, t: Town) {
+  const n = g.nations[t.nation],
+    s = t.stock,
+    e = t.economy,
+    age = era(n.knowledge);
+  const funded = n.gold > 0 || age < 4;
+  if (n.policy && funded && age >= 4) n.gold--;
+  const production = n.policy === 2 && funded,
+    green = n.policy === 3 && funded,
+    science = n.policy === 1 && funded,
+    care = n.policy === 4 && funded;
+  const plants = new Set(
+    t.houses
+      .filter((b) => b.hp > 0 && g.walk(b.x, b.y))
+      .map((b) => b.kind - 11),
+  );
+  const works = (i: number) => age >= 8 + i && plants.has(i);
+  if (age >= 8 && s[1] >= 3 && s[2] >= 2) {
+    const missing = facilities.findIndex(
+      (_, i) => age >= 8 + i && !plants.has(i),
+    );
+    if (missing >= 0)
+      for (let j = 0; j < 20; j++) {
+        const angle = (g.tick / 20 + j) * 2.4,
+          r = 9 + (j % 6),
+          x = t.x + Math.round(Math.cos(angle) * r),
+          y = t.y + Math.round(Math.sin(angle) * r);
+        if (
+          !g.walk(x, y) ||
+          t.houses.some((b) => Math.hypot(b.x - x, b.y - y) < 3)
+        )
+          continue;
+        t.houses.push({ x, y, kind: 11 + missing, hp: 100, level: 1 });
+        s[1] -= 3;
+        s[2] -= 2;
+        plants.add(missing);
+        break;
+      }
+  }
+  const labor = Math.min(6, Math.ceil(t.pop / 10));
+  e.power = works(7) ? (green ? 22 : 15) : 0;
+  if (age >= 8) e.coal = Math.min(100, e.coal + labor + (production ? 3 : 0));
+  if (works(2)) e.oil = Math.min(100, e.oil + labor);
+  if (works(1) && e.power < 12 && e.coal >= 2) {
+    e.coal -= 2;
+    e.power += 14;
+    e.smog += green ? 1 : 3;
+  }
+  if (works(0) && s[3] > 0 && (e.power >= 2 || e.coal > 0)) {
+    if (e.power >= 2) e.power -= 2;
+    else {
+      e.coal--;
+      e.smog += 3;
+    }
+    s[3]--;
+    s[5] += production ? 5 : 3;
+    e.smog += production ? 3 : 1;
+  }
+  if (works(2) && e.oil && s[0] < t.pop * 20) {
+    e.oil--;
+    s[0] += labor * 3;
+  }
+  if (works(4) && e.power >= 1) {
+    e.power--;
+    if (!n.satellite && s[5] >= 5 && n.gold >= 5) {
+      n.satellite = true;
+      n.gold -= 5;
+      s[5] -= 5;
+      g.log(t, 5, n.name + " · 🛰");
+    }
+  }
+  if (n.satellite) s[0] += labor;
+  if (works(5) && e.power >= 2 && s[2] >= 1 && e.chips < 80) {
+    s[2]--;
+    e.power -= 2;
+    e.chips += 3;
+  }
+  if (age >= 13 && e.chips && works(0) && e.power >= 1) {
+    e.power--;
+    s[5] += 2;
+  }
+  e.signal = +(works(6) && e.power >= 1);
+  if (e.signal) {
+    e.power--;
+    n.gold += labor;
+  }
+  e.ai = +(works(8) && e.power >= 4 && e.chips > 0);
+  if (e.ai) {
+    e.power -= 4;
+    e.chips--;
+    s[5] += 3;
+    s[0] += labor * 2;
+  }
+  e.smog = clamp(e.smog - (green ? 8 : works(7) ? 5 : 1), 0, 100);
+  e.health =
+    (age >= 7 ? 18 : 0) +
+    (age >= 9 && e.power ? 22 : 0) +
+    (care ? 20 : 0) +
+    e.ai * 18;
+  if (g.tick % 100 === 0) {
+    if (age >= 4) {
+      const taxable = Math.min(s[5], n.tax + 1);
+      s[5] -= taxable;
+      n.gold += taxable * (age >= 6 ? 2 : 1);
+      e.literacy = clamp(
+        e.literacy + 1 + Number(age >= 6) + Number(science) * 3 + e.signal * 2,
+        0,
+        100,
+      );
+    }
+    const satisfied = s[0] > t.pop && e.smog < 65;
+    e.approval = clamp(
+      e.approval +
+        (satisfied ? 1 : -3) +
+        (age >= 4 ? (1 - n.tax) * 2 : 0) +
+        (care ? 1 : 0),
+      0,
+      100,
+    );
+    t.loyalty = clamp(
+      t.loyalty +
+        (e.approval < 35 ? -6 : e.approval >= 70 ? 2 : 0) +
+        (e.smog > 70 ? -3 : 0),
+      0,
+      100,
+    );
+    if (
+      electionDue(g, t) &&
+      e.approval < 55 &&
+      g.towns.find((city) => city.nation === t.nation && city.pop) === t
+    ) {
+      let candidate = t.mayor;
+      if (candidate === n.king) {
+        for (let i = 0; i < g.p.count; i++)
+          if (
+            g.p.hp[i] &&
+            g.towns[g.p.town[i]].nation === t.nation &&
+            i !== n.king
+          ) {
+            candidate = i;
+            break;
+          }
+      }
+      if (n.king !== candidate && g.p.hp[candidate]) {
+        n.king = candidate;
+        g.log(t, 1, n.name + " · " + g.p.name(candidate));
+        e.approval = 60;
+      }
+    }
+  }
+  const bonus =
+    (science ? 4 : 0) +
+    (age >= 4 ? 1 : 0) +
+    (age >= 6 ? 1 : 0) +
+    (age >= 7 ? 1 : 0) +
+    e.signal * 2 +
+    (e.chips ? 1 : 0);
+  const gain =
+    6 +
+    Math.floor(e.literacy / 40) +
+    (g.p.trait[n.king] === 1 ? 3 : 0) +
+    n.culture +
+    bonus;
+  return Math.max(1, Math.floor((gain * (s[0] ? 1 : 0.5)) / (1 + age * 0.12)));
+}
+function electionDue(g: Game, t: Town) {
+  return (
+    g.tick % 600 === 0 && government(era(g.nations[t.nation].knowledge)) >= 2
+  );
+}
+export function advance(g: Game) {
+  const research = new Map<
+    number,
+    { town: Town; points: number; count: number }
+  >();
+  for (const t of g.towns)
+    if (t.pop) {
+      const points = develop(g, t),
+        a = research.get(t.nation);
+      if (!a) research.set(t.nation, { town: t, points, count: 1 });
+      else {
+        a.points = Math.max(a.points, points);
+        a.count++;
+      }
+    }
+  for (const [id, a] of research) {
+    const n = g.nations[id],
+      before = era(n.knowledge);
+    n.knowledge = Math.min(
+      lastEra * 100,
+      n.knowledge + a.points + Math.min(3, a.count - 1),
+    );
+    if (era(n.knowledge) > before)
+      g.log(a.town, 5, n.name + " · " + era(n.knowledge));
+  }
+}

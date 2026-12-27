@@ -1,6 +1,7 @@
 import { noise } from "../math/noise";
 import { hash } from "../math/rng";
 import { materials, water } from "../registry/materials";
+import { lastEra } from "../registry/eras";
 export const templates = [
   "Континенты",
   "Архипелаг",
@@ -15,6 +16,7 @@ export type WorldConfig = {
   height: number;
   seed: number;
   template: number;
+  startEra?: number;
 };
 export const clamp = (a: number, b = 0, c = 255) => Math.min(c, Math.max(b, a));
 export function validate(c: WorldConfig) {
@@ -24,7 +26,10 @@ export function validate(c: WorldConfig) {
     ) ||
     !Number.isSafeInteger(c.seed) ||
     !Number.isInteger(c.template) ||
-    !templates[c.template]
+    !templates[c.template] ||
+    !Number.isInteger(c.startEra ?? 0) ||
+    (c.startEra ?? 0) < 0 ||
+    (c.startEra ?? 0) > lastEra
   )
     throw Error("Размер 256–10000, сид и шаблон должны быть целыми");
 }

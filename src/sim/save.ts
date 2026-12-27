@@ -1,9 +1,10 @@
+import { economy, lastEra, priorities, modes } from "./registry/eras";
 import { Game } from "./game";
 import { fields } from "./entities/people";
 export function save(g: Game) {
   const { w, p, r, ...data } = g;
   return JSON.stringify({
-    version: 1,
+    version: 2,
     c: w.c,
     random: r.state,
     data: { ...data, borders: [...g.borders] },
@@ -20,7 +21,7 @@ export function save(g: Game) {
 export function restore(json: string) {
   const d = JSON.parse(json);
   if (
-    d.version !== 1 ||
+    ![1, 2].includes(d.version) ||
     !Array.isArray(d.people?.x) ||
     d.people.x.length > 65536 ||
     !Array.isArray(d.changes) ||
@@ -73,6 +74,42 @@ export function restore(json: string) {
     if (typeof d.data[k] !== typeof g[k]) throw Error(k);
     Object.assign(g, { [k]: d.data[k] });
   }
+  if (d.version === 1) {
+    for (const n of g.nations) {
+      n.policy = 0;
+      n.tax = 1;
+      n.satellite = false;
+    }
+    for (const t of g.towns) t.economy = economy();
+  }
+  for (const t of g.towns)
+    if (
+      !t.economy ||
+      Object.keys(economy()).some(
+        (k) =>
+          !Number.isFinite(t.economy[k as keyof typeof t.economy]) ||
+          t.economy[k as keyof typeof t.economy] < 0,
+      )
+    )
+      invalid();
+  for (const n of g.nations)
+    if (
+      !Number.isInteger(n.knowledge) ||
+      n.knowledge < 0 ||
+      n.knowledge > lastEra * 100 ||
+      ![0, 1, 2].includes(n.tax) ||
+      !Number.isInteger(n.policy) ||
+      !priorities[n.policy] ||
+      typeof n.satellite !== "boolean"
+    )
+      invalid();
+  for (const trip of g.trips)
+    if (
+      trip.freight !== undefined &&
+      !["chips", "oil", "coal"].includes(trip.freight)
+    )
+      invalid();
+    else if (trip.mode !== undefined && !modes[trip.mode]) invalid();
   g.borders = new Map(d.data.borders);
   g.r.state = d.random;
   for (const [k, v] of d.changes)

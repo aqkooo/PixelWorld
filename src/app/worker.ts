@@ -1,18 +1,12 @@
 import { stress, memory } from "../sim/stress";
+import { eras, era, facilities, priorities, modes } from "../sim/registry/eras";
 import { arms } from "../sim/registry/fleet";
 import { Game, dist } from "../sim/game";
 import { save, restore } from "../sim/save";
 import { samplePixel, key, index, WorldConfig } from "../sim/world/world";
 import { materials } from "../sim/registry/materials";
 import { biomes } from "../sim/registry/biomes";
-import {
-  jobs,
-  traits,
-  cultures,
-  tech,
-  line,
-  buildings,
-} from "../sim/registry/tools";
+import { jobs, traits, cultures, line, buildings } from "../sim/registry/tools";
 import { Camera } from "../render/camera";
 import {
   WorldRenderer,
@@ -83,7 +77,9 @@ function inspect() {
     const house = t.houses.find((h) => dist(h, { x, y }) <= 2);
     if (house)
       lines.push(
-        buildings[house.kind] +
+        (buildings[house.kind] ??
+          facilities[house.kind - 11]?.[+english] ??
+          "?") +
           " · ур. " +
           house.level +
           " · " +
@@ -103,7 +99,7 @@ function inspect() {
         " · " +
         cultures[t.culture] +
         " · " +
-        tech[Math.floor(n.knowledge / 100)],
+        eras[era(n.knowledge)][+english],
       "Правитель " + p.name(n.king) + " · казна " + n.gold,
     );
   }
@@ -122,7 +118,7 @@ function inspect() {
   for (const a of g.trips)
     if (dist(a, spot) < 8)
       lines.push(
-        a.kind +
+        (a.mode ? modes[a.mode][+english] : a.kind) +
           " · сила " +
           a.power +
           (a.weapon !== undefined ? " · " + arms[a.weapon] : ""),
@@ -271,6 +267,17 @@ self.onmessage = ({ data: d }) => {
       case "paint":
         paint(d.x, d.y, d.old);
         break;
+      case "tax": {
+        const n = g.nations[d.nation];
+        if (n && [0, 1, 2].includes(d.tax)) n.tax = d.tax;
+        break;
+      }
+      case "policy": {
+        const n = g.nations[d.nation];
+        if (n && Number.isInteger(d.policy) && priorities[d.policy])
+          n.policy = d.policy;
+        break;
+      }
       case "history":
         send({ history: g.history });
         break;
@@ -386,6 +393,30 @@ function frame(now: number) {
       fire: g.w.fires.size > 0,
       battle: g.trips.some((a) => a.round),
       card: inspect(),
+      selected: g.towns[selected]?.nation,
+      realms: g.nations
+        .map((n, id) => {
+          const towns = g.towns.filter((t) => t.pop && t.nation === id);
+          if (!towns.length) return null;
+          const t = towns[0];
+          return {
+            id,
+            name: n.name,
+            policy: n.policy,
+            tax: n.tax,
+            x: t.x,
+            y: t.y,
+            knowledge: n.knowledge,
+            satellite: n.satellite,
+            gold: n.gold,
+            count: towns.length,
+            e: t.economy,
+            buildings: t.houses
+              .filter((h) => h.kind >= 11)
+              .map((h) => h.kind - 11),
+          };
+        })
+        .filter(Boolean),
       event: g.history[0],
       revision,
       changed: prev !== g.history[0]?.tick,

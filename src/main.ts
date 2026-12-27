@@ -1,6 +1,8 @@
 import "./ui/styles.css";
 import { english, tr, translate } from "./ui/language";
 import { materials } from "./sim/registry/materials";
+import { chronology, eventText } from "./ui/chronology";
+import { eras } from "./sim/registry/eras";
 import { tools, layers, events } from "./sim/registry/tools";
 import { sizes, templates, WorldConfig } from "./sim/world/world";
 import { pack, slot, unpack } from "./ui/archive";
@@ -164,6 +166,11 @@ document
   .forEach((b) => (b.onclick = () => b.closest("dialog")!.close()));
 options("preset", [...sizes, "Свой"]);
 options("template", templates);
+options(
+  "startEra",
+  eras.map((a) => a[+english]),
+);
+const timeline = chronology(send);
 el("preset").onchange = () => {
   const size = sizes[val("preset")];
   if (size) input("width").value = input("height").value = String(size);
@@ -180,6 +187,7 @@ el("new").onclick = () => {
       ? sizes.indexOf(config.width)
       : 6,
   );
+  input("startEra").value = String(config.startEra ?? 0);
   dialog("world").showModal();
 };
 el("form").onsubmit = (e) => {
@@ -190,6 +198,7 @@ el("form").onsubmit = (e) => {
       height: val("height"),
       seed: val("seed"),
       template: val("template"),
+      startEra: val("startEra"),
     },
   });
   dialog("world").close();
@@ -250,6 +259,7 @@ worker.onmessage = async ({ data: d }) => {
     el("follow").classList.toggle("on", d.card.following);
   }
   if (d.status) {
+    timeline(d.realms, d.selected);
     if (d.bench) el("stats").dataset.bench = JSON.stringify(d.bench);
     el("stats").textContent =
       tr("Год ") +
@@ -270,11 +280,11 @@ worker.onmessage = async ({ data: d }) => {
       (d.biome ? "  /  " + d.x + ", " + d.y + "  " + tr(d.biome) : "");
     el("fps").textContent = show ? d.fps + " FPS" : "FPS";
     el("event").textContent = tr(
-      d.event?.msg ?? "Выберите «Жизнь» и заселите луг",
+      d.event ? eventText(d.event) : "Выберите «Жизнь» и заселите луг",
     );
     sound.ambient(d.center, d.scale, d.fire, d.battle);
     if (d.changed && d.event) {
-      sound.hit([740, 520, 110, 80, 320][d.event.type]);
+      sound.hit([740, 520, 110, 80, 320, 880][d.event.type]);
       if (d.event.type === 0 && sound.enabled) {
         setTimeout(() => sound.hit(935), 90);
         setTimeout(() => sound.hit(1280), 190);
@@ -287,7 +297,8 @@ worker.onmessage = async ({ data: d }) => {
     for (const a of d.history) {
       if (val("filter") && val("filter") !== a.type + 1) continue;
       const b = document.createElement("button");
-      b.textContent = "↗ " + (1 + Math.floor(a.tick / 160)) + " · " + tr(a.msg);
+      b.textContent =
+        "↗ " + (1 + Math.floor(a.tick / 160)) + " · " + eventText(a);
       b.onclick = () => {
         send("jump", { x: a.x, y: a.y });
         dialog("journal").close();

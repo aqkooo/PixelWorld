@@ -310,3 +310,84 @@ select:focus-visible {
     display: none;
   }
 }
+#ages {
+  width: 580px;
+  max-width: 95vw;
+  max-height: 92vh;
+}
+#ages .title,
+#realmControls:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#ages h2 {
+  margin: 0;
+  color: #ffcf85;
+}
+#realmControls {
+  margin: 14px 0;
+}
+#realmControls select {
+  min-width: 0;
+  flex: 1;
+}
+#metrics {
+  white-space: pre-line;
+  line-height: 1.65;
+  color: #b9dfd5;
+  font-size: 13px;
+}
+#science {
+  width: 100%;
+  accent-color: #70dbb5;
+  margin: 8px 0;
+}
+#road {
+  position: relative;
+  max-height: 43vh;
+  overflow: auto;
+}
+#road div {
+  border-left: 3px solid #3c5868;
+  padding: 9px 12px;
+  margin: 3px 0;
+  color: #b7c6ce;
+  background: #142532;
+}
+#road span {
+  display: block;
+  font-size: 13px;
+  margin-top: 3px;
+}
+#road .now {
+  background: #394440;
+  border-color: #ffc676;
+  color: #ffdf9d;
+}
+#road .past {
+  border-color: #53c49d;
+  color: #a3e8c9;
+}
+#news {
+  max-width: 92vw;
+}
+#event,
+#timeline {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#timeline {
+  max-width: 45vw;
+  flex-shrink: 0;
+}
+@media (max-height: 550px) {
+  #news {
+    position: static;
+  }
+  #event {
+    display: none;
+  }
+}
