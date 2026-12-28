@@ -7,14 +7,8 @@ export function drawForecast(
   ctx: Context,
   g: Game,
   c: Camera,
-  mx: number,
-  my: number,
-  english: boolean,
 ) {
   const { z, w, h } = c;
-  const q = c.screenToWorld(mx, my),
-    here = Math.floor(q.y) * 10000 + Math.floor(q.x);
-  let eta = Infinity;
   ctx.save();
   for (const a of threats(g)) {
     if (!a.flood && !a.track) continue;
@@ -29,7 +23,6 @@ export function drawForecast(
       continue;
     if (a.flood) {
       const flood = a.flood;
-      eta = Math.min(eta, flood.get(here) ?? Infinity);
       ctx.beginPath();
       for (const [id, dt] of flood) {
         if (!dt) continue;
@@ -103,30 +96,6 @@ export function drawForecast(
       ctx.fill();
       ctx.restore();
     }
-  }
-  if (
-    mx >= 0 &&
-    my >= 0 &&
-    eta < Infinity &&
-    g.w.inside(Math.floor(q.x), Math.floor(q.y))
-  ) {
-    const text = !eta
-      ? english
-        ? "Flooded"
-        : "Под водой"
-      : english
-        ? "Flood in " + eta + " ticks"
-        : "До воды · " + eta + " такт.";
-    ctx.font = "bold 12px system-ui";
-    const len = ctx.measureText(text).width + 16;
-    const x = Math.max(4, Math.min(mx + 15, w - len - 6)),
-      y = my < 42 ? my + 15 : my - 34;
-    ctx.fillStyle = "#102337ee";
-    ctx.fillRect(x, y, len, 24);
-    ctx.fillStyle = eta <= 8 ? "#ffcb91" : "#94ffff";
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    ctx.fillText(text, x + 8, y + 12);
   }
   ctx.restore();
 }

@@ -888,7 +888,6 @@ function frame(now: number) {
     g.tick + clock.debt / 100,
     !photo && hover && tool !== "Рука",
     !photo && !cleanView && !speed && count > 0,
-    !photo && !cleanView,
   );
   if (photo) capturePhoto();
   frames++;

@@ -39,7 +39,6 @@ export function sprites(
   time: number,
   cursor: boolean,
   forecast = false,
-  timers = true,
 ) {
   const { z, w, h } = c,
     { tick } = g;
@@ -189,13 +188,12 @@ export function sprites(
   }
   if (layer === 0 && options.detail) optics(ctx,g,c,phase,time,options.night,weather.sky);
   if (layer === 0) air(ctx, g, c, time, weather, options);
-  if (forecast)
-    drawForecast(ctx, g, c, cursor ? mx : -1, cursor ? my : -1, english);
+  if (forecast) drawForecast(ctx, g, c);
   atlasFrame(ctx, c, options.grid);
   names(ctx, g, c, layer, selected, english, options.labels);
   drawWeatherEvents(ctx, g, c, time, options.motion);
   drawTitans(ctx,g,c,options.motion)
-  drawHazards(ctx, g, c, time, options.motion, timers, english);
+  drawHazards(ctx, g, c, time, options.motion);
   for (const a of g.effects) {
     const q = c.worldToScreen(a.x, a.y),
       t = 11 - a.end + tick;

@@ -11,14 +11,6 @@ export type Nameplate = {
 };
 const plates: Nameplate[] = [];
 const pins: Nameplate[] = [];
-export function overTown(x: number, y: number, w: number, h: number) {
-  const overlaps = (q: Nameplate) =>
-    x < q.x + q.w + 3 &&
-    x + w + 3 > q.x &&
-    y < q.y + q.h + 3 &&
-    y + h + 3 > q.y;
-  return plates.some(overlaps) || pins.some(overlaps);
-}
 export const townAt = (x: number, y: number) =>
   plates.find((p) => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h)
     ?.id ??
