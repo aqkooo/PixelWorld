@@ -82,7 +82,7 @@ export function asleep(g: Game, i: number) {
 }
 
 // ---------- mood ----------
-export const calm = 60;
+export const calm = 50;
 export const moods: [string, string][] = [
   ["Отчаяние", "Despair"],
   ["Грусть", "Sad"],

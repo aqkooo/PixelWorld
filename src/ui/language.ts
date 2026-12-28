@@ -6,6 +6,7 @@ const dictionary: Record<string, string> = {
   "Наблюдение":"Observe",
   "Управлять":"Take control",
   "Битва":"Battle",
+  "Осада":"Siege",
   "Стихия":"Disaster",
   "Герб державы":"Arms of the realm",
   "Знак":"Emblem",

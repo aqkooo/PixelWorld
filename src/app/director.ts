@@ -40,7 +40,11 @@ export class Director {
     const out: [string, Scene][] = [];
     const moving = <T extends Point>(list: T[], one: T) => () => (list.includes(one) ? one : undefined);
     for (const a of g.trips)
-      if (a.round) out.push(["battle" + a.target, { x: a.x, y: a.y, zoom: 13, name: "Битва", at: () => (g.trips.includes(a) && a.round ? a : undefined) }]);
+      if (a.round || a.siege)
+        out.push([
+          "battle" + a.target,
+          { x: a.x, y: a.y, zoom: 13, name: a.siege ? "Осада" : "Битва", at: () => (g.trips.includes(a) && (a.round || a.siege) ? a : undefined) },
+        ]);
     for (const h of g.hazards) if (h.id < 6) out.push(["hazard" + h.start + "/" + h.x, { x: h.x, y: h.y, zoom: 7, name: "Стихия" }]);
     for (const h of [...g.cyclones, ...g.surges]) out.push(["storm" + h.start, { x: h.x, y: h.y, zoom: 6, name: "Стихия" }]);
     g.titans.forEach((t) => out.push(["titan" + t.born + "/" + t.kind, { x: t.x, y: t.y, zoom: 9, name: ["Горнило", "Буревестник", "Камнеглот"][t.kind], at: moving(g.titans, t) }]));

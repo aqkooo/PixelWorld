@@ -197,6 +197,8 @@ function relocate(g: Game, t: Town, id: number, camp: Camp) {
     refund(g, a);
     return false;
   });
+  // The old ring guards a place where nobody lives any more.
+  delete t.wall;
   t.x = camp.x;
   t.y = camp.y;
   g.w.getOrCreateChunk(t.x >> 8, t.y >> 8).hasEntities = true;

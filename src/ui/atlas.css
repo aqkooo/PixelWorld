@@ -590,7 +590,8 @@ button.metric {
     #profile
     > :not(.person-summary, .house-info, .card-context, b),
   #card:not(.expanded) #cardLinks,
-  #card:not(.expanded) #rename {
+  #card:not(.expanded) #rename,
+  #card:not(.expanded) #arms {
     display: none;
   }
   #card:not(.expanded) #profile .person-summary {

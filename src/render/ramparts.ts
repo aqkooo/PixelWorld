@@ -29,52 +29,56 @@ export function ramparts(ctx: Context, g: Game, c: Camera, t: Town, color: strin
     ctx.fillStyle = tone;
     ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
   };
-  const cell = (x: number, y: number, lift = 1, post = false) => {
+  const cell = (x: number, y: number) => {
     const q = c.worldToScreen(x, y);
     if (q.x < -3 * z || q.x > c.w + 2 * z || q.y < -2 * z || q.y > c.h + 4 * z) return;
-    if (!post && !solid(g, t, x, y)) return;
+    if (!solid(g, t, x, y)) return;
     const h0 = hash(x, y, 77) % 100;
     // Foundations are laid cell by cell, damage shows as missing masonry.
     const laid = h0 < built * 100;
-    let h = tall[kind] * z * lift;
+    let h = tall[kind] * z;
     if (!a.level) h = laid ? z * 0.45 : z * 0.12;
     else if (!whole) h = z * (h0 % 3 ? 0.18 : 0.42);
     else if (h0 > 35 + ratio * 65) h *= 0.55;
     const left = Math.round(q.x),
-      base = Math.round(q.y + z);
-    out.push({
-      y: base,
-      draw: () => {
-        if (z < 3) {
-          rect(left, base - Math.max(2, h), u, Math.max(2, h), body);
-          rect(left, base - Math.max(2, h), u, 1, light);
-          return;
+      base = Math.round(q.y + z),
+      high = Math.max(2, Math.round(h)),
+      top = whole && z >= 3 ? 3 * px + 1 : 0,
+      odd = (x + y) & 1;
+    // A stretch of wall repeats a few pictures, painted once for every zoom.
+    const art = bitmap(["wall", kind, u, px, high, top, odd, h0 & 3].join("/"), u + 2, high + top + 1, (p) => {
+      const rect = (x: number, y: number, w: number, h: number, tone: string) =>
+        p.box(x + 1, y + high + top + 1, Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), tone);
+      if (z < 3) {
+        rect(0, -high, u, high, body);
+        rect(0, -high, u, 1, light);
+        return;
+      }
+      rect(-1, -high - 1, u + 2, high + 1, "#1c1a1a");
+      rect(0, -high, u, high, body);
+      rect(0, -px, u, px, shade);
+      if (kind === 0) {
+        // Stakes of uneven height.
+        const w = Math.ceil(u / 2);
+        for (let k = 0; k < 2; k++) {
+          if (whole) rect(k * w, -high - px * (1 + ((h0 >> k) & 1)), w - px, px * 2, light);
+          rect((k + 1) * w - px, -high, px, high, joint);
         }
-        rect(left - 1, base - h - 1, u + 2, h + 1, "#1c1a1a");
-        rect(left, base - h, u, h, body);
-        rect(left, base - px, u, px, shade);
-        if (kind === 0) {
-          // Stakes of uneven height.
-          for (let k = 0; k < 2; k++) {
-            const w = Math.ceil(u / 2);
-            if (whole) rect(left + k * w, base - h - px * (1 + ((h0 >> k) & 1)), w - px, px * 2, light);
-            rect(left + (k + 1) * w - px, base - h, px, h, joint);
-          }
-        } else {
-          rect(left, base - h, u, px, light);
-          for (let row = 1; row * px * 3 < h; row++) {
-            rect(left, base - row * px * 3, u, Math.max(1, px >> 1), joint);
-            rect(left + ((row + x + y) % 2 ? u * 0.3 : u * 0.7), base - row * px * 3, Math.max(1, px >> 1), px * 3, joint);
-          }
-          // Battlements stand on every second cell.
-          if (whole && (x + y) % 2 === 0) {
-            rect(left - 1, base - h - px * 3 - 1, u + 2, px * 3 + 1, "#1c1a1a");
-            rect(left, base - h - px * 3, u, px * 3, body);
-            rect(left, base - h - px * 3, u, px, light);
-          }
-        }
-      },
+        return;
+      }
+      rect(0, -high, u, px, light);
+      for (let row = 1; row * px * 3 < high; row++) {
+        rect(0, -row * px * 3, u, px >> 1, joint);
+        rect((row + odd) % 2 ? u * 0.3 : u * 0.7, -row * px * 3, px >> 1, px * 3, joint);
+      }
+      // Battlements stand on every second cell.
+      if (whole && !odd) {
+        rect(-1, -high - px * 3 - 1, u + 2, px * 3 + 1, "#1c1a1a");
+        rect(0, -high - px * 3, u, px * 3, body);
+        rect(0, -high - px * 3, u, px, light);
+      }
     });
+    out.push({ y: base, draw: () => ctx.drawImage(art, left - 1, base - high - top - 1) });
   };
   for (let k = -a.r; k <= a.r; k++) {
     cell(t.x + k, t.y - a.r);
@@ -161,7 +165,7 @@ function wreck(q: Ruin) {
       p.c.clearRect(x, 0, 2, edge + (step % 2));
     }
     p.c.globalCompositeOperation = "source-atop";
-    p.box(0, 0, width, height, "#2a282c8c");
+    p.box(0, 0, width, height, "#2a282c66");
     for (let k = 0; k < 9; k++) p.box(hash(k, variant, 1) % width, height * 0.6 + (hash(k, variant, 2) % 12), 2, 1, k % 2 ? "#5c8a4a" : "#9a958a");
     p.c.globalCompositeOperation = "source-over";
     for (let k = 0; k < 6; k++) p.box(width * 0.15 + ((hash(k, variant, 3) % 100) / 100) * width * 0.65, height - 3 - (k % 2), 2 + (k % 2), 2, k % 3 ? "#6d6a66" : "#4a474a");
