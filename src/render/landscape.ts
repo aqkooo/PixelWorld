@@ -6,7 +6,7 @@ import { hash } from "../sim/math/rng";
 import { seasonAt } from "../sim/climate";
 import type { Game } from "../sim/game";
 import type { Camera } from "./camera";
-import { oak, pine, palm, rock, undergrowth } from "./flora";
+import { oak, pine, palm, rock, undergrowth, acacia, crystal, toadstool } from "./flora";
 import { type Context, Pen, stamp } from "./pixel";
 
 const SIDE = 32,
@@ -207,6 +207,8 @@ function paintPatch(
         m === 14 ||
         m === 25 ||
         m === 20 ||
+        m === 29 ||
+        m === 31 ||
         m === 22
       ) {
         const north = w.read(x, y - 1),
@@ -286,6 +288,14 @@ function paintPatch(
         (m === 20 && r % 8 === 0)
       ) {
         stamp(ctx, undergrowth(m, variant), u, v, m === 22 ? 0.96 : 0.81);
+      } else if (m === 29) {
+        if (r % 5 === 0) stampTree(ctx, p, toadstool(variant), u, v, 0.55 + ((r >>> 9) % 5) * 0.12);
+        else if (r % 3 === 0) stamp(ctx, undergrowth(29, variant), u, v, 0.7);
+      } else if (m === 30) {
+        if (r % 3 === 0) stampTree(ctx, p, crystal(variant), u, v, 0.55 + ((r >>> 9) % 5) * 0.12);
+      } else if (m === 31) {
+        if (r % 131 === 7) stampTree(ctx, p, acacia(variant), u, v, 0.8 + ((r >>> 9) % 4) * 0.08);
+        else if (r % 3 === 0) stamp(ctx, undergrowth(20, variant), u, v, 0.8);
       } else if (m === 4) {
         if (r % 19 === 0) stamp(ctx, undergrowth(4, variant), u, v, 0.6);
         else if (r % 157 === 6)

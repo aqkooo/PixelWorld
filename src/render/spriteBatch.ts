@@ -17,6 +17,7 @@ import { era } from "../sim/registry/eras";
 import { landscape } from "./landscape";
 import { drawTitans } from "./titans"
 import { drawDragons, drawUndead } from "./monsters";
+import { drawAnomalies, drawSpirits } from "./wonders";
 import { drawPrayer } from "./temples";
 import { drawHazards } from "./disasters";
 import { Game } from "../sim/game";
@@ -194,6 +195,8 @@ export function sprites(
   }
   if (layer === 0 && options.detail) optics(ctx,g,c,phase,time,options.night,weather.sky);
   if (layer === 0) air(ctx, g, c, time, weather, options);
+  if (g.anomalies.length) drawAnomalies(ctx, g, c, time, options.motion);
+  if (g.spirits.length && layer === 0) drawSpirits(ctx, g, c, time, options.motion);
   if (forecast) drawForecast(ctx, g, c);
   if (z >= 1.25 && layer < 4)
     for (const t of g.towns) {

@@ -1,4 +1,5 @@
 import { glow as pixelGlow } from "./optics";
+import { drawMist } from "./wonders";
 import type { Game } from "../sim/game";
 import { climate, type Weather } from "../sim/climate";
 import { hash } from "../sim/math/rng";
@@ -306,6 +307,18 @@ export function air(
         );
       ctx.restore();
     }
+  }
+  // Mist lies over damp land at dawn, and everywhere in an age of mists.
+  if (options.clouds && z >= 1.1) {
+    const dawn = dark > 0.05 && dark < 0.6 && !weather.sky && weather.wet > 120 && weather.degrees < 12;
+    const thick = g.w.age === 4 ? 1 : dawn ? 0.55 : 0;
+    if (thick) drawMist(ctx, c, options.motion ? time : 0, thick);
+  }
+  // Ages of ash and sun tint the light evenly.
+  const tint = g.w.age === 7 ? "#3b343022" : g.w.age === 1 ? "#ffb23c12" : g.w.age === 6 ? "#b06cf00f" : g.w.age === 2 ? "#cfe9ff1a" : "";
+  if (tint) {
+    ctx.fillStyle = tint;
+    ctx.fillRect(0, 0, w, h);
   }
   if (options.night) lights(ctx, g, c, time);
   ctx.restore();

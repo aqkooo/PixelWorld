@@ -12,6 +12,8 @@ import { ChunkStore } from "../sim/world/world";
 import { habitat } from "../sim/wildlife";
 import { beginStep, lifted } from "../render/life";
 import { relocate } from "../sim/lineage";
+import { ages } from "../sim/registry/ages";
+import { maxAnomalies, maxSpirits, turnAge } from "../sim/wonders";
 import { genes } from "../sim/registry/genes";
 import { defaultView, observe } from "../render/atmosphere";
 import { darkness, solarTime } from "../sim/solar";
@@ -448,6 +450,14 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     }
     if (tool==="Звездопад" && g.hazards.length>45){send({error:"Слишком много событий"});return}
     if (["Горнило","Буревестник","Камнеглот"].includes(tool) && g.titans.length>=12){send({error:"Предел титанов: 12"});return}
+    if (tool === "Аномалия" && g.anomalies.length >= maxAnomalies) {
+      send({ error: "Слишком много событий" });
+      return;
+    }
+    if (tool === "Дух" && g.spirits.length >= maxSpirits) {
+      send({ error: "Слишком много событий" });
+      return;
+    }
     if (tool === "Дракон" && g.dragons.length >= 6) {
       send({ error: "Предел драконов: 6" });
       return;
@@ -475,6 +485,8 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     ![
       "Человек",
       "Мутация",
+      "Аномалия",
+      "Дух",
       "Дракон",
       "Зомби",
       "Война",
@@ -844,6 +856,12 @@ self.onmessage = ({ data: d }) => {
         send({ almanac: almanac(g), selectedTown: selected, card: inspect() });
         break;
       }
+      case "age":
+        if (Number.isInteger(d.kind) && ages[d.kind] && g.age?.kind !== d.kind) {
+          snapshot("Законы");
+          turnAge(g, d.kind);
+        }
+        break;
       case "genes": {
         const i = lookup(g, d.serial);
         if (i >= 0 && g.p.hp[i] && Number.isInteger(d.gene) && d.gene >= 0 && d.gene < 1 << genes.length) {
@@ -1095,6 +1113,7 @@ function frame(now: number) {
           }
         : null,
       status: true,
+      age: g.age?.kind ?? 0,
       story: storyReport(g),
       ties: g.ties,
       markers: g.towns

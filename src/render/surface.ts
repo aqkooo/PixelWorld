@@ -60,6 +60,12 @@ function surface(
     case 15:
     case 25:
       return meadow(h, t, e);
+    case 29:
+      return mix(0x5d5a78, 0x8c6b9c, (n + 14) / 28);
+    case 30:
+      return mix(0x6fa9c4, 0xc3eef6, (n + 14) / 28);
+    case 31:
+      return mix(0xc9a94f, 0xe0cd72, (n + 14) / 28);
     case 5:
     case 14:
       return t < 85
@@ -86,8 +92,8 @@ function surface(
   }
 }
 const grass = (m: number) =>
-  m === 4 || m === 5 || m === 14 || m === 25 || m === 15 || m === 20;
-const resources = [6, 12, 13, 14, 18, 25];
+  m === 4 || m === 5 || m === 14 || m === 25 || m === 15 || m === 20 || m === 29 || m === 31;
+const resources = [6, 12, 13, 14, 18, 25, 30];
 export const fullTile = { x: 0, y: 0, width: 256, height: 256 };
 type Area = typeof fullTile;
 // Changed blocks, joined into strips. Two people working at opposite ends of
@@ -178,7 +184,7 @@ export function pixels(a: Chunk, layer: number, area = fullTile) {
           light = n * 0.88 + clamp(relief, -10, 10);
           if (m !== 5 && (mats[u] === 5 || mats[l] === 5)) light -= 14;
           if (water(mats[d])) light -= 19;
-        } else if (m === 6 || m === 7 || m === 12 || m === 13) {
+        } else if (m === 6 || m === 7 || m === 12 || m === 13 || m === 30) {
           light = n + relief;
           if (grass(mats[d])) light -= 16;
         } else if (m === 3 || m === 26) light = n * 0.44 + relief * 0.44;

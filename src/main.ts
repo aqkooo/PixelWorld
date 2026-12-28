@@ -12,6 +12,7 @@ import { icon } from "./ui/icons";
 import { minimap, worlds } from "./ui/cartography";
 import { preferences, diplomacy } from "./ui/governance";
 import { seasons, weatherTypes } from "./sim/registry/laws";
+import { ages } from "./sim/registry/ages";
 import { banks } from "./ui/banks";
 import { brushInfo } from "./sim/registry/brushes";
 import { workshop } from "./ui/workshop";
@@ -615,7 +616,9 @@ worker.onmessage = async ({ data: d }) => {
       "  " +
       (w.degrees > 0 ? "+" : "") +
       w.degrees +
-      " °C";
+      " °C" +
+      (d.age && innerWidth > 640 ? " · " + ages[d.age].name[+english] : "");
+    prefs.sync(undefined, d.age);
     const iconSky = !w.sky && d.night ? weatherTypes.length : w.sky;
     el("season").title = d.sundial
       ? local("Солнечное время в центре карты ", "Solar time at map centre ") +

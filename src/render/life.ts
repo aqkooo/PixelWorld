@@ -31,8 +31,38 @@ const fur = {
   s: "#2e8daa",
   t: "#8de5e6",
   u: "#e7d2ac",
+  v: "#a9d06a",
 };
 const animals: Record<string, string[]> = {
+  Светорог: [
+    "................i.",
+    "...............i..",
+    "..............i...",
+    "...........eeee...",
+    "..........teeekee.",
+    "..........teeeeep.",
+    ".t.......tteee....",
+    "tteeeeeeeeeee.....",
+    ".teeeeeeeeee......",
+    ".teepeeeepee......",
+    "..ee.....ee.......",
+    "..p.p....p.p......",
+    "..i.i....i.i......",
+  ],
+  Мохнач: [
+    ".......qq..q......",
+    "....qqvvqqqvq.....",
+    "..qqvvqqvvqqqqq...",
+    ".qqvqqqqqqvqqqqq..",
+    ".qqqqvvqqqqqqnnnn.",
+    "qqnnqqqqqnnqnnnkno",
+    "nnnnnnnnnnnnnnnnnn",
+    "nonnnnnnnnnonnnnee",
+    "nnnnonnnnnnnnnnne.",
+    ".nnnnnnnnonnnnn...",
+    ".nnn.nnn..nnn.nnn.",
+    ".ooo.ooo..ooo.ooo.",
+  ],
   Олень: [
     "..........b.b.b.b.",
     "...........bbb.b..",
@@ -699,6 +729,7 @@ export function drawCritters(ctx: Context, g: Game, c: Camera, time: number) {
       );
     }
     const f =
+      a.kind === "Мохнач" ? 1.5 : a.kind === "Светорог" ? 1.2 :
       a.kind === "Пчёлы" || a.kind === "Заяц"
         ? 0.72
         : a.kind === "Утка"

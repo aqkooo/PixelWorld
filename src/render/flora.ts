@@ -300,9 +300,58 @@ export function undergrowth(kind: number, variant: number) {
             : ["#fffce7", "#ffd547", "#f8a0aa", "#a7b5ff"][variant % 4];
         p.box(x - 1, y - 1, 2, 2, c);
         p.dot(x, y - 1, "#fff5a7");
-      } else if (kind === 22) p.box(x, y, 1, 3, j % 2 ? "#ab5a22" : "#f5d668");
+      } else if (kind === 29) p.box(x - 1, y, 3, 2, j % 2 ? "#e6b3f0" : "#8ff0d0");
+      else if (kind === 22) p.box(x, y, 1, 3, j % 2 ? "#ab5a22" : "#f5d668");
       else if (kind === 15)
         p.box(x - 1, y, 3, 3, j % 2 ? "#3d9744" : "#8dcd42");
+    }
+  });
+}
+
+export function toadstool(variant: number) {
+  return bitmap("toadstool" + variant, 20, 24, (p) => {
+    const [cap, hi, low] = [
+      ["#c8455a", "#f08a8c", "#7e2440"],
+      ["#8449c6", "#c48ff0", "#47297a"],
+      ["#e0894a", "#ffc987", "#8a4526"],
+      ["#3f9fa8", "#93e6dc", "#1f5563"],
+    ][variant % 4];
+    p.box(7, 11, 6, 13, "#3b2a38");
+    p.box(8, 11, 4, 12, "#efe2cf");
+    p.box(11, 11, 1, 12, "#b9a694");
+    p.box(6, 14, 8, 2, "#d8c7b4");
+    p.oval(10, 8, 9, 6, "#2c1f30");
+    p.oval(10, 7, 8, 5, cap);
+    p.oval(8, 5, 5, 2, hi);
+    p.box(2, 11, 17, 2, low);
+    for (const [x, y] of [[5, 7], [12, 4], [14, 8], [9, 9]]) p.box(x, y, 2, 2, "#fff3e2");
+  });
+}
+export function crystal(variant: number) {
+  return bitmap("crystal" + variant, 20, 22, (p) => {
+    const spire = (x: number, h: number, w: number) => {
+      for (let i = 0; i < h; i++) {
+        const r = Math.min(w, 1 + (i >> 1));
+        p.box(x - r - 1, 21 - h + i, 2 * r + 2, 1, "#2b4a6b");
+        p.box(x - r, 21 - h + i, r, 1, i % 5 ? "#c9f4fb" : "#ffffff");
+        p.box(x, 21 - h + i, r, 1, "#6cb7d8");
+      }
+    };
+    spire(5, 8 + (variant % 3) * 2, 2);
+    spire(15, 10 + (variant % 2) * 3, 2);
+    spire(10, 17 + (variant % 3), 3);
+  });
+}
+export function acacia(variant: number) {
+  return bitmap("acacia" + variant, 34, 28, (p) => {
+    const s = variant % 2 ? 1 : -1;
+    for (let i = 0; i < 16; i++) p.box(16 + Math.round((s * Math.max(0, i - 6)) / 3), 27 - i, 3, 1, i % 4 ? "#6f4a30" : "#8a6240");
+    p.line(17, 17, 17 - s * 8, 9, "#6f4a30");
+    p.line(18, 16, 18 + s * 7, 8, "#6f4a30");
+    for (const [x, y, w] of [[17 - s * 7, 9, 9], [17 + s * 6, 7, 10], [17, 4, 11]]) {
+      p.oval(x, y, w, 3, "#3d5a2a");
+      p.oval(x, y - 1, w - 1, 2, "#7d9c3c");
+      p.box(x - w + 4, y - 3, w, 1, "#b8cf62");
     }
   });
 }

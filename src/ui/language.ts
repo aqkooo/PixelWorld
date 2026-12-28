@@ -5,6 +5,13 @@ const dictionary: Record<string, string> = {
   "Горнило":"Furnace",
   "Вселение":"Inhabit",
   "Перенос":"Relocate",
+  "Аномалия":"Anomaly",
+  "Дух":"Spirit",
+  "Светорог":"Brighthorn",
+  "Мохнач":"Mossback",
+  "Саванна":"Savanna",
+  "Грибница":"Mushrooms",
+  "Кристалл":"Crystal",
   "Проклятие":"Curse",
   "Мутация":"Mutation",
   "Культура":"Culture",
@@ -202,6 +209,10 @@ export function tr(s: string) {
           .replaceAll("Царь-бомба", "Tsar Bomba")
           .replaceAll("Метеоритный дождь", "Meteor shower")
           .replaceAll("Каменный дом", "Stone house")
+          .replaceAll("Эпохи мира", "Ages of the world")
+          .replaceAll("Грибной лес", "Mushroom forest")
+          .replaceAll("Кристальные поля", "Crystal fields")
+          .replace("Наступает", "Now begins")
           .replace("Новая речь", "New speech")
           .replace("Книги погибли", "Books lost")
           .replace("Клан возвысился", "A clan rises")

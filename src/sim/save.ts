@@ -4,6 +4,7 @@ import { validAvatar } from "./avatar";
 import { validMonsters } from "./monsters";
 import { validHeroes } from "./heroes";
 import { validBreeds, validLineage } from "./lineage";
+import { validWonders } from "./wonders";
 import { validFaith } from "./faith";
 import { validCulture, speak } from "./culture";
 import { lastBuilding } from "./registry/culture";
@@ -201,7 +202,11 @@ export function restore(json: string) {
     if (!d.data.laws || typeof d.data.laws !== "object") invalid();
     for (const [rule] of rules) {
       const value = d.data.laws[rule];
-      if (value === undefined) continue;
+      if (value === undefined) {
+        // An old world keeps the peace its player is used to.
+        if (rule === "calamities") g.laws.calamities = false;
+        continue;
+      }
       if (typeof value !== "boolean") invalid();
       g.laws[rule] = value;
     }
@@ -264,6 +269,13 @@ export function restore(json: string) {
     g.relics = d.data.relics;
     g.nextWork = d.data.nextWork;
   }
+  if (d.data.anomalies !== undefined) {
+    g.age = d.data.age;
+    g.anomalies = d.data.anomalies;
+    g.spirits = d.data.spirits;
+  }
+  if (!validWonders(g)) invalid();
+  w.age = g.age?.kind ?? 0;
   if (!validFaith(g) || !validBreeds(g) || !validCulture(g)) invalid();
   // Worlds from before the languages find their voice on loading.
   if (d.data.tongues === undefined) g.towns.forEach((t, i) => t.pop && speak(g, t, i));

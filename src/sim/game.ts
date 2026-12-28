@@ -42,6 +42,7 @@ import {
   type Book, type Memorial, type Relic, type Tongue,
   bequeath, culture, exchangeWords, plunder, relics, speak,
 } from "./culture";
+import { type Age, type Anomaly, type Spirit, summon, warp, wonders } from "./wonders";
 import { type Hero, champions, glory, heroes } from "./heroes";
 import {
   fightFires,
@@ -153,6 +154,9 @@ export class Game {
   clans: Clan[] = [];
   tongues: Tongue[] = [];
   relics: Relic[] = [];
+  age?: Age;
+  anomalies: Anomaly[] = [];
+  spirits: Spirit[] = [];
   nextWork = 0; // number of the next book or relic
   hazards: Hazard[] = [];
   history: (Point & { tick: number; type: number; msg: string })[] = [];
@@ -232,7 +236,7 @@ export class Game {
   }
   // An age when strange things happen more often.
   get wonder() {
-    return false;
+    return this.age?.kind === 6;
   }
   found(x: number, y: number, count: number, parent?: number, race = 0, folk?: number[]) {
     if (!this.walk(x, y) || (!folk && !this.p.canAdd(count)) || this.towns.length >= 65536)
@@ -327,6 +331,14 @@ export class Game {
     if (tool === "Кара" || tool === "Молния") smite(this, x, y, r, 100);
     if (tool === "Благословение") smite(this, x, y, r, 0, true);
     if (invoke(this,tool,x,y,r)) return;
+    if (tool === "Аномалия") {
+      warp(this, x, y, r);
+      return;
+    }
+    if (tool === "Дух") {
+      summon(this, x, y);
+      return;
+    }
     if (tool === "Дракон") {
       hatch(this, x, y);
       return;
@@ -520,6 +532,8 @@ export class Game {
     p.hp[i] = 0;
     t.pop--;
     bequeath(this, i);
+    // What the land gave returns to the land.
+    if (this.laws.regrowth && this.w.read(p.x[i], p.y[i]) === 4) this.w.write(p.x[i], p.y[i], 25, heightAt(this.w, p.x[i], p.y[i]), 180, false);
     if (p.sick[i] === 2) turn(this, i);
     if (p.stars.includes(i))
       this.log({ x: p.x[i], y: p.y[i] }, 6, "Умер · " + p.name(i));
@@ -556,6 +570,7 @@ export class Game {
     heroes(this);
     dynasties(this);
     relics(this);
+    wonders(this);
     weatherEvents(this);
     if (tick % 8 === 0) fightFires(this);
     nature(this);
@@ -679,8 +694,11 @@ export class Game {
               false,
             );
             s[1] += 3;
-          } else if ((m === 12 || m === 13) && job === 2)
-            p.cargo[i] = m === 12 ? 4 : 5;
+          } else if ((m === 12 || m === 13 || m === 30) && job === 2) {
+            p.cargo[i] = m === 12 ? 4 : m === 13 ? 5 : 6;
+            // Veins run out little by little and leave bare ground.
+            if (this.r.next() < 0.06) w.write(x, y, 8, heightAt(w, x, y), undefined, false);
+          }
           else if (m === 14) {
             p.cargo[i] = 1;
             w.write(x, y, 15, heightAt(w, x, y), undefined, false);
@@ -720,7 +738,7 @@ export class Game {
                 const target = w.read(u, v);
                 if (
                   target === [4, 5, 12, 16, 17, 17, 16, 14][job] ||
-                  (job === 2 && target === 13)
+                  (job === 2 && (target === 13 || target === 30))
                 )
                   break;
               }

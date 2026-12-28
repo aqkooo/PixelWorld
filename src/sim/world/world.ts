@@ -25,6 +25,7 @@ export type WorldConfig = {
   seed: number;
   template: number;
   startEra?: number;
+  rich?: boolean;
 };
 export const clamp = (a: number, b = 0, c = 255) => Math.min(c, Math.max(b, a));
 export function validate(c: WorldConfig) {
@@ -46,6 +47,7 @@ export function biome(m: number, t: number, h: number) {
   if (m === 22) return 10;
   if (m === 23 || (m === 7 && t < 28)) return 11;
   if (m === 26) return 6;
+  if (m >= 29) return m === 31 ? 12 : m === 29 ? 13 : 14;
   return water(m)
     ? 0
     : m === 3
@@ -65,6 +67,21 @@ export function biome(m: number, t: number, h: number) {
               : 2;
 }
 export function samplePixel(c: WorldConfig, x: number, y: number) {
+  const p = bare(c, x, y);
+  // Only worlds made since version 0.4 have these grounds. Older saves store
+  // just the changed cells, so their map must come out exactly as before.
+  if (!c.rich || c.template === 4 || c.template === 6) return p;
+  const m = p.m;
+  if (m === 4 || m === 5) {
+    const n = noise(x / 74, y / 74, c.seed + 71) + noise(x / 17, y / 17, c.seed + 5) * 0.24,
+      r = hash(x, y, c.seed + 3);
+    if (n > 0.16 && p.h < 168 && p.t > 96) p.m = r % 53 === 0 ? 5 : 31;
+    else if (n < -0.27 && p.h > 104) p.m = r % 4 === 0 ? 5 : 29;
+  } else if (m === 6 && noise(x / 21, y / 21, c.seed + 9) > 0.24) p.m = hash(x, y, c.seed) % 3 ? 30 : 6;
+  if (p.m !== m) p.b = biome(p.m, p.t, p.h);
+  return p;
+}
+function bare(c: WorldConfig, x: number, y: number) {
   if (c.template >= 6) {
     const p =
       c.template === 6 ? earth(c, x, y)
@@ -205,6 +222,7 @@ export class ChunkStore {
   // Wanderers ask for the same few cells over and over, so remember some.
   private memoAt = new Int32Array(32768).fill(-1);
   private memo = new Uint8Array(32768);
+  age = 0; // the climate of the current age, set by the game
   movementRevision = 0;
   step: number;
   // Sparse intermediate zoom levels share the terrain cache budget.

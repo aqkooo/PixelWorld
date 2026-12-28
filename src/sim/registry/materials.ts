@@ -28,21 +28,25 @@ export const materials = [
   "Дюны",
   "Дамба",
   "Паводок",
+  "Грибница",
+  "Кристалл",
+  "Саванна",
 ].map((name, id) => ({
   name,
   id,
   color:
     "#" +
-    "153c69 21629a 39a9b1 f1d593 91c759 287456 827e77 e5f5ef ab7853 ff742b 494855 e03526 97acb9 ffca42 c14b54 68ad46 ba985d b0aca1 68d5de 494057 dca749 3bb6ce 82b474 a1dfe7 ac7043 b7d46f e5b15b 8e9694 4eadd0".split(
+    "153c69 21629a 39a9b1 f1d593 91c759 287456 827e77 e5f5ef ab7853 ff742b 494855 e03526 97acb9 ffca42 c14b54 68ad46 ba985d b0aca1 68d5de 494057 dca749 3bb6ce 82b474 a1dfe7 ac7043 b7d46f e5b15b 8e9694 4eadd0 8c6b9c 8fd3e6 d2bd62".split(
       " ",
     )[id],
   height: [
     34, 75, 92, 101, 125, 138, 186, 215, 114, 120, 120, 160, 170, 170, 130, 125,
     119, 119, 80, 160, 120, 93, 106, 99, 110, 127, 119, 162, 99,
+    118, 158, 121,
   ][id],
   walk: ![0, 1, 2, 6, 7, 9, 11, 18, 21, 28].includes(id),
-  fertility: [4, 5, 14, 15, 22, 25].includes(id) ? 1 : 0,
-  burn: [4, 5, 14, 15, 20, 22, 24, 25].includes(id),
+  fertility: [4, 5, 14, 15, 22, 25, 29, 31].includes(id) ? 1 : 0,
+  burn: [4, 5, 14, 15, 20, 22, 24, 25, 29, 31].includes(id),
 }));
 export const water = (id: number) =>
   id < 3 || id === 18 || id === 21 || id === 28;

@@ -118,6 +118,27 @@ export const rules = [
     "Изредка дети рождаются с новым признаком",
     "Now and then a child is born with a new trait",
   ],
+  [
+    "ages",
+    "Эпохи мира",
+    "Ages of the world",
+    "Раз в десять лет климат меняется: солнце, льды, туманы, бури, чудеса",
+    "Every ten years the climate turns: sun, ice, mists, storms, wonders",
+  ],
+  [
+    "wonders",
+    "Духи и аномалии",
+    "Spirits and anomalies",
+    "Изредка появляются духи природы и магические области",
+    "Now and then nature spirits and magic places appear",
+  ],
+  [
+    "calamities",
+    "Случайные катастрофы",
+    "Random disasters",
+    "Молнии, метеориты, вихри и паводки приходят сами",
+    "Lightning, meteors, twisters and floods come by themselves",
+  ],
 ] as const;
 export type Rule = (typeof rules)[number][0];
 export type Laws = Record<Rule, boolean>;

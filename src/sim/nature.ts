@@ -57,6 +57,14 @@ export function nature(g: Game) {
             ? 4
             : m === 15
               ? 5
+              : m === 29
+                ? h < 88 ? 4 : m
+              : m === 31
+                ? h > 205 ? 4 : m
+              : (m === 4 || m === 8 || m === 20) && n === 29 && h > 150 && r.next() < 0.2
+                ? 29
+              : m === 4 && n === 31 && h < 96 && r.next() < 0.2
+                ? 31
               : m === 4 && n === 5 && h > 90
                 ? 15
                 : m === 4 && (h < 60 || (sky === 2 && h < 105))
@@ -64,6 +72,26 @@ export function nature(g: Game) {
                   : m === 20 && rain
                     ? 4
                     : m;
+      const e = a.elevation[index(x, y)];
+      // Heavy rain carries bare soil down a steep slope. Rock stays.
+      if ((sky === 4 || sky === 1) && (m === 4 || m === 8 || m === 3) && r.next() < 0.35) {
+        const u = x + (r.next() < 0.5 ? 1 : -1),
+          v = y + (r.next() < 0.5 ? 1 : -1),
+          low = w.inside(u, v) ? w.chunks.get((v >> 8) * 40 + (u >> 8)) : undefined;
+        if (low && e - low.elevation[index(u, v)] > 9 && e > 112) {
+          w.write(x, y, m === 4 && r.next() < 0.3 ? 8 : m, e - 2, h, false);
+          continue;
+        }
+      }
+      // In an age of ice shallow water freezes, and it thaws once that is over.
+      if (w.age === 2 && (m === 2 || m === 21) && climate(w, tick, laws, g.fronts, x, y).degrees < 0) {
+        w.write(x, y, 23, e, h, false);
+        continue;
+      }
+      if (m === 23 && w.age !== 2 && climate(w, tick, laws, g.fronts, x, y).degrees > 3) {
+        w.write(x, y, e >= 100 ? 21 : 2, e, 240, false);
+        continue;
+      }
       if (next !== m)
         w.write(x, y, next, a.elevation[index(x, y)], rain ? 200 : h, false);
     }

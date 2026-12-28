@@ -275,6 +275,7 @@ export function worlds(
     seed: number("seed"),
     template: number("template"),
     startEra: number("startEra"),
+    rich: true,
   });
   let timer = 0,
     token = 0;

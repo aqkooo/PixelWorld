@@ -10,7 +10,7 @@ export const tools = {
     "Сгладить",
     "Исток",
     "Дамба",
-    ...materials.filter((m) => m.id < 27).map((m) => m.name),
+    ...materials.filter((m) => m.id < 27 || m.id > 28).map((m) => m.name),
   ],
   Жизнь: [
     "Человек",
@@ -19,6 +19,7 @@ export const tools = {
     "Эвакуация",
     "Полевой лагерь",
     ...fauna,
+    "Дух",
     "Перенос",
     "Мир",
     "Война",
@@ -45,6 +46,7 @@ export const tools = {
     "Лекарство",
     "Проклятие",
     "Мутация",
+    "Аномалия",
   ],
 };
 export const buildings = [
@@ -108,6 +110,7 @@ export const events = [
   "Чудовища",
   "Роды и виды",
   "Культура",
+  "Эпохи мира",
 ];
 export const layers = [
   "Природа",

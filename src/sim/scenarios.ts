@@ -270,6 +270,8 @@ export function beginStory(id: StoryId) {
     for (let j = 0; j < 411; j++) g.step();
     g.laws.research = g.laws.projects = true;
   }
+  // A story follows its own script.
+  g.laws.ages = g.laws.calamities = g.laws.wonders = false;
   g.story = {
     id,
     start: g.tick,

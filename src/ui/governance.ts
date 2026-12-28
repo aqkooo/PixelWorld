@@ -1,7 +1,8 @@
 import { rules, type Laws } from "../sim/registry/laws";
 import { relations } from "../sim/registry/tools";
 import { defaultView, type ViewOptions } from "../render/atmosphere";
-import { tr, local } from "./language";
+import { ages } from "../sim/registry/ages";
+import { english, tr, local } from "./language";
 import { icon } from "./icons";
 
 const el = (id: string) => document.getElementById(id)!;
@@ -85,8 +86,12 @@ export function preferences(send: Send) {
   el("allLaws").onclick = () => {
     send("allLaws");
   };
-  const sync = (laws: Laws) => {
-    for (const [key] of rules) switches.get(key)!.checked = laws[key];
+  const age = select("age");
+  ages.forEach((a, k) => age.add(new Option(a.name[+english], String(k))));
+  age.onchange = () => send("age", { kind: age.selectedIndex });
+  const sync = (laws: Laws | undefined, now?: number) => {
+    if (now !== undefined && document.activeElement !== age) age.selectedIndex = now;
+    if (laws) for (const [key] of rules) switches.get(key)!.checked = laws[key];
   };
   const shortcuts = [
     [

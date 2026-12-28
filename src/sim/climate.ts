@@ -1,5 +1,6 @@
 import { hash } from "./math/rng";
 import type { Laws } from "./registry/laws";
+import { ages } from "./registry/ages";
 import { index, key, samplePixel, type ChunkStore } from "./world/world";
 
 export type Front = {
@@ -45,7 +46,8 @@ export function climate(
   const shift = laws.seasons
     ? Math.cos(((tick - 60) / 160) * Math.PI * 2) * (south ? -1 : 1) * amp * 13
     : 0;
-  const baseTemp = (t - 84) * 0.214 + shift;
+  const age = ages[w.age];
+  const baseTemp = (t - 84) * 0.214 + shift + age.degrees;
   const cell = hash(
       Math.floor((x + tick * 0.18) / 128),
       Math.floor(y / 128),
@@ -56,11 +58,11 @@ export function climate(
   if (laws.weather) {
     const chance = (cell >>> 2) % 100;
     sky =
-      chance < 3 && h > 140
+      chance < 3 + age.storm && h > (age.storm ? 90 : 140)
         ? 4
-        : chance < 4 + h * 0.112
+        : chance < 4 + age.storm + age.rain + h * 0.112
           ? 1
-          : chance > 87 + h * 0.048
+          : chance > 87 - age.drought + h * 0.048
             ? 2
             : 0;
   }
@@ -76,8 +78,9 @@ export function climate(
   const degrees = Math.round(
     baseTemp + (sky === 2 ? 6 : sky === 1 || sky === 4 ? -3 : 0),
   );
-  const wet = sky === 2 ? Math.max(0, h - 85) : sky ? Math.min(255, h + 68) : h;
+  const wet = Math.max(0, Math.min(255, h + age.wet + (sky === 2 ? -85 : sky ? 68 : 0)));
   const growth =
+    age.yield *
     (season === 3 ? 1 - amp * 0.78 : season === 2 ? 1 + amp * 0.46 : 1) *
     (degrees < 0 ? 0.46 : degrees > 38 ? 0.66 : 1) *
     (wet < 55 ? 0.46 : wet > 137 ? 1.16 : 1);
