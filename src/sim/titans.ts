@@ -1,3 +1,4 @@
+import {glory} from "./heroes"
 import {reservedStone} from "./projects";
 import {has} from "./community"
 import {watchtower} from "./registry/services"
@@ -10,12 +11,14 @@ import {hash} from "./math/rng"
 export type Titan={x:number;y:number;kind:number;hp:number;born:number;frozen:number; hide?:number; volley?: {x:number;y:number;hit:number;damage:number}}
 const beasts=["Горнило","Буревестник","Камнеглот"]
 const spells=new Set(["Горнило","Буревестник","Камнеглот","Кара","Кольцо огня","Ледяная печать","Звездопад","Пепельный ливень","Рой","Смерть","Возрождение","Фонтан","Остров","Кратер","Молниевод"])
-function fallen(g:Game){
+function fallen(g:Game,defended=false){
  g.titans=g.titans.filter(t=>{
    if(t.hp>0)return true
    g.fx(t.x,t.y,0)
    g.log(t,6,"Повержен · "+beasts[t.kind])
    g.w.write(t.x,t.y,13)
+   const near=defended?g.nearest(t):-1
+   if(near>=0)glory(g,near,t,4)
    return false
  })
 }
@@ -93,7 +96,7 @@ function defend(g: Game) {
     delete t.volley;
     g.fx(t.x,t.y,1);
   }
-  fallen(g);
+  fallen(g,true);
   if (g.tick % 12 || !g.titans.length) return;
   for (const city of g.towns) {
     if (!city.pop || city.stock[2] <= reservedStone(g, city)) continue;

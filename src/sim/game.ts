@@ -35,6 +35,8 @@ import { Random, hash } from "./math/rng";
 import { People, adultAge } from "./entities/people";
 import { grudge, races, settlers, townName } from "./registry/races";
 import { type Avatar, embody } from "./avatar";
+import { type Dragon, type Undead, hatch, monsters, raise, smite, turn } from "./monsters";
+import { type Hero, champions, glory, heroes } from "./heroes";
 import {
   fightFires,
   has,
@@ -129,6 +131,9 @@ export class Game {
   surges: Surge[] = [];
   cyclones: Cyclone[] = [];
   titans: Titan[] = [];
+  undead: Undead[] = [];
+  dragons: Dragon[] = [];
+  heroes: Hero[] = [];
   hazards: Hazard[] = [];
   history: (Point & { tick: number; type: number; msg: string })[] = [];
   effects: (Point & { id: number; end: number })[] = [];
@@ -292,7 +297,23 @@ export class Game {
       q = { x, y },
       id = materials.findIndex((m) => m.name === tool);
     if (!w.inside(x, y)) return;
+    if (tool === "Кара" || tool === "Молния") smite(this, x, y, r, 100);
+    if (tool === "Благословение") smite(this, x, y, r, 0, true);
     if (invoke(this,tool,x,y,r)) return;
+    if (tool === "Дракон") {
+      hatch(this, x, y);
+      return;
+    }
+    if (tool === "Зомби") {
+      const n = Math.min(40, 5 + r);
+      for (let k = 0; k < n; k++) {
+        const a = k * 2.4,
+          d = Math.sqrt(k) * 0.9;
+        raise(this, x + Math.round(Math.cos(a) * d), y + Math.round(Math.sin(a) * d));
+      }
+      this.log(q, 13, "Мёртвые поднялись");
+      return;
+    }
     if (tool === "Полевой лагерь") {
       placeCamp(this, x, y);
       return;
@@ -469,6 +490,7 @@ export class Game {
     if (!cell?.delete(i)) return;
     p.hp[i] = 0;
     t.pop--;
+    if (p.sick[i] === 2) turn(this, i);
     if (p.stars.includes(i))
       this.log({ x: p.x[i], y: p.y[i] }, 6, "Умер · " + p.name(i));
     if (!t.pop) {
@@ -486,6 +508,8 @@ export class Game {
     const { p, w, tick } = this;
     if (this.hazards.length) disasters(this);
     if(this.titans.length) march(this);
+    monsters(this);
+    heroes(this);
     weatherEvents(this);
     if (tick % 8 === 0) fightFires(this);
     nature(this);
@@ -529,10 +553,10 @@ export class Game {
           p.trait[i] = p.job[i] === 6 ? 4 : 1;
         if (
           this.laws.infection &&
-          p.sick[i] &&
+          p.sick[i] === 1 &&
           this.r.next() < (knows(this.nations[t.nation], "sanitation") && has(t, clinic) ? 0.15 : 0.3) * (1 - t.economy.health / 100)
         )
-          p.near(x, y, 2, (j) => (p.sick[j] = 1));
+          p.near(x, y, 2, (j) => (p.sick[j] ||= 1));
         if (p.sick[i] && this.r.next() < t.economy.health / 100) p.sick[i] = 0;
         if (p.hp[i] <= 1 || p.hunger[i] > 25 || p.sick[i])
           p.hp[i] = Math.max(0, p.hp[i] - 10);
@@ -1077,6 +1101,7 @@ export class Game {
           (has(b, sites.fortress) ? 5 : 0) +
           b.soldiers +
           races[b.race ?? 0].defence +
+          champions(this, a.target) +
           b.pop / 12 +
           this.nations[b.nation].knowledge / 130;
         a.round = (a.round ?? 0) + 1;
@@ -1093,6 +1118,7 @@ export class Game {
                 if (this.walk(u, v)) this.p.move(j, u, v);
               }
             });
+          if (a.power <= 0) glory(this, a.target, b, 0);
           return a.power > 0;
         }
         if (a.power + this.r.next() * 6 > defense) {
@@ -1102,7 +1128,11 @@ export class Game {
           b.loyalty = 60;
           this.electIfNeeded(former);
           this.log(b, 2, "Захвачен " + b.name);
-        } else if (b.houses.length > 1) b.houses.pop();
+          glory(this, a.source, t, 1);
+        } else {
+          if (b.houses.length > 1) b.houses.pop();
+          glory(this, a.target, b, 0);
+        }
       } else {
         deliver(this, a);
       }

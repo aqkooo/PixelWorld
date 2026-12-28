@@ -639,7 +639,7 @@ body.living :is(footer, #card, #activeTool) {
   gap: 4px;
 }
 #bodyWho strong {
-  color: var(--accent);
+  color: #ffc857;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

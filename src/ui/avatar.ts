@@ -1,6 +1,7 @@
 import type { AvatarReport } from "../sim/avatar";
 import { deeds } from "../sim/avatar";
 import { races } from "../sim/registry/races";
+import { rank } from "../sim/heroes";
 import { supplies } from "../sim/registry/services";
 import { icon } from "./icons";
 import { mark } from "./controls";
@@ -77,6 +78,7 @@ export function body(send: Send, note: (text: string) => void, wake: () => void)
         a.sick && l("Болеет", "Ill"),
         a.hungry && l("Голод", "Hungry"),
         a.cargo && l("Несёт: ", "Carrying: ") + supplies[a.cargo - 1][+english],
+        a.hero && rank(a.hero.fame)[english ? 2 : 1] + " " + a.hero.fame,
         a.felled && l("Побед: ", "Victories: ") + a.felled,
       ]
         .filter(Boolean)

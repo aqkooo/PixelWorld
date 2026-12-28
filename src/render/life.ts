@@ -468,6 +468,7 @@ export function drawPeople(
   const [lo, hi] = c.bounds();
   const size = clamp(z / 9, 0.3, 3.3);
   const stars = new Set(p.stars);
+  const famous = new Map(g.heroes.map((h) => [h.slot, h.fame]));
   let detail = 0;
   const figures: {
     i: number;
@@ -583,6 +584,26 @@ export function drawPeople(
         Math.ceil(3 * size),
         Math.ceil(4 * size),
       );
+    }
+    const fame = famous.get(i);
+    if (fame !== undefined && z >= 4) {
+      // A hero carries a bright blade and a golden badge.
+      const px = Math.max(1, Math.round(height)),
+        u = Math.round(x + 5 * height),
+        v = Math.round(y - 17 * height);
+      ctx.fillStyle = "#1c1822";
+      ctx.fillRect(u - 1, v - 1, px + 2, px * 9 + 2);
+      ctx.fillStyle = "#e8fbff";
+      ctx.fillRect(u, v, px, px * 7);
+      ctx.fillStyle = "#ffc93c";
+      ctx.fillRect(u - px, v + px * 7, px * 3, px);
+      const top = Math.round(y - 23 * height);
+      for (let k = 0; k <= Math.min(3, fame >= 160 ? 3 : fame >= 80 ? 2 : fame >= 30 ? 1 : 0); k++) {
+        ctx.fillStyle = "#5a3410";
+        ctx.fillRect(Math.round(x - 4 * height) + k * (px + 2) * 2 - 1, top - 1, px * 2 + 2, px * 2 + 2);
+        ctx.fillStyle = "#ffd75a";
+        ctx.fillRect(Math.round(x - 4 * height) + k * (px + 2) * 2, top, px * 2, px * 2);
+      }
     }
     if (stars.has(i) || i === selected) {
       const active = i === selected;

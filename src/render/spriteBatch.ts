@@ -16,6 +16,7 @@ import { seasonAt } from "../sim/climate";
 import { era } from "../sim/registry/eras";
 import { landscape } from "./landscape";
 import { drawTitans } from "./titans"
+import { drawDragons, drawUndead } from "./monsters";
 import { drawHazards } from "./disasters";
 import { Game } from "../sim/game";
 import { Camera } from "./camera";
@@ -138,6 +139,7 @@ export function sprites(
     if (layer === 0) drawCritters(ctx, g, c, phase);
     drawPeople(ctx, g, c, time, options.motion, person, drawTo);
     drawTo(Infinity);
+    if (g.undead.length) drawUndead(ctx, g, c, time, options.motion);
   }
   for (const a of g.trips) {
     const { x, y } = c.worldToScreen(a.x + 0.5, a.y + 0.5);
@@ -193,6 +195,7 @@ export function sprites(
   names(ctx, g, c, layer, selected, english, options.labels);
   drawWeatherEvents(ctx, g, c, time, options.motion);
   drawTitans(ctx,g,c,options.motion)
+  if (g.dragons.length) drawDragons(ctx, g, c, time, options.motion);
   drawHazards(ctx, g, c, time, options.motion);
   for (const a of g.effects) {
     const q = c.worldToScreen(a.x, a.y),

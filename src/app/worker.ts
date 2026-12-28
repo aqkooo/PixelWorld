@@ -427,6 +427,14 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     }
     if (tool==="Звездопад" && g.hazards.length>45){send({error:"Слишком много событий"});return}
     if (["Горнило","Буревестник","Камнеглот"].includes(tool) && g.titans.length>=12){send({error:"Предел титанов: 12"});return}
+    if (tool === "Дракон" && g.dragons.length >= 6) {
+      send({ error: "Предел драконов: 6" });
+      return;
+    }
+    if (tool === "Зомби" && !g.walk(u, v)) {
+      send({ error: "Выберите сушу" });
+      return;
+    }
     snapshot();
   }
   const a = old ? c.screenToWorld(old.x, old.y) : q;
@@ -445,6 +453,8 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
   } else if (
     ![
       "Человек",
+      "Дракон",
+      "Зомби",
       "Война",
       "Мир",
       "Горнило","Буревестник","Камнеглот","Кара","Кольцо огня","Ледяная печать","Звездопад","Пепельный ливень","Рой","Смерть","Возрождение","Фонтан","Остров","Кратер","Молниевод",

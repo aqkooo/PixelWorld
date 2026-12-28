@@ -104,6 +104,13 @@ export const rules = [
     "Державы сами заключают союзы и объявляют войны",
     "States choose peace, alliances and war",
   ],
+  [
+    "monsters",
+    "Чудовища",
+    "Monsters",
+    "Изредка в горах просыпается дракон, а в руинах поднимаются мёртвые",
+    "Now and then a dragon wakes in the mountains or the dead rise in ruins",
+  ],
 ] as const;
 export type Rule = (typeof rules)[number][0];
 export type Laws = Record<Rule, boolean>;

@@ -5,6 +5,7 @@ import { adultAge } from "./entities/people";
 import { projectStatus } from "./projects";
 import { campLife } from "./relief";
 import { arrival } from "./exchange";
+import { heroReport } from "./heroes";
 
 export const yearLength = 160;
 export const maxSamples = 120;
@@ -87,6 +88,8 @@ export function citizen(g: Game, index: number) {
     skill: p.skill[index],
     trait: p.trait[index],
     race: p.race[index],
+    bitten: p.sick[index] === 2,
+    hero: heroReport(g, index),
     cargo: p.cargo[index],
     mayor: g.towns[town].mayor === index,
     leader: g.nations[g.towns[town].nation].king === index,

@@ -1,3 +1,4 @@
+import { rank, weapon } from "../sim/heroes";
 import { races } from "../sim/registry/races";
 import { mark } from "./controls";
 import { english, tr, local as l } from "./language";
@@ -157,6 +158,11 @@ export function inspector(
       ? l("Свернуть", "Collapse")
       : l("Подробности", "Details");
   }
+  // The card refreshes twice a second. Do not pull a button from under a finger.
+  let held = false;
+  container.addEventListener("pointerdown", () => (held = true));
+  for (const event of ["pointerup", "pointercancel"])
+    addEventListener(event, () => setTimeout(() => (held = false)));
   el("expandCard").onclick = () =>
     expand(!container.classList.contains("expanded"));
   const dialog = el("naming") as HTMLDialogElement;
@@ -211,7 +217,7 @@ export function inspector(
     if (p.health) bio.append(health(p));
     row.append(portrait(p, t, 54), bio);
     const mood = [
-      p.sick && l("Болеет", "Ill"),
+      p.bitten ? l("Укушен", "Bitten") : p.sick && l("Болеет", "Ill"),
       p.hungry && l("Голод", "Hungry"),
       p.leader && l("Правитель", "Ruler"),
       p.mayor && l("Глава города", "Mayor"),
@@ -224,6 +230,19 @@ export function inspector(
     if (p.health)
       profile.append(
         button(l("Вселиться", "Live as them"), () => send("embody", { serial: p.serial }), "highlight embody"),
+      );
+    if (p.hero)
+      profile.append(
+        make(
+          "b",
+          "warm",
+          rank(p.hero.fame)[english ? 2 : 1] +
+            " · " +
+            weapon(p.hero.arms, p.race, +english) +
+            " · " +
+            l("слава ", "fame ") +
+            p.hero.fame,
+        ),
       );
     const info = make("div", "character-stats");
     info.append(
@@ -378,6 +397,7 @@ export function inspector(
     el("focusTown").textContent = l("К центру", "Centre");
   }
   return (d: Card) => {
+    if (held && !container.hidden) return;
     if (container.hidden) expand(false);
     card = d;
     container.hidden = false;

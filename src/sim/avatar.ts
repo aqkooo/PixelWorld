@@ -5,6 +5,8 @@ import { heightAt } from "./world/rivers";
 import { route } from "./world/path";
 import { water } from "./registry/materials";
 import { races } from "./registry/races";
+import { glory, heroOf, heroReport } from "./heroes";
+import { slain } from "./monsters";
 
 // The player can live as any resident. Orders arrive between ticks and are part
 // of the world, so a saved game continues in the same body.
@@ -22,7 +24,7 @@ export type Avatar = {
   fallen?: true;
 };
 export const deeds = [
-  "Осмотреться",
+  "Рядом дел нет",
   "Ударить",
   "Потушить огонь",
   "Рубить дерево",
@@ -87,6 +89,10 @@ const near = (a: Point, x: number, y: number, r: number) =>
   Math.abs(a.x - x) <= r && Math.abs(a.y - y) <= r;
 // The closest thing worth hitting.
 export function foe(g: Game, x: number, y: number) {
+  const dead = g.undead.find((z) => near(z, x, y, 2));
+  if (dead) return { dead };
+  const dragon = g.dragons.find((d) => near(d, x, y, 5));
+  if (dragon) return { dragon };
   const beast = g.animals.find(
     (a) => a.food > 0 && (a.kind === "Волк" || a.kind === "Медведь") && near(a, x, y, 2),
   );
@@ -155,19 +161,41 @@ function perform(g: Game, a: Avatar) {
   };
   if (deed === 1) {
     const target = foe(g, x, y)!;
-    const force = (adult ? 14 : 5) + Math.floor(p.skill[i] / 8) + races[p.race[i]].attack * 2;
+    const force =
+      (adult ? 16 : 6) +
+      Math.floor(p.skill[i] / 8) +
+      races[p.race[i]].attack * 2 +
+      Math.floor((heroOf(g, i)?.fame ?? 0) / 8);
     let at: Point = { x, y };
-    if (target.beast) {
+    if (target.dead) {
+      at = target.dead;
+      target.dead.hp -= force;
+      if (target.dead.hp <= 0) {
+        a.felled++;
+        g.undead = g.undead.filter((z) => z !== target.dead);
+        glory(g, p.town[i], at, 2, i);
+      }
+    } else if (target.dragon) {
+      at = target.dragon;
+      target.dragon.hp -= force;
+      if (target.dragon.hp <= 0) {
+        a.felled++;
+        g.dragons = g.dragons.filter((d) => d !== target.dragon);
+        slain(g, target.dragon, p.town[i]);
+      }
+    } else if (target.beast) {
       at = target.beast;
       target.beast.food -= force * 4;
       if (target.beast.food <= 0) {
         a.felled++;
         g.towns[p.town[i]].stock[0] += 6;
+        glory(g, p.town[i], at, 5, i);
       }
     } else if (target.army) {
       at = target.army;
       if (--target.army.power <= 0) {
         a.felled++;
+        glory(g, p.town[i], at, 0, i);
         g.trips = g.trips.filter((t) => t !== target.army);
       }
       // Soldiers strike back.
@@ -175,7 +203,10 @@ function perform(g: Game, a: Avatar) {
     } else if (target.titan) {
       at = target.titan;
       target.titan.hp -= Math.max(1, Math.round(force / 4));
-      if (target.titan.hp <= 0) a.felled++;
+      if (target.titan.hp <= 0) {
+        a.felled++;
+        glory(g, p.town[i], at, 4, i);
+      }
     }
     g.fx(at.x, at.y, 1);
   } else if (deed === 2) {
@@ -261,6 +292,8 @@ export function embody(g: Game) {
         if (enemy?.beast) enemy.beast.food -= 40;
         if (enemy?.army && g.r.next() < 0.3) enemy.army.power--;
         if (enemy?.titan) enemy.titan.hp -= 2;
+        if (enemy?.dead) enemy.dead.hp -= 12;
+        if (enemy?.dragon) enemy.dragon.hp -= 3;
       }
     });
   return i;
@@ -286,6 +319,7 @@ export function avatarReport(g: Game) {
     deed: deedAt(g),
     call: a.call > g.tick ? 2 : g.tick >= a.call + callPause - callTime || !a.call ? 1 : 0,
     felled: a.felled,
+    hero: heroReport(g, i),
     fallen: !!a.fallen,
     swim: water(g.w.read(p.x[i], p.y[i])),
   };

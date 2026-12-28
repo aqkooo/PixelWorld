@@ -1,6 +1,8 @@
 import { flight } from "./titans";
 import { races } from "./registry/races";
 import { validAvatar } from "./avatar";
+import { validMonsters } from "./monsters";
+import { validHeroes } from "./heroes";
 import { validAcademy } from "./discoveries";
 import { validSeries } from "./almanac";
 import { validAnnals } from "./annals";
@@ -148,7 +150,7 @@ export function restore(json: string) {
       a.cargo[i] < 0 ||
       a.cargo[i] > 6 ||
       a.sick[i] < 0 ||
-      a.sick[i] > 1 ||
+      a.sick[i] > 2 ||
       a.safeUntil[i] < 0 ||
       a.safeUntil[i] > Math.min(0xffffffff, d.data.tick + 2100) ||
       !races[a.race[i]] ||
@@ -229,6 +231,16 @@ export function restore(json: string) {
   if (d.data.avatar !== undefined) {
     if (!validAvatar(g, d.data.avatar, d.nextSerial, count)) invalid();
     g.avatar = d.data.avatar;
+  }
+  if (d.data.undead !== undefined || d.data.dragons !== undefined) {
+    const { undead = [], dragons = [] } = d.data;
+    if (!validMonsters(g, undead, dragons)) invalid();
+    g.undead = undead;
+    g.dragons = dragons;
+  }
+  if (d.data.heroes !== undefined) {
+    if (!validHeroes(d.data.heroes, d.nextSerial, count)) invalid();
+    g.heroes = d.data.heroes;
   }
   for (const a of [...g.towns, ...g.nations])
     if (a.race !== undefined && !races[a.race]) invalid();
