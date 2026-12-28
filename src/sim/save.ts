@@ -3,6 +3,7 @@ import { races } from "./registry/races";
 import { validAvatar } from "./avatar";
 import { validMonsters } from "./monsters";
 import { validHeroes } from "./heroes";
+import { validBreeds, validLineage } from "./lineage";
 import { validFaith } from "./faith";
 import { temple } from "./registry/faith";
 import { validAcademy } from "./discoveries";
@@ -79,7 +80,8 @@ export function restore(json: string) {
   if (d.people.safeUntil === undefined)
     d.people.safeUntil = new Array(count).fill(0);
   if (d.people.skill === undefined) d.people.skill = new Array(count).fill(0);
-  if (d.people.race === undefined) d.people.race = new Array(count).fill(0);
+  for (const k of ["race", "gene", "clan", "mark", "markUntil"])
+    if (d.people[k] === undefined) d.people[k] = new Array(count).fill(0);
   if (
     !Number.isSafeInteger(d.nextSerial) ||
     d.nextSerial < count ||
@@ -155,6 +157,14 @@ export function restore(json: string) {
       a.safeUntil[i] < 0 ||
       a.safeUntil[i] > Math.min(0xffffffff, d.data.tick + 2100) ||
       !races[a.race[i]] ||
+      a.gene[i] < 0 ||
+      a.gene[i] > 255 ||
+      a.clan[i] < 0 ||
+      a.clan[i] > d.nextSerial ||
+      a.mark[i] < 0 ||
+      a.mark[i] > 2 ||
+      a.markUntil[i] < 0 ||
+      a.markUntil[i] > d.data.tick + 960 ||
       a.skill[i] < 0 ||
       a.skill[i] > 100
     )
@@ -243,7 +253,12 @@ export function restore(json: string) {
     if (!validHeroes(d.data.heroes, d.nextSerial, count)) invalid();
     g.heroes = d.data.heroes;
   }
-  if (!validFaith(g)) invalid();
+  if (d.data.clans !== undefined) {
+    p.nextSerial = d.nextSerial;
+    if (!validLineage(g, d.data.clans)) invalid();
+    g.clans = d.data.clans;
+  }
+  if (!validFaith(g) || !validBreeds(g)) invalid();
   for (const a of [...g.towns, ...g.nations])
     if (a.race !== undefined && !races[a.race]) invalid();
   if (d.data.fronts !== undefined) {

@@ -560,6 +560,8 @@ worker.onmessage = async ({ data: d }) => {
     );
   }
   if (d.photo || d.photoError) studio.photo(d.photo);
+  if (d.lifted)
+    note(local("Выбрано жителей: " + d.lifted + ". Укажите новое место", d.lifted + " residents picked. Tap their new place"));
   if (d.error) {
     archive.failed();
     note(d.error);

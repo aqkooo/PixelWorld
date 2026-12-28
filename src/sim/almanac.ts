@@ -90,6 +90,9 @@ export function citizen(g: Game, index: number) {
     skill: p.skill[index],
     trait: p.trait[index],
     race: p.race[index],
+    gene: p.gene[index],
+    clan: p.clan[index] ? p.clan[index] - 1 : -1,
+    spell: p.markUntil[index] > g.tick ? p.mark[index] : 0,
     bitten: p.sick[index] === 2,
     hero: heroReport(g, index),
     cargo: p.cargo[index],
@@ -145,6 +148,8 @@ export function townReport(g: Game, id: number) {
     economy: { ...t.economy },
     culture: t.culture,
     race: t.race ?? 0,
+    breed: t.breed ?? -1,
+    strain: t.strain ?? -1,
     gold: n.gold,
     faith: faithOf(n),
     fear: fearOf(n),
@@ -209,6 +214,10 @@ export function almanac(g: Game) {
     towns,
     links,
     census: census(g),
+    clans: g.clans.map((c) => {
+      const i = lookup(g, c.chief);
+      return { ...c, name: i >= 0 ? citizen(g, i) : undefined };
+    }),
     favourites: g.p.stars.map((i) => citizen(g, i)),
     ships: g.trips.filter(
       (a) =>

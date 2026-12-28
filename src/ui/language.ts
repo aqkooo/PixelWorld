@@ -4,6 +4,10 @@ const dictionary: Record<string, string> = {
   "Предел титанов: 12":"Titan limit: 12",
   "Горнило":"Furnace",
   "Вселение":"Inhabit",
+  "Перенос":"Relocate",
+  "Проклятие":"Curse",
+  "Мутация":"Mutation",
+  "Роды и виды":"Clans and kinds",
   "Дракон":"Dragon",
   "Зомби":"Undead",
   "Чудовища":"Monsters",
@@ -192,6 +196,9 @@ export function tr(s: string) {
           .replaceAll("Царь-бомба", "Tsar Bomba")
           .replaceAll("Метеоритный дождь", "Meteor shower")
           .replaceAll("Каменный дом", "Stone house")
+          .replace("Новый клан", "A new clan")
+          .replace("Клан угас", "A clan died out")
+          .replace("Новый подвид", "A new subspecies")
           .replace("Дракон свил гнездо", "A dragon nests")
           .replace("Мёртвые поднялись", "The dead have risen")
           .replace(" летит к ", " flies to ")

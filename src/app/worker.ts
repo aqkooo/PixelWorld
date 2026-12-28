@@ -10,7 +10,9 @@ import {
 import { pixels } from "../render/surface";
 import { ChunkStore } from "../sim/world/world";
 import { habitat } from "../sim/wildlife";
-import { beginStep } from "../render/life";
+import { beginStep, lifted } from "../render/life";
+import { relocate } from "../sim/lineage";
+import { genes } from "../sim/registry/genes";
 import { defaultView, observe } from "../render/atmosphere";
 import { darkness, solarTime } from "../sim/solar";
 import { townAt } from "../render/labels";
@@ -163,6 +165,7 @@ function snapshot(label = tool, apply?: () => boolean) {
 }
 function reset(config: WorldConfig, existing?: Game, keepHistory = false) {
   if (siege.active) siege.stop(c);
+  lifted.clear();
   lastSiege = "";
   alarms = -1;
   lastMap = -1;
@@ -358,6 +361,24 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     else live(i);
     return;
   }
+  if (tool === "Перенос") {
+    if (old) return;
+    for (const i of lifted) if (!g.p.hp[i]) lifted.delete(i);
+    if (!lifted.size) {
+      const reach = Math.max(2, radius);
+      g.p.near(u, v, reach, (i) => lifted.size < 64 && i !== g.avatar?.slot && lifted.add(i));
+      send(lifted.size ? { lifted: lifted.size } : { error: "Рядом никого нет, выберите жителя" });
+      return;
+    }
+    if (!g.walk(u, v)) {
+      send({ error: "Выберите сушу" });
+      return;
+    }
+    snapshot();
+    relocate(g, [...lifted], u, v);
+    lifted.clear();
+    return;
+  }
   if (tool === "Пипетка") {
     const id = g.w.read(u, v);
     send({ pick: materials[id === floodwater ? 21 : id].name });
@@ -453,6 +474,7 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
   } else if (
     ![
       "Человек",
+      "Мутация",
       "Дракон",
       "Зомби",
       "Война",
@@ -696,6 +718,7 @@ self.onmessage = ({ data: d }) => {
         break;
       case "set":
         speed = d.speed;
+        if (tool !== d.tool) lifted.clear();
         tool = d.tool;
         layer = d.layer;
         radius = d.radius;
@@ -819,6 +842,26 @@ self.onmessage = ({ data: d }) => {
           g.p.stars = g.p.stars.filter((j) => j !== i);
         }
         send({ almanac: almanac(g), selectedTown: selected, card: inspect() });
+        break;
+      }
+      case "genes": {
+        const i = lookup(g, d.serial);
+        if (i >= 0 && g.p.hp[i] && Number.isInteger(d.gene) && d.gene >= 0 && d.gene < 1 << genes.length) {
+          snapshot("Житель");
+          g.p.gene[i] = d.gene;
+          g.fx(g.p.x[i], g.p.y[i], 4);
+        }
+        send({ card: inspect() });
+        break;
+      }
+      case "breed": {
+        const t = g.towns[d.town];
+        if (t?.pop && (d.gene === -1 || genes[d.gene])) {
+          snapshot("Жизнь");
+          if (d.gene < 0) delete t.breed;
+          else t.breed = d.gene;
+        }
+        send({ card: inspect() });
         break;
       }
       case "profession":

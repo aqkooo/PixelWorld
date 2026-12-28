@@ -16,6 +16,9 @@ export const hints: Record<string, readonly [string, string]> = {
   "Кратер":["Образует котловину с каменным ободом.","Carve a basin with a rocky rim."],
   "Молниевод":["Посылает цепь из пяти разрядов на восток.","Send five lightning strikes eastward."],
   "Вселение":["Выберите жителя и живите за него: ходите, работайте и сражайтесь.","Pick a resident and live as them: walk, work and fight."],
+  "Перенос":["Коснитесь жителей, затем нового места. Вдали от городов они начнут новое поселение.","Tap residents, then their new place. Far from towns they start a settlement of their own."],
+  "Проклятие":["Шесть лет жители в круге слабеют и работают хуже. Благословение снимает проклятие.","For six years people in the circle weaken and work badly. A blessing lifts the curse."],
+  "Мутация":["Каждый житель в круге получает новый признак. Он передаётся детям.","Every resident in the circle gains a new trait and may pass it on to children."],
   "Дракон":["Вьёт гнездо на ближайших скалах, жжёт города и уносит золото. Кара и башни его ранят.","Nests on the nearest rocks, burns towns and carries off gold. Smite and towers wound it."],
   "Зомби":["Укушенный житель после смерти поднимается. Лечение снимает укус, благословение упокоит мёртвых.","Bitten residents rise after death. Healing cures the bite, a blessing lays the dead to rest."],
   "Эльфы":["Живут долго, кормятся лесом, строят дома в деревьях. Орков не терпят.","Long-lived forest folk with homes in the trees. Sworn enemies of the orcs."],
@@ -315,6 +318,8 @@ const terms: Record<string, string> = {
     "люди спавн город деревня королевство народ цивилизация village spawn town city people",
   "Полевой лагерь":
     "помощь спасение беженцы убежище лечение бедствие палатка aid shelter camp relief refugees tent",
+  Перенос: "телепорт переместить move teleport",
+  Мутация: "признак ген gene trait",
   Исцеление: "лечение аптечка здоровье health heal",
   Глубина: "океан ocean",
   Скалы: "гора горы камень скала stone mountain peak",

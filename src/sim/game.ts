@@ -37,6 +37,7 @@ import { grudge, races, settlers, townName } from "./registry/races";
 import { type Avatar, embody } from "./avatar";
 import { type Dragon, type Undead, hatch, monsters, raise, smite, turn } from "./monsters";
 import { type Prayer, preach, witness, worship } from "./faith";
+import { type Clan, blessing, curse, descend, dynasties, enchant, gene, marked, mutate } from "./lineage";
 import { type Hero, champions, glory, heroes } from "./heroes";
 import {
   fightFires,
@@ -82,6 +83,8 @@ export type Town = Point & {
   project?: Project;
   nextProject?: number;
   prayer?: Prayer;
+  breed?: number; // gene the player favours here
+  strain?: number; // gene that most residents share
   race?: number;
   name: string;
   nation: number;
@@ -140,6 +143,7 @@ export class Game {
   undead: Undead[] = [];
   dragons: Dragon[] = [];
   heroes: Hero[] = [];
+  clans: Clan[] = [];
   hazards: Hazard[] = [];
   history: (Point & { tick: number; type: number; msg: string })[] = [];
   effects: (Point & { id: number; end: number })[] = [];
@@ -216,8 +220,12 @@ export class Game {
     }
     return this.ties[k] ?? 0;
   }
-  found(x: number, y: number, count: number, parent?: number, race = 0) {
-    if (!this.walk(x, y) || !this.p.canAdd(count) || this.towns.length >= 65536)
+  // An age when strange things happen more often.
+  get wonder() {
+    return false;
+  }
+  found(x: number, y: number, count: number, parent?: number, race = 0, folk?: number[]) {
+    if (!this.walk(x, y) || (!folk && !this.p.canAdd(count)) || this.towns.length >= 65536)
       return;
     const i = this.towns.length,
       n = parent ?? this.nations.length;
@@ -262,13 +270,14 @@ export class Game {
     };
     this.towns.push(t);
     for (let j = 0; j < count; j++) {
-      const id = this.p.add(x, y, i, this.w.c.seed, race);
+      const id = folk ? folk[j] : this.p.add(x, y, i, this.w.c.seed, race);
+      if (folk) this.p.town[id] = i;
       if (!j) {
         t.mayor = id;
         if (parent === undefined || !this.p.hp[this.nations[n].king])
           this.nations[n].king = id;
       }
-      this.p.age[id] = 68 + (hash(this.p.serial[id], i, this.w.c.seed) % 76);
+      if (!folk) this.p.age[id] = 68 + (hash(this.p.serial[id], i, this.w.c.seed) % 76);
     }
     this.w.getOrCreateChunk(x >> 8, y >> 8).hasEntities = true;
     this.w.active.add(key(x, y));
@@ -385,7 +394,9 @@ export class Game {
       this.fx(x, y, tool === "Молния" ? 2 : 0);
     }
     p.near(x, y, Math.max(1, r), (i) => {
-      if (tool === "Благословение") p.trait[i] = 7;
+      if (tool === "Благословение") enchant(this, i, blessing);
+      if (tool === "Проклятие") enchant(this, i, curse);
+      if (tool === "Мутация") p.gene[i] |= mutate(this, p.gene[i]);
       if (tool === "Исцеление" || tool === "Лекарство") {
         p.hp[i] = 100;
         p.sick[i] = 0;
@@ -500,14 +511,28 @@ export class Game {
     if (p.sick[i] === 2) turn(this, i);
     if (p.stars.includes(i))
       this.log({ x: p.x[i], y: p.y[i] }, 6, "Умер · " + p.name(i));
-    if (!t.pop) {
-      delete t.camp;
-      t.soldiers = 0;
-      this.log(t, 6, "Опустел · " + t.name);
-      for (const [id, town] of this.borders)
-        if (town === p.town[i]) this.borders.delete(id);
-    }
+    if (!t.pop) this.desert(t, p.town[i]);
     if (t.mayor === i || this.nations[t.nation].king === i) this.succeed(t, i);
+  }
+  // Colonists carry the common trait of their old home along.
+  private colony(a: Trip, home: Town) {
+    const id = this.towns.length,
+      from = this.p.nextSerial;
+    this.found(a.x, a.y, a.power, home.nation, home.race);
+    const t = this.towns[id];
+    if (!t) return;
+    if (home.breed !== undefined) t.breed = home.breed;
+    if (home.strain !== undefined)
+      this.p.near(t.x, t.y, 1, (i) => {
+        if (this.p.serial[i] >= from) this.p.gene[i] = 1 << home.strain!;
+      });
+  }
+  desert(t: Town, i: number) {
+    delete t.camp;
+    delete t.strain;
+    t.soldiers = 0;
+    this.log(t, 6, "Опустел · " + t.name);
+    for (const [id, town] of this.borders) if (town === i) this.borders.delete(id);
   }
   step() {
     this.tick++;
@@ -517,6 +542,7 @@ export class Game {
     if(this.titans.length) march(this);
     monsters(this);
     heroes(this);
+    dynasties(this);
     weatherEvents(this);
     if (tick % 8 === 0) fightFires(this);
     nature(this);
@@ -530,7 +556,9 @@ export class Game {
         x = p.x[i],
         y = p.y[i],
         m = w.read(x, y),
-        trait = p.trait[i];
+        trait = p.trait[i],
+        bits = p.gene[i],
+        spell = p.mark[i] && marked(this, i);
       if (tick % 40 < 4) {
         if (
           p.age[i] >= adultAge &&
@@ -551,9 +579,11 @@ export class Game {
           p.hp[i] = Math.max(1, p.hp[i] - 5);
         if (t.economy.health >= 40 && !p.sick[i] && p.hp[i] > 1)
           p.hp[i] = Math.min(100, p.hp[i] + 3);
+        if (bits & gene.glow || spell === blessing) p.hp[i] = Math.min(100, p.hp[i] + 3);
+        if (spell === curse && p.hp[i] > 30) p.hp[i] -= 6;
         p.hunger[i] += 5;
         if (s[0] > 0) {
-          s[0]--;
+          s[0] = Math.max(0, s[0] - (bits & gene.giant ? 2 : 1));
           p.hunger[i] = 0;
         }
         if (p.age[i] === 120 && trait !== 7 && this.r.next() < 0.25)
@@ -563,18 +593,20 @@ export class Game {
           p.sick[i] === 1 &&
           this.r.next() < (knows(this.nations[t.nation], "sanitation") && has(t, clinic) ? 0.15 : 0.3) * (1 - t.economy.health / 100)
         )
-          p.near(x, y, 2, (j) => (p.sick[j] ||= 1));
+          p.near(x, y, 2, (j) => {
+            if (!(p.gene[j] & gene.hide) || this.r.next() < 0.2) p.sick[j] ||= 1;
+          });
         if (p.sick[i] && this.r.next() < t.economy.health / 100) p.sick[i] = 0;
         if (p.hp[i] <= 1 || p.hunger[i] > 25 || p.sick[i])
           p.hp[i] = Math.max(0, p.hp[i] - 10);
         if (
           this.laws.aging &&
           p.age[i] >
-            (trait === 5 ? 600 : 360) + t.economy.health + races[p.race[i]].life
+            (trait === 5 ? 600 : 360) + t.economy.health + races[p.race[i]].life - (bits & gene.frail ? 80 : 0)
         )
           p.hp[i] = 0;
       }
-      if (m === 9 || m === 11 || water(m)) p.hp[i] = Math.max(0, p.hp[i] - 12);
+      if (m === 9 || m === 11 || (water(m) && !(bits & gene.gills))) p.hp[i] = Math.max(0, p.hp[i] - 12);
       if (!p.hp[i]) {
         this.death(i);
         continue;
@@ -603,13 +635,15 @@ export class Game {
       else {
         if (p.cargo[i] && Math.abs(x - t.x) + Math.abs(y - t.y) < 3) {
           s[p.cargo[i] - 1] +=
-            (trait === 0 || trait >= 6 ? 5 : 3) +
+            (trait === 0 || trait >= 6 || spell === blessing ? 5 : spell === curse ? 1 : 3) +
+            (bits & gene.giant ? 2 : 0) +
             Number(p.cargo[i] === 1 ? knows(this.nations[t.nation], "baskets") :
               (p.cargo[i] === 2 || p.cargo[i] === 3) && knows(this.nations[t.nation], "flint")) +
             Math.floor(p.skill[i] / 50) +
             (p.cargo[i] <= 2 ? races[p.race[i]].crops : races[p.race[i]].ores) +
             (p.job[i] === 2 && this.nations[t.nation].knowledge >= 300 ? 2 : 0);
-          p.skill[i] = Math.min(100, p.skill[i] + (knows(this.nations[t.nation], "guilds") ? 2 : 1));
+          if (spell !== curse)
+            p.skill[i] = Math.min(100, p.skill[i] + (bits & gene.keen ? 2 : 1) * (knows(this.nations[t.nation], "guilds") ? 2 : 1));
           p.cargo[i] = 0;
         }
         // Home is a delivery point only. A fresh order must send the worker
@@ -712,6 +746,16 @@ export class Game {
       }
       if (this.walk(u, v)) {
         p.move(i, u, v);
+        if (bits & gene.swift && p.age[i] >= adultAge && this.walk(u + dx, v + dy) &&
+          (u !== p.targetX[i] || v !== p.targetY[i])) {
+          const a = u === p.targetX[i] ? u : u + dx,
+            b = v === p.targetY[i] ? v : v + dy;
+          if (this.walk(a, b)) {
+            u = a;
+            v = b;
+            p.move(i, u, v);
+          }
+        }
         if (tick % 12 < 4 && p.age[i] >= adultAge && w.read(u, v) === 4) {
           const k = v * 10000 + u;
           if ((this.traffic[k] = (this.traffic[k] ?? 0) + 1) === 9)
@@ -754,7 +798,8 @@ export class Game {
         (p.age[j] >= adultAge ? 8 : 0) +
         (p.parent[j] === who ? 4 : 0) +
         (home.mayor === j ? 2 : 0) +
-        (p.trait[j] === 1 ? 1 : 0);
+        (p.trait[j] === 1 ? 1 : 0) +
+        (p.clan[i] && p.clan[j] === p.clan[i] ? 3 : 0);
       if (home === t && score > local) {
         local = score;
         mayor = j;
@@ -941,6 +986,7 @@ export class Game {
       while (children-- > 0 && this.p.canAdd(1)) {
         const child = this.p.add(t.x, t.y, i, w.c.seed, race);
         this.p.parent[child] = this.p.serial[parent];
+        descend(this, t, parent, child);
         if (this.r.next() < 0.4) this.p.trait[child] = this.p.trait[parent];
         if (this.p.stars.includes(parent))
           this.log(t, 6, this.p.name(parent) + " · " + this.p.name(child));
@@ -1088,7 +1134,7 @@ export class Game {
           this.towns.length < 250 &&
           dist(this.towns[this.nearest(a)], a) > 35
         )
-          this.found(a.x, a.y, a.power, t.nation, t.race);
+          this.colony(a, t);
         return false;
       }
       if (a.aid) {
@@ -1110,6 +1156,7 @@ export class Game {
           b.soldiers +
           races[b.race ?? 0].defence +
           champions(this, a.target) +
+          (b.strain === 6 ? 4 : 0) +
           b.pop / 12 +
           this.nations[b.nation].knowledge / 130;
         a.round = (a.round ?? 0) + 1;
@@ -1118,7 +1165,7 @@ export class Game {
           else
             this.p.near(b.x, b.y, 4, (j) => {
               if (this.p.town[j] === a.target) {
-                this.p.hp[j] = Math.max(1, this.p.hp[j] - 6 - (a.weapon ?? 0));
+                this.p.hp[j] = Math.max(1, this.p.hp[j] - (this.p.gene[j] & gene.hide ? 3 : 6) - (a.weapon ?? 0));
                 const x = this.p.x[j],
                   y = this.p.y[j],
                   u = x + (Math.sign(x - b.x) || 1),

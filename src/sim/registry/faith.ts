@@ -41,6 +41,7 @@ export const omens: Record<string, readonly [love: number, fear: number]> = {
   Огонь: [-5, 5],
   Лава: [-6, 8],
   Чума: [-9, 7],
+  Проклятие: [-7, 9],
   Рой: [0, 1],
   Смерть: [-10, 16],
   Вулкан: [-8, 12],

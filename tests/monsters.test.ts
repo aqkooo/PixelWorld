@@ -31,7 +31,8 @@ test("the bitten rise again, and a blessing lays them to rest", () => {
 });
 
 test("a garrison stops a small outbreak and a hero comes out of it", () => {
-  const g = new Game(c);
+  // Bites spread by chance, so the seed picks an ordinary outbreak.
+  const g = new Game({ ...c, seed: 1 });
   g.found(80, 80, 40);
   g.towns[0].soldiers = 9;
   g.towns[0].houses.push({ x: 82, y: 80, kind: 6, hp: 100, level: 1 });

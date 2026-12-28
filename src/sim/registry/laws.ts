@@ -111,6 +111,13 @@ export const rules = [
     "Изредка в горах просыпается дракон, а в руинах поднимаются мёртвые",
     "Now and then a dragon wakes in the mountains or the dead rise in ruins",
   ],
+  [
+    "mutations",
+    "Мутации",
+    "Mutations",
+    "Изредка дети рождаются с новым признаком",
+    "Now and then a child is born with a new trait",
+  ],
 ] as const;
 export type Rule = (typeof rules)[number][0];
 export type Laws = Record<Rule, boolean>;

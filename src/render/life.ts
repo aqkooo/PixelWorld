@@ -1,3 +1,5 @@
+import { gene } from "../sim/registry/genes";
+import { darkness } from "../sim/solar";
 import { bitmap, stamp, type Context } from "./pixel";
 import type { Game, Trip } from "../sim/game";
 import { hash } from "../sim/math/rng";
@@ -157,15 +159,17 @@ export function villager(
   step: number,
   elder: boolean,
   race = 0,
+  bits = 0,
 ) {
+  const look = bits & (gene.gills | gene.hide | gene.horns | gene.frail | gene.glow);
   return bitmap(
-    ["person", job, variant, color, +crown, +ill, step, +elder, race].join("/"),
+    ["person", job, variant, color, +crown, +ill, step, +elder, race, look].join("/"),
     13,
     18,
     (p) => {
       const skin = ill
         ? "#9aae60"
-        : complexions[race][variant];
+        : look & gene.gills ? "#58b9a6" : look & gene.hide ? "#a39a92" : look & gene.glow ? "#ffeaa0" : look & gene.frail ? "#f3dcdf" : complexions[race][variant];
       const hair = elder
         ? "#e6dfd1"
         : manes[race][variant];
@@ -231,6 +235,18 @@ export function villager(
         p.dot(3, 11, "#ffdc77");
         p.box(8, 11, 4, 3, "#315579");
         p.box(8, 11, 3, 2, "#fffbdf");
+      }
+      if (look & gene.horns) {
+        for (const [x, d] of [[2, -1], [10, 1]]) {
+          p.box(x - 1, 0, 3, 4, outline);
+          p.box(x, 1, 1, 3, "#f7ecca");
+          p.dot(x + d, 0, "#f7ecca");
+        }
+      }
+      if (look & gene.gills) {
+        p.dot(4, 7, "#246f6a");
+        p.dot(6, 7, "#246f6a");
+        p.box(1, 5, 2, 3, "#2f8f86");
       }
       if (crown) {
         p.box(3, 2, 7, 3, "#cc7424");
@@ -454,6 +470,8 @@ export function beginStep(g: Game) {
   count = p.count;
 }
 // Where the followed resident was drawn in this frame.
+// Residents the player is about to set down somewhere else.
+export const lifted = new Set<number>();
 export const marked = { x: 0, y: 0, h: 1 };
 export function drawPeople(
   ctx: Context,
@@ -470,6 +488,7 @@ export function drawPeople(
   const [lo, hi] = c.bounds();
   const size = clamp(z / 9, 0.3, 3.3);
   const stars = new Set(p.stars);
+  const dark = darkness(g.w.c, time, c.x, c.y) > 0.45;
   const famous = new Map(g.heroes.map((h) => [h.slot, h.fame]));
   let detail = 0;
   const figures: {
@@ -507,8 +526,8 @@ export function drawPeople(
       rows[i] &&
       i < count &&
       elapsed < 4 &&
-      Math.abs(lastX[i] - p.x[i]) <= 1 &&
-      Math.abs(lastY[i] - p.y[i]) <= 1;
+      Math.abs(lastX[i] - p.x[i]) <= 2 &&
+      Math.abs(lastY[i] - p.y[i]) <= 2;
     if (isMoving) {
       const a = 1 - clamp(elapsed / pace, 0, 1);
       q.x += (lastX[i] - p.x[i]) * z * a;
@@ -548,13 +567,33 @@ export function drawPeople(
       phase,
       p.age[i] >= 260 + races[p.race[i]].life / 2,
       p.race[i],
+      p.gene[i],
     );
     const height =
       size *
+      (p.gene[i] & gene.giant ? 1.32 : 1) *
       (child ? (p.age[i] < 24 ? 0.5 : 0.72) : 1) *
       statures[p.race[i]] *
       (n.knowledge >= 800 && i !== selected ? 0.78 : 1);
-    stamp(ctx, picture, x, y, height);
+    const raised = lifted.has(i) ? Math.round(9 * size + Math.sin(time * 0.4 + i) * 2 * size) : 0;
+    if (p.gene[i] & gene.glow && dark) {
+      // Whole pixels around the body, so the light stays part of the drawing.
+      const u = Math.max(1, Math.round(height));
+      ctx.fillStyle = "#ffe884";
+      for (let k = 0; k < 8; k++)
+        if ((k + Math.floor(time / 5)) % 2)
+          ctx.fillRect(Math.round(x + Math.cos(k * 0.785) * 9 * height), Math.round(y - 9 * height + Math.sin(k * 0.785) * 10 * height), u, u);
+    }
+    stamp(ctx, picture, x, y - raised, height);
+    const spell = p.markUntil[i] > g.tick ? p.mark[i] : 0;
+    if (spell && z >= 5) {
+      const u = Math.max(1, Math.round(height));
+      ctx.fillStyle = spell === 1 ? "#ffe27a" : "#b06cf0";
+      for (let k = 0; k < 4; k++) {
+        const f = ((animated ? time : 0) * 0.5 + k * 4 + i) % 16;
+        ctx.fillRect(Math.round(x + Math.cos(k * 1.57 + f * 0.2) * 7 * height), Math.round(y - (spell === 1 ? f : 16 - f) * 1.3 * height), u, u);
+      }
+    }
     if (i === selected) Object.assign(marked, { x, y, h: height });
     if (
       (p.hp[i] < 60 || p.hunger[i] > 15 || p.sick[i]) &&

@@ -2,6 +2,7 @@ import type { Game } from "./game";
 import type { Point } from "./nature";
 import { adultAge } from "./entities/people";
 import { has } from "./community";
+import { gene } from "./registry/genes";
 import { glory } from "./heroes";
 import { hash } from "./math/rng";
 import { sites } from "./registry/projects";
@@ -65,7 +66,7 @@ function shamble(g: Game) {
     });
     if (prey >= 0 && range <= 2) {
       const adult = p.age[prey] >= adultAge;
-      z.hp -= p.job[prey] === 6 && adult ? 15 : adult ? 6 : 1;
+      z.hp -= adult && (p.job[prey] === 6 || p.gene[prey] & gene.horns) ? 15 : adult ? 6 : 1;
       if (prey !== g.avatar?.slot || r.next() < 0.6) p.sick[prey] = 2;
       if (p.hp[prey] <= 18) g.death(prey);
       else p.hp[prey] -= 18;

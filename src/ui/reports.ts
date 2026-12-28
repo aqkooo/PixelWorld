@@ -1,6 +1,7 @@
 import { creeds, temple, wishes } from "../sim/registry/faith";
 import { rank, weapon } from "../sim/heroes";
 import { races } from "../sim/registry/races";
+import { clanName, genes } from "../sim/registry/genes";
 import { mark } from "./controls";
 import { english, tr, local as l } from "./language";
 import { dwelling, dwellings } from "../sim/registry/dwellings";
@@ -98,6 +99,7 @@ export function portrait(p: Citizen, t: TownReport, h = 36) {
       0,
       p.age >= 65 + races[p.race].life / 8,
       p.race,
+      p.gene,
     ),
     h,
   );
@@ -161,7 +163,8 @@ export function inspector(
       : l("Подробности", "Details");
   }
   // The card refreshes twice a second. Do not pull a button from under a finger.
-  let held = false;
+  let held = false,
+    openGenes = false;
   container.addEventListener("pointerdown", () => (held = true));
   for (const event of ["pointerup", "pointercancel"])
     addEventListener(event, () => setTimeout(() => (held = false)));
@@ -219,6 +222,8 @@ export function inspector(
     if (p.health) bio.append(health(p));
     row.append(portrait(p, t, 54), bio);
     const mood = [
+      p.spell === 1 && l("Благословение", "Blessed"),
+      p.spell === 2 && l("Проклятие", "Cursed"),
       p.bitten ? l("Укушен", "Bitten") : p.sick && l("Болеет", "Ill"),
       p.hungry && l("Голод", "Hungry"),
       p.leader && l("Правитель", "Ruler"),
@@ -252,7 +257,28 @@ export function inspector(
       pair(l("Навык", "Skill"), p.skill + "/100"),
       pair(l("Черта", "Trait"), tr(traits[p.trait])),
     );
+    if (p.clan >= 0) info.append(pair(l("Клан", "Clan"), clanName(p.clan, +english)));
     profile.append(info);
+    if (p.health) {
+      const box = make("details", "genes"),
+        have = genes.filter((_, k) => p.gene & (1 << k)).map((a) => a.name[+english]);
+      const title = make("summary", "", l("Признаки · ", "Heritage · ") + (have.join(", ") || l("нет", "none")));
+      box.append(title);
+      box.open = openGenes;
+      box.ontoggle = () => (openGenes = box.open);
+      genes.forEach((a, k) => {
+        const row = make("label"),
+          tick = make("input"),
+          text = make("span", "", a.name[+english]);
+        tick.type = "checkbox";
+        tick.checked = !!(p.gene & (1 << k));
+        tick.onchange = () => send("genes", { serial: p.serial, gene: p.gene ^ (1 << k) });
+        text.append(make("small", "", a.note[+english]));
+        row.append(tick, text);
+        box.append(row);
+      });
+      profile.append(box);
+    }
     if (p.health) {
       if (p.cargo)
         profile.append(
@@ -393,6 +419,22 @@ export function inspector(
       );
       if (t.prayer !== undefined)
         profile.append(make("b", "warm", l("Молятся: ", "Praying for: ") + wishes[t.prayer].name[+english].toLowerCase()));
+    }
+    if (t.strain >= 0) profile.append(pair(l("Подвид", "Subspecies"), genes[t.strain].people[+english]));
+    if (t.pop) {
+      const row = make("label", "job-choice", l("Отбор", "Selection"));
+      const select = choice(
+        l("Отбор", "Selection"),
+        [l("Не задан", "None"), ...genes.map((a) => a.name[+english])],
+        t.breed + 1,
+        (k) => {
+          send("breed", { town: t.id, gene: k - 1 });
+          select.blur();
+        },
+      );
+      row.title = l("Дети в этом городе чаще рождаются с выбранным признаком", "Children of this town are more often born with this trait");
+      row.append(select);
+      profile.append(row);
     }
     if (t.project) {
       const item = projects[t.project.id];

@@ -208,6 +208,12 @@ export function sprites(
   for (const a of g.effects) {
     const q = c.worldToScreen(a.x, a.y),
       t = 11 - a.end + tick;
+    if (a.id === 5) {
+      // Dust where people were set down.
+      for (let i = 0; i < 10; i++)
+        rect(q.x + Math.cos(i * 0.63) * t * s * 1.2, q.y + Math.sin(i * 0.63) * t * s * 0.6, s * 1.5, s * 1.5, i % 2 ? "#e9dcbc" : "#c9b48a");
+      continue;
+    }
     if (a.id === 4) {
       // A blow: a few short sparks, so that the fighters stay in sight.
       if (t < 6)

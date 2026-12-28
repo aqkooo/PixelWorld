@@ -11,6 +11,7 @@ import {
   governments,
   storageCapacity,
 } from "../sim/registry/eras";
+import { clanName, genes } from "../sim/registry/genes";
 import { english, tr } from "./language";
 import { projects } from "../sim/registry/projects";
 import { stories } from "../sim/registry/stories";
@@ -31,6 +32,10 @@ type Realm = {
   buildings: number[];
 };
 export function eventText(a: { type: number; msg: string }) {
+  if (a.type === 14)
+    return tr(a.msg)
+      .replace(/#(\d+)/, (_, id) => clanName(+id, lang))
+      .replace(/@(\d+)/, (_, k) => genes[+k].people[lang]);
   if (a.type === 10) {
     const item = discoveries.flat().find(d => a.msg.endsWith(" · " + d.name[0]));
     return item ? a.msg.slice(0, -item.name[0].length) + item.name[lang] : a.msg;
