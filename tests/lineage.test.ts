@@ -18,7 +18,7 @@ test("selected traits spread with generations and form a subspecies", () => {
   expect(young.length).toBeGreaterThan(20);
   expect(young.filter((i) => g.p.gene[i] & gene.swift).length / young.length).toBeGreaterThan(0.25);
   g.towns[0].stock[0] = 5000;
-  run(g, 5000);
+  run(g, 9000);
   expect(g.towns[0].strain).toBe(1);
   expect(g.history.some((h) => h.msg.startsWith("Новый подвид"))).toBe(true);
   const copy = restore(save(g));

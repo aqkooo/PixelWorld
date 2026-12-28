@@ -30,7 +30,7 @@ export function names(
 ) {
   plates.length = 0;
   pins.length = 0;
-  if (!enabled || (c.z > 17 && layer === 0) || (layer >= 4 && layer !== 8))
+  if (!enabled || (c.z > 17 && layer === 0) || (layer >= 4 && layer !== 8 && layer !== 11))
     return;
   const towns = g.towns
     .map((t, id) => ({
@@ -83,7 +83,9 @@ export function names(
           (english ? ["Neutral", "Trade", "Allied", "War"] : relations)[
             g.relation(g.towns[selected]?.nation ?? 0, t.nation)
           ]
-        : "");
+        : layer === 11 && t.tongue !== undefined
+          ? " · " + (english ? latin(g.tongues[t.tongue].name) : g.tongues[t.tongue].name)
+          : "");
     const w = Math.ceil(ctx.measureText(text).width) + 31,
       h = small ? 20 : 24;
     const x = Math.max(3, Math.min(c.w - w - 3, Math.round(q.x - w * 0.5)));

@@ -2,7 +2,8 @@ import { bitmap, Pen, stamp, type Context } from "./pixel";
 import { residences, roundhouse, utilities } from "./city";
 import { dwelling } from "../sim/registry/dwellings";
 import { landmark } from "./landmarks";
-import { shrine } from "./temples";
+import { shrine, books, statue } from "./temples";
+import { library, monument } from "../sim/registry/culture";
 import { temple } from "../sim/registry/faith";
 import { folk, folkKinds } from "./folk";
 import { projectStart } from "../sim/registry/projects";
@@ -537,6 +538,8 @@ export function architecture(
   race = 0,
 ) {
   if (kind === temple) return shrine(race, lit);
+  if (kind === library) return books(lit, race);
+  if (kind === monument) return statue(race, variant % 2);
   if (kind >= projectStart) return landmark(kind, lit, season);
   // Other peoples keep their own way of building through every age.
   if (race && folkKinds.has(kind))
@@ -664,7 +667,7 @@ export function building(
   rect(-4, -2, 20, 4, "#14312539");
   stamp(
     ctx,
-    kind >= projectStart && kind !== temple
+    kind >= projectStart && kind < temple
       ? landmark(kind, glow, season, tick)
       : architecture(kind, t.culture, variant, age, glow, season, t.race),
     x,

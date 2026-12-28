@@ -29,7 +29,7 @@ export function descend(g: Game, t: Town, parent: number, child: number) {
     genes.forEach((a, k) => {
       if (p.gene[parent] & (1 << k) && r.next() < a.keep) bits |= 1 << k;
     });
-  if (t.breed !== undefined && r.next() < 0.3) bits |= 1 << t.breed;
+  if (t.breed !== undefined && r.next() < 0.55) bits |= 1 << t.breed;
   if (g.laws.mutations && r.next() < 0.012 * (g.wonder ? 6 : 1)) bits |= mutate(g, bits);
   p.gene[child] = bits;
   if (!p.clan[parent]) p.clan[parent] = p.serial[parent] + 1;
@@ -71,7 +71,8 @@ export function dynasties(g: Game) {
     gone.delete(id);
     const old = known.get(id),
       town = p.town[a.chief];
-    if (!old) g.log(g.towns[town], 14, "Новый клан · #" + id + " · " + g.towns[town].name);
+    // Only a large family makes the news.
+    if (a.n >= 10 && (old?.peak ?? 0) < 10) g.log(g.towns[town], 14, "Клан возвысился · #" + id + " · " + g.towns[town].name);
     return {
       id,
       born: old?.born ?? g.tick,

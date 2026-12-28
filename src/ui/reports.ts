@@ -1,6 +1,8 @@
 import { creeds, temple, wishes } from "../sim/registry/faith";
 import { rank, weapon } from "../sim/heroes";
 import { races } from "../sim/registry/races";
+import { library, monument, relicName } from "../sim/registry/culture";
+import { eventText } from "./chronology";
 import { clanName, genes } from "../sim/registry/genes";
 import { mark } from "./controls";
 import { english, tr, local as l } from "./language";
@@ -106,6 +108,8 @@ export function portrait(p: Citizen, t: TownReport, h = 36) {
 }
 export function building(kind: number, t: TownReport) {
   if (kind === temple) return l("Храм", "Temple");
+  if (kind === library) return l("Библиотека", "Library");
+  if (kind === monument) return l("Памятник", "Monument");
   if (kind >= projectStart) return projects[kind - projectStart].name[+english];
   if (kind === 0 && t.age >= 4) return tr("Фонтан");
   const home = dwelling(kind, t.age);
@@ -251,6 +255,8 @@ export function inspector(
             p.hero.fame,
         ),
       );
+    if (p.relic)
+      profile.append(make("b", "warm", relicName(p.relic.kind, p.relic.seed, +english) + l(" · владельцев ", " · owners ") + p.relic.path.length));
     const info = make("div", "character-stats");
     info.append(
       pair(l("Здоровье", "Health"), p.health + "/100"),
@@ -367,7 +373,12 @@ export function inspector(
         profile.append(
           make("small", "", l("Держит веру и верность города. Отсюда просят о помощи.", "Keeps the faith and loyalty of the town. Prayers rise from here.")),
         );
-      else if (h.kind >= projectStart)
+      else if (h.kind === library)
+        profile.append(make("small", "", l("Книг: ", "Books: ") + t.books.length + l(". Чтение ускоряет науку и учёбу детей.", ". Reading speeds up science and schooling.")));
+      else if (h.kind === monument) {
+        if (t.memorial)
+          profile.append(make("small", "plaque", l("Год ", "Year ") + (1 + Math.floor(t.memorial.tick / 160)) + " · " + eventText(t.memorial)));
+      } else if (h.kind >= projectStart)
         profile.append(
           make("small", "", projects[h.kind - projectStart].text[+english]),
         );
@@ -420,6 +431,7 @@ export function inspector(
       if (t.prayer !== undefined)
         profile.append(make("b", "warm", l("Молятся: ", "Praying for: ") + wishes[t.prayer].name[+english].toLowerCase()));
     }
+    if (t.speech) profile.append(pair(l("Язык", "Language"), tr(t.speech)));
     if (t.strain >= 0) profile.append(pair(l("Подвид", "Subspecies"), genes[t.strain].people[+english]));
     if (t.pop) {
       const row = make("label", "job-choice", l("Отбор", "Selection"));

@@ -107,6 +107,81 @@ export function shrine(race: number, lit: boolean) {
     sun(p, 18, 6);
   });
 }
+export function books(lit: boolean, race = 0) {
+  return bitmap("library/" + race + "/" + +lit, 38, 34, (p) => {
+    const roof = ["#4b6fa5", "#3f9c86", "#7d7466", "#8b4a32"][race],
+      top = ["#7fa3d4", "#7fdcb0", "#b3a98f", "#c4764c"][race];
+    p.box(2, 29, 34, 4, ink);
+    p.box(3, 30, 32, 1, "#efe6cd");
+    p.box(3, 31, 32, 1, "#b8ab8c");
+    p.box(4, 13, 30, 17, ink);
+    p.box(5, 14, 28, 15, "#e8d8b4");
+    p.box(5, 14, 28, 1, "#fff3d6");
+    p.box(29, 14, 4, 15, "#c4ae84");
+    // Tall windows with shelves behind the glass.
+    for (const x of [7, 25]) {
+      p.box(x - 1, 16, 7, 11, ink);
+      p.box(x, 17, 5, 9, lit ? "#ffd977" : "#5d7f96");
+      for (const y of [19, 22, 25]) p.box(x, y, 5, 1, "#6b4630");
+      for (const [dx, y, c] of [[0, 18, "#c8342c"], [2, 18, "#2f7d38"], [4, 21, "#c8342c"], [1, 21, "#8449c6"], [3, 24, "#2c6cc8"], [0, 24, gold]] as const) p.dot(x + dx, y, c);
+    }
+    p.box(15, 18, 8, 12, ink);
+    p.box(16, 19, 6, 11, lit ? "#c98a45" : "#7a4a2f");
+    p.box(18, 19, 1, 11, "#4a2a1c");
+    p.dot(20, 25, gold);
+    for (let i = 0; i < 9; i++) {
+      p.box(3 + i, 12 - i, 32 - i * 2, 1, ink);
+      p.box(4 + i, 12 - i, 30 - i * 2, 1, i % 3 ? roof : top);
+    }
+    p.box(12, 2, 14, 2, ink);
+    // An open book over the door.
+    p.box(13, 7, 12, 6, ink);
+    p.box(14, 8, 5, 4, "#fffbe8");
+    p.box(20, 8, 4, 4, "#fffbe8");
+    p.box(15, 9, 3, 1, "#8f8a78");
+    p.box(20, 9, 3, 1, "#8f8a78");
+  });
+}
+export function statue(race: number, variant: number) {
+  return bitmap("monument/" + race + "/" + variant, 24, 40, (p) => {
+    const stone = "#b9bcb4",
+      shade = "#7f857f",
+      light = "#e6e8dd";
+    p.oval(12, 37, 11, 2, "#00000044");
+    p.box(3, 32, 18, 6, ink);
+    p.box(4, 33, 16, 4, shade);
+    p.box(4, 33, 16, 1, light);
+    p.box(5, 27, 14, 6, ink);
+    p.box(6, 28, 12, 4, stone);
+    p.box(8, 29, 8, 2, gold);
+    if (variant === 0) {
+      // An obelisk with a gilded tip.
+      for (let i = 0; i < 22; i++) {
+        const w = 8 - (i >> 3);
+        p.box(12 - (w >> 1) - 1, 26 - i, w + 2, 1, ink);
+        p.box(12 - (w >> 1), 26 - i, w, 1, i > 17 ? gold : stone);
+        p.box(12 + (w >> 1) - 1, 26 - i, 1, 1, i > 17 ? "#a86b1e" : shade);
+        p.dot(12 - (w >> 1), 26 - i, light);
+      }
+      return;
+    }
+    // A figure with a raised blade.
+    p.box(8, 14, 8, 13, ink);
+    p.box(9, 15, 6, 11, stone);
+    p.box(9, 15, 2, 11, light);
+    p.box(13, 15, 2, 11, shade);
+    p.box(9, 7, 7, 7, ink);
+    p.box(10, 8, 5, 5, stone);
+    p.box(10, 8, 2, 4, light);
+    if (race === 3) p.box(10, 5, 1, 3, light);
+    if (race === 1) p.box(8, 9, 2, 1, stone);
+    p.box(15, 10, 4, 7, ink);
+    p.box(16, 11, 2, 5, stone);
+    p.box(17, 0, 3, 11, ink);
+    p.box(18, 1, 1, 9, gold);
+    p.box(16, 9, 5, 2, ink);
+  });
+}
 const glyphs: string[][] = [
   ["..bbb..", ".bbbbb.", "bbbbbbb", ".......", ".c.c.c.", "c.c.c.."],
   ["..g....", ".......", "..rr.rr", ".rrrrrr", "..rrrr.", "...rr.."],

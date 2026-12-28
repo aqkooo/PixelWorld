@@ -114,7 +114,7 @@ export function raiseChild(g: Game, t: Town, i: number) {
   p.cargo[i] = 0;
   const studious = age >= 6 * 4;
   if (studious && g.tick % 40 < 4) {
-    const gain = has(t, school) ? (t.economy.signal ? 3 : 2) + Number(knows(g.nations[t.nation], "books")) : 0;
+    const gain = Math.min(2, t.books?.length ?? 0) + (has(t, school) ? (t.economy.signal ? 3 : 2) + Number(knows(g.nations[t.nation], "books")) : 0);
     p.skill[i] = Math.min(75, p.skill[i] + gain);
   }
   if (g.tick % 20 >= 4 && g.walk(p.targetX[i], p.targetY[i])) return;

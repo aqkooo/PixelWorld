@@ -38,6 +38,10 @@ import { type Avatar, embody } from "./avatar";
 import { type Dragon, type Undead, hatch, monsters, raise, smite, turn } from "./monsters";
 import { type Prayer, preach, witness, worship } from "./faith";
 import { type Clan, blessing, curse, descend, dynasties, enchant, gene, marked, mutate } from "./lineage";
+import {
+  type Book, type Memorial, type Relic, type Tongue,
+  bequeath, culture, exchangeWords, plunder, relics, speak,
+} from "./culture";
 import { type Hero, champions, glory, heroes } from "./heroes";
 import {
   fightFires,
@@ -83,6 +87,9 @@ export type Town = Point & {
   project?: Project;
   nextProject?: number;
   prayer?: Prayer;
+  tongue?: number;
+  books?: Book[];
+  memorial?: Memorial;
   breed?: number; // gene the player favours here
   strain?: number; // gene that most residents share
   race?: number;
@@ -144,6 +151,9 @@ export class Game {
   dragons: Dragon[] = [];
   heroes: Hero[] = [];
   clans: Clan[] = [];
+  tongues: Tongue[] = [];
+  relics: Relic[] = [];
+  nextWork = 0; // number of the next book or relic
   hazards: Hazard[] = [];
   history: (Point & { tick: number; type: number; msg: string })[] = [];
   effects: (Point & { id: number; end: number })[] = [];
@@ -281,6 +291,7 @@ export class Game {
     }
     this.w.getOrCreateChunk(x >> 8, y >> 8).hasEntities = true;
     this.w.active.add(key(x, y));
+    speak(this, t, i, parent === undefined ? undefined : this.towns.findIndex((a) => a.nation === n));
     this.log(t, 0, "Основан " + name);
     this.claim(t, i);
     // Old enemies need no declaration.
@@ -508,6 +519,7 @@ export class Game {
     if (!cell?.delete(i)) return;
     p.hp[i] = 0;
     t.pop--;
+    bequeath(this, i);
     if (p.sick[i] === 2) turn(this, i);
     if (p.stars.includes(i))
       this.log({ x: p.x[i], y: p.y[i] }, 6, "Умер · " + p.name(i));
@@ -543,6 +555,7 @@ export class Game {
     monsters(this);
     heroes(this);
     dynasties(this);
+    relics(this);
     weatherEvents(this);
     if (tick % 8 === 0) fightFires(this);
     nature(this);
@@ -933,6 +946,7 @@ export class Game {
     }
     if (this.turn % 100 === 0) publicWorks(this, t, level);
     worship(this, t, i, level);
+    culture(this, t, i, level);
     if (has(t, sites.quarry)) s[2] += 2;
     if (s[0] < t.pop * 2 && has(t, sites.smokehouse) && this.laws.foodChain) {
       let hunters = 0;
@@ -1178,6 +1192,7 @@ export class Game {
         }
         if (a.power + this.r.next() * 6 > defense) {
           b.soldiers = 0;
+          plunder(this, a.target, a.source);
           const former = b.nation;
           b.nation = t.nation;
           b.loyalty = 60;
@@ -1191,6 +1206,7 @@ export class Game {
       } else {
         deliver(this, a);
         preach(this, t.nation, b.nation);
+        exchangeWords(this, t, b);
       }
       return false;
     });

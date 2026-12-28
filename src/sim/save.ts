@@ -5,7 +5,8 @@ import { validMonsters } from "./monsters";
 import { validHeroes } from "./heroes";
 import { validBreeds, validLineage } from "./lineage";
 import { validFaith } from "./faith";
-import { temple } from "./registry/faith";
+import { validCulture, speak } from "./culture";
+import { lastBuilding } from "./registry/culture";
 import { validAcademy } from "./discoveries";
 import { validSeries } from "./almanac";
 import { validAnnals } from "./annals";
@@ -258,7 +259,14 @@ export function restore(json: string) {
     if (!validLineage(g, d.data.clans)) invalid();
     g.clans = d.data.clans;
   }
-  if (!validFaith(g) || !validBreeds(g)) invalid();
+  if (d.data.tongues !== undefined) {
+    g.tongues = d.data.tongues;
+    g.relics = d.data.relics;
+    g.nextWork = d.data.nextWork;
+  }
+  if (!validFaith(g) || !validBreeds(g) || !validCulture(g)) invalid();
+  // Worlds from before the languages find their voice on loading.
+  if (d.data.tongues === undefined) g.towns.forEach((t, i) => t.pop && speak(g, t, i));
   for (const a of [...g.towns, ...g.nations])
     if (a.race !== undefined && !races[a.race]) invalid();
   if (d.data.fronts !== undefined) {
@@ -510,7 +518,7 @@ export function restore(json: string) {
           !w.inside(b.x, b.y) ||
           !Number.isInteger(b.kind) ||
           b.kind < 0 ||
-          b.kind > temple ||
+          b.kind > lastBuilding ||
           !Number.isFinite(b.hp) ||
           ![1, 2, 3].includes(b.level),
       )

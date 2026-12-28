@@ -107,6 +107,7 @@ export const events = [
   "Вера",
   "Чудовища",
   "Роды и виды",
+  "Культура",
 ];
 export const layers = [
   "Природа",
@@ -120,6 +121,7 @@ export const layers = [
   "Торговля",
   "Рельеф",
   "Урожайность",
+  "Языки",
 ];
 export const relations = ["Нейтралитет", "Торговля", "Союз", "Война"];
 export function line(

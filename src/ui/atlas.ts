@@ -19,6 +19,11 @@ import { supplies, serviceStart, services } from "../sim/registry/services";
 import { jobs } from "../sim/registry/tools";
 import { seasons } from "../sim/registry/laws";
 import { icon } from "./icons";
+import { eventText } from "./chronology";
+import { clanName } from "../sim/registry/genes";
+import { creeds } from "../sim/registry/faith";
+import { races } from "../sim/registry/races";
+import { passages, relicName, topics } from "../sim/registry/culture";
 import { tr, local as l, english } from "./language";
 import {
   type Send,
@@ -270,6 +275,7 @@ export function atlas(send: Send, inspect: () => void) {
     l("Избранное", "Favourites"),
     tr("Проекты"),
     l("История", "History"),
+    l("Культура", "Culture"),
   ];
   const jump = (action: "person" | "town", id: number, site?: number) => {
     dialog.close();
@@ -933,6 +939,43 @@ export function atlas(send: Send, inspect: () => void) {
         );
     }
   }
+  // Clans, tongues, books and relics, all of them live records of the world.
+  function heritage() {
+    const row = (art: string, title: string, note: string, right: string, go?: () => void) => {
+      const b = button("", go ?? (() => {}), "atlas-row");
+      b.disabled = !go;
+      b.append(icon(art, 32), heading(title, note), make("b", "", right));
+      return b;
+    };
+    const list = <T,>(title: string, values: T[], draw: (v: T) => HTMLElement, empty: string) => {
+      const box = make("div", "atlas-list");
+      body.append(section(title + " · " + fmt(values.length)), box);
+      pagination(box, values, draw, empty);
+    };
+    const place = (id: number) => towns.get(id)?.name ?? "";
+    const books = [...new Map(data.towns.flatMap((t) => t.books.map((b) => [b.id, { ...b, town: t.id }] as const))).values()].sort((a, b) => b.tick - a.tick);
+    list(l("Реликвии", "Relics"), data.relics, (r) => {
+      const last = r.path[r.path.length - 1],
+        b = row("Реликвия", relicName(r.kind, r.seed, +english), passages[last.how][+english] + " · " + last.who, "↗", () => {
+          dialog.close();
+          inspect();
+          send("jump", { x: r.x, y: r.y });
+        });
+      b.title = r.path.map((a) => calendar(a.tick) + " · " + passages[a.how][+english] + " · " + a.who).join("\n");
+      return b;
+    }, l("Реликвии создают герои, когда о них узнаёт весь мир.", "Relics are made when a hero becomes known to the world."));
+    list(l("Кланы", "Clans"), data.clans, (c) =>
+      row("Клан", clanName(c.id, +english), (c.name ? l("Глава ", "Head ") + c.name.name + " · " : "") + place(c.town), fmt(c.size),
+        c.name?.health ? () => jump("person", c.chief) : undefined),
+      l("Клан появляется, когда в одной семье пять живых родственников.", "A clan appears once five relatives of one family are alive."));
+    list(l("Языки", "Languages"), data.tongues.filter((t) => t.towns).sort((a, b) => b.people - a.people), (t) =>
+      row("Книга", tr(t.name), (t.root >= 0 ? l("Наречие от ", "Dialect of ") + tr(data.tongues[t.root].name) + " · " : "") + races[t.race].name[+english], fmt(t.people)), "");
+    list(l("Книги", "Books"), books, (b) => {
+      const topic = topics[b.topic];
+      const about = b.topic === 1 ? eras[+b.about][+english] : b.topic === 3 ? creeds[+b.about][+english] : b.topic === 0 ? eventText({ type: 15, msg: b.about }) : tr(b.about);
+      return row("Книга", topic.name[+english] + " · " + about, b.author + " · " + calendar(b.tick), place(b.town), () => jump("town", b.town));
+    }, l("Книги пишут в городах с библиотекой.", "Books are written in towns with a library."));
+  }
   function history() {
     body.append(make("p", "atlas-empty", l("Собираем карту…", "Drawing the map…")));
     send("annals", {});
@@ -945,7 +988,7 @@ export function atlas(send: Send, inspect: () => void) {
     for (const [j, b] of [...tabs.children].entries())
       b.setAttribute("aria-pressed", String(j === i));
     body.replaceChildren();
-    [overview, cities, residents, links, favourites, commission, history][i]();
+    [overview, cities, residents, links, favourites, commission, history, heritage][i]();
     body.scrollTop = 0;
   }
   titles.forEach((s, i) => tabs.append(button(s, () => select(i))));

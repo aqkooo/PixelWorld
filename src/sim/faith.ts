@@ -1,5 +1,6 @@
 import type { Game, Nation, Town } from "./game";
 import { has } from "./community";
+import { accord } from "./culture";
 import { hash } from "./math/rng";
 import { creeds, omens, temple, wishes } from "./registry/faith";
 import { reservedStone } from "./projects";
@@ -124,10 +125,13 @@ export function preach(g: Game, from: number, to: number) {
 export function kinship(g: Game, a: number, b: number) {
   const m = g.nations[a],
     n = g.nations[b],
-    fervour = Math.min(faithOf(m), faithOf(n));
+    fervour = Math.min(faithOf(m), faithOf(n)),
+    seat = (id: number) => g.towns.find((t) => t.pop && t.nation === id);
   return (
     (fervour >= 60 ? (creedOf(g, a) === creedOf(g, b) ? 0.14 : -0.05) : 0) +
-    Math.min(fearOf(m), fearOf(n)) / 400
+    Math.min(fearOf(m), fearOf(n)) / 400 +
+    // People who understand each other quarrel less.
+    (seat(a) && seat(b) ? accord(g, seat(a)!, seat(b)!) * 0.05 : 0)
   );
 }
 export function validFaith(g: Game) {

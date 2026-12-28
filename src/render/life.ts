@@ -489,6 +489,7 @@ export function drawPeople(
   const size = clamp(z / 9, 0.3, 3.3);
   const stars = new Set(p.stars);
   const dark = darkness(g.w.c, time, c.x, c.y) > 0.45;
+  const owned = new Set(g.relics.map((r) => r.holder));
   const famous = new Map(g.heroes.map((h) => [h.slot, h.fame]));
   let detail = 0;
   const figures: {
@@ -626,6 +627,13 @@ export function drawPeople(
         Math.ceil(3 * size),
         Math.ceil(4 * size),
       );
+    }
+    if (owned.has(p.serial[i]) && z >= 4) {
+      const u = Math.max(1, Math.round(height)),
+        a = Math.floor(time / 4 + i) % 6;
+      ctx.fillStyle = a < 3 ? "#fff2a0" : "#ffc93c";
+      ctx.fillRect(Math.round(x - 7 * height), Math.round(y - 13 * height), u, u * 3);
+      ctx.fillRect(Math.round(x - 8 * height), Math.round(y - 12 * height), u * 3, u);
     }
     const fame = famous.get(i);
     if (fame !== undefined && z >= 4) {

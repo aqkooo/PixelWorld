@@ -5,6 +5,7 @@ import { adultAge } from "./entities/people";
 import { projectStatus } from "./projects";
 import { campLife } from "./relief";
 import { arrival } from "./exchange";
+import { relicOf } from "./culture";
 import { heroReport } from "./heroes";
 import { creedOf, faithOf, fearOf } from "./faith";
 import { temple } from "./registry/faith";
@@ -95,6 +96,7 @@ export function citizen(g: Game, index: number) {
     spell: p.markUntil[index] > g.tick ? p.mark[index] : 0,
     bitten: p.sick[index] === 2,
     hero: heroReport(g, index),
+    relic: relicOf(g, index),
     cargo: p.cargo[index],
     mayor: g.towns[town].mayor === index,
     leader: g.nations[g.towns[town].nation].king === index,
@@ -155,8 +157,13 @@ export function townReport(g: Game, id: number) {
     fear: fearOf(n),
     creed: creedOf(g, t.nation),
     prayer: t.prayer?.wish,
+    tongue: t.tongue ?? -1,
+    speech: t.tongue === undefined ? "" : g.tongues[t.tongue].name,
+    books: t.books ?? [],
+    memorial: t.memorial,
+    relics: g.relics.filter((r) => r.town === id),
     services: t.houses
-      .filter((b) => b.hp > 0 && b.kind >= 11 && b.kind !== temple)
+      .filter((b) => b.hp > 0 && b.kind >= 11 && b.kind < temple)
       .map((b) => b.kind),
     mayor: t.pop ? g.p.name(t.mayor) : "",
     ruler: t.pop ? g.p.name(n.king) : "",
@@ -214,6 +221,11 @@ export function almanac(g: Game) {
     towns,
     links,
     census: census(g),
+    relics: g.relics,
+    tongues: g.tongues.map((a, id) => {
+      const home = g.towns.filter((t) => t.pop && t.tongue === id);
+      return { ...a, id, towns: home.length, people: home.reduce((n, t) => n + t.pop, 0) };
+    }),
     clans: g.clans.map((c) => {
       const i = lookup(g, c.chief);
       return { ...c, name: i >= 0 ? citizen(g, i) : undefined };

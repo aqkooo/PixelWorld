@@ -11,6 +11,7 @@ import {
   governments,
   storageCapacity,
 } from "../sim/registry/eras";
+import { relicName } from "../sim/registry/culture";
 import { clanName, genes } from "../sim/registry/genes";
 import { english, tr } from "./language";
 import { projects } from "../sim/registry/projects";
@@ -32,6 +33,8 @@ type Realm = {
   buildings: number[];
 };
 export function eventText(a: { type: number; msg: string }) {
+  if (a.type === 15)
+    return tr(a.msg).replace(/#(\d+)\/(\d+)/, (_, kind, seed) => relicName(+kind, +seed, lang));
   if (a.type === 14)
     return tr(a.msg)
       .replace(/#(\d+)/, (_, id) => clanName(+id, lang))

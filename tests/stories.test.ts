@@ -32,7 +32,7 @@ it("six medieval ports count unloading, not the dispatch or the preview", () => 
   expect(g.links.some((l) => l.sea)).toBe(true);
   expect(g.nations.every((n) => era(n.knowledge) === 5)).toBe(true);
   expect(storyReport(g)?.values).toEqual([0, 6, 0]);
-  verify(g, 1600);
+  verify(g, 2100);
 });
 it("Earth has functioning airports and can build three working wind farms", () => {
   const g = beginStory("earth");

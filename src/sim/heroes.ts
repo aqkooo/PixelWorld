@@ -1,5 +1,6 @@
 import type { Game } from "./game";
 import type { Point } from "./nature";
+import { forge } from "./culture";
 import { adultAge } from "./entities/people";
 import { hash } from "./math/rng";
 
@@ -103,6 +104,8 @@ export function glory(g: Game, town: number, q: Point, feat: number, slot = cham
   h.fame = Math.min(999, h.fame + Math.ceil((fame * 120) / (120 + h.fame)));
   h.wins++;
   const now = rank(h.fame)[1];
+  if (now !== before && h.fame >= 30 && !g.relics.some((r) => r.holder === h!.id))
+    forge(g, [1, 0, 2, 3, 4, 2][feat], slot);
   if (now !== before)
     g.log({ x: p.x[slot], y: p.y[slot] }, 11,
       p.name(slot) + " · " + now + " · " + weapon(h.arms, p.race[slot]) + " · " + text +

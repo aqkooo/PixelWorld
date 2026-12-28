@@ -23,6 +23,7 @@ import { Game } from "../sim/game";
 import { Camera } from "./camera";
 import { clamp } from "../sim/world/world";
 
+export const tongueColor = (id: number) => "hsl(" + ((id * 67 + 30) % 360) + " 70% " + (52 + (id % 3) * 9) + "%)";
 type Context = OffscreenCanvasRenderingContext2D;
 export function sprites(
   ctx: Context,
@@ -57,7 +58,7 @@ export function sprites(
     ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(a), Math.ceil(b));
   };
   if (layer === 0 && options.detail) landscape(ctx, g, c, options.motion);
-  if (layer === 1 || layer === 2)
+  if (layer === 1 || layer === 2 || layer === 11)
     for (const [id, i] of g.borders) {
       const t = g.towns[i],
         n = g.nations[t.nation],
@@ -69,13 +70,15 @@ export function sprites(
           ? ["#d5cfbe", "#ffcf66", "#74ffd5", "#ff5050"][
               g.relation(g.towns[selected]?.nation ?? 0, t.nation)
             ]
-          : n.color;
+          : layer === 11
+            ? t.tongue === undefined ? "#8f8a7c" : tongueColor(t.tongue)
+            : n.color;
       ctx.globalAlpha = 0.32;
       rect(q.x, q.y, z * 8, z * 8, color);
       ctx.globalAlpha = 1;
       for (const off of [-1, 1, -2048, 2048]) {
         const other = g.borders.get(id + off);
-        if (other === undefined || g.towns[other].nation !== t.nation)
+        if (other === undefined || (layer === 11 ? g.towns[other].tongue !== t.tongue : g.towns[other].nation !== t.nation))
           rect(
             q.x + (off === 1 ? 8 * z : 0),
             q.y + (off === 2048 ? 8 * z : 0),
@@ -208,6 +211,14 @@ export function sprites(
   for (const a of g.effects) {
     const q = c.worldToScreen(a.x, a.y),
       t = 11 - a.end + tick;
+    if (a.id === 6) {
+      // Something rare came into the world.
+      for (let i = 0; i < 12; i++) {
+        const d = (i % 3) * 2 + t * 0.6;
+        rect(q.x + Math.cos(i * 0.52) * d * s, q.y - 6 * s + Math.sin(i * 0.52) * d * s, s, s, i % 2 ? "#fff2a0" : "#ffc93c");
+      }
+      continue;
+    }
     if (a.id === 5) {
       // Dust where people were set down.
       for (let i = 0; i < 10; i++)

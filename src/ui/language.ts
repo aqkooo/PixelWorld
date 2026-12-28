@@ -7,6 +7,12 @@ const dictionary: Record<string, string> = {
   "Перенос":"Relocate",
   "Проклятие":"Curse",
   "Мутация":"Mutation",
+  "Культура":"Culture",
+  "Языки":"Languages",
+  "Библиотека":"Library",
+  "Памятник":"Monument",
+  "Реликвия":"Relic",
+  "Книга":"Book",
   "Роды и виды":"Clans and kinds",
   "Дракон":"Dragon",
   "Зомби":"Undead",
@@ -196,7 +202,9 @@ export function tr(s: string) {
           .replaceAll("Царь-бомба", "Tsar Bomba")
           .replaceAll("Метеоритный дождь", "Meteor shower")
           .replaceAll("Каменный дом", "Stone house")
-          .replace("Новый клан", "A new clan")
+          .replace("Новая речь", "New speech")
+          .replace("Книги погибли", "Books lost")
+          .replace("Клан возвысился", "A clan rises")
           .replace("Клан угас", "A clan died out")
           .replace("Новый подвид", "A new subspecies")
           .replace("Дракон свил гнездо", "A dragon nests")
