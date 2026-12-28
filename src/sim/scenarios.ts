@@ -3,6 +3,8 @@ import { Random } from "./math/rng";
 import { line } from "./registry/tools";
 import { water } from "./registry/materials";
 import { habitat } from "./wildlife";
+import { storyById, type StoryId } from "./registry/stories";
+import { surge } from "./waterCycle";
 
 // Deliberately fictional settlements, placed near rivers and coasts. Countries
 // grow from their villages rather than inheriting present-day political borders.
@@ -63,7 +65,12 @@ function scatter(
     }
   }
 }
-export function populate(g: Game, count: number, wild: boolean) {
+export function populate(
+  g: Game,
+  count: number,
+  wild: boolean,
+  names?: readonly string[],
+) {
   const c = g.w.c,
     r = new Random(c.seed + 983);
   const separation = Math.min(
@@ -100,12 +107,22 @@ export function populate(g: Game, count: number, wild: boolean) {
       )
         continue;
       g.found(x, y, 12);
+      if (names?.[i] && g.towns.length === i + 1) nameTown(g, i, names[i]);
       if (wild) scatter(g, r, x, y, 55, 8);
       break;
     }
   }
   if (wild)
     scatter(g, r, c.width / 2, c.height / 2, Math.min(c.width, c.height), 36);
+}
+function nameTown(g: Game, i: number, name: string) {
+  const t = g.towns[i];
+  const event = g.history.find(
+    (e) => e.type === 0 && e.x === t.x && e.y === t.y,
+  );
+  if (event) event.msg = "Основан " + name;
+  t.name = name;
+  g.nations[t.nation].name = name;
 }
 export function demo(g: Game) {
   const r = new Random(420);
@@ -122,7 +139,7 @@ export function demo(g: Game) {
     "Залесье",
   ];
   for (const [i, t] of g.towns.entries()) {
-    t.name = names[i];
+    nameTown(g, i, names[i]);
     const n = g.nations[t.nation];
     n.name = ["Арден", "Велория", "Северия", "Азур", "Ривен"][i];
     n.color = ["#f37846", "#4b9cfa", "#b485eb", "#e6b137", "#51d5a3"][i];
@@ -151,4 +168,97 @@ export function demo(g: Game) {
   // Start with an existing economy so that crossings, crops and fishing boats
   // are visible immediately. The new-world dialog also supports an empty map.
   for (let i = 0; i < 324; i++) g.step();
+}
+
+// Settlements, trade partners and a small head start are the only special
+// rules at creation. Finished buildings, ships and flights are all produced
+// by the ordinary simulation. The saved game needs no setup code to resume.
+const capitals = [
+  "Мирай",
+  "Шаньлин",
+  "Аркана",
+  "Бронница",
+  "Сурия",
+  "Арбор",
+  "Кивала",
+  "Коралловый мыс",
+  "Тенгри",
+  "Акино",
+  "Лейквуд",
+  "Эстель",
+  "Нурия",
+  "Окема",
+  "Золотая гавань",
+  "Лотос",
+  "Амару",
+  "Беллерив",
+  "Златоречье",
+  "Сьерра",
+  "Селат",
+  "Фарос",
+  "Восточная дельта",
+  "Кайра",
+];
+export function beginStory(id: StoryId) {
+  const spec = storyById(id)!;
+  const g = new Game({ ...spec.config });
+  if (id === "flood") {
+    demo(g);
+    for (const i of [2, 4]) {
+      const t = g.towns[i];
+      g.relation(0, i, 2);
+      t.stock[0] += 80;
+      t.stock[1] += 28;
+      t.stock[2] += 16;
+    }
+    surge(g, 234, 240, 32);
+  } else if (id === "hearths") {
+    g.found(211, 235, 12);
+    g.found(281, 251, 12);
+    nameTown(g, 0, "Кремень");
+    nameTown(g, 1, "Тихий Лог");
+    scatter(g, new Random(137), 251, 233, 145, 56);
+  } else {
+    const modern = id === "earth";
+    const names = modern
+      ? capitals
+      : [
+          "Гавань ветров",
+          "Остров маяков",
+          "Пенистый риф",
+          "Соль",
+          "Крепость волн",
+          "Лазурь",
+        ];
+    populate(g, names.length, true, names);
+    for (const [i, t] of g.towns.entries()) {
+      t.stock[1] += modern ? 115 : 50;
+      t.stock[2] += modern ? 92 : 32;
+      if (modern) {
+        t.stock[3] += 14;
+        t.stock[5] += 16;
+        g.nations[i].gold += 18;
+      }
+      if (!modern) {
+        for (let j = 0; j < i; j++) g.relation(i, j, i - j === 1 ? 2 : 1);
+      } else {
+        const nearest = g.towns
+          .map((a, k) => ({ k, d: dist(t, a) }))
+          .filter((a) => a.k !== i)
+          .sort((a, b) => a.d - b.d);
+        for (const [k, a] of nearest.slice(0, 4).entries())
+          if (!g.relation(i, a.k)) g.relation(i, a.k, k ? 1 : 2);
+      }
+    }
+    g.laws.research = g.laws.projects = false;
+    for (let j = 0; j < 411; j++) g.step();
+    g.laws.research = g.laws.projects = true;
+  }
+  g.story = {
+    id,
+    start: g.tick,
+    done: spec.goals.map(() => -1),
+    deliveries: 0,
+  };
+  return g;
 }

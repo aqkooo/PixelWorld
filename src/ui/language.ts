@@ -102,6 +102,7 @@ pairs(
   "Atlas|World atlas|Census|Atlas sections|Rename target|This person has passed away|New resident|Realm|Town|New name|Pier|Watermill|Fountain|Apartments|Mill",
 );
 pairs("Проекты", "Projects");
+pairs("Сценарии", "Scenarios");
 pairs(
   "Полевой лагерь|Лагерь|Переселение|Припасы|Помощь|Закрытие|Потеря",
   "Field camp|Camp|Relocation|Supplies|Relief|Camp closed|Camp lost",

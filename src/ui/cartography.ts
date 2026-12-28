@@ -1,4 +1,6 @@
-import { tr, local } from "./language";
+import { tr, local, english } from "./language";
+import { stories, storyById, type StoryId } from "../sim/registry/stories";
+import { eras } from "../sim/registry/eras";
 import { layers, relations } from "../sim/registry/tools";
 import { materials } from "../sim/registry/materials";
 import { biomes } from "../sim/registry/biomes";
@@ -47,7 +49,7 @@ function paint(c: HTMLCanvasElement, r: Raster, sheet: HTMLCanvasElement) {
   ctx.fillStyle = "#183349";
   for (let u = 5; u < c.width; u += 12)
     for (let v = 5; v < c.height; v += 12) ctx.fillRect(u, v, 1, 1);
-  ctx.imageSmoothingEnabled = w < r.cols;
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(sheet, 0, 0, r.cols, r.rows, x, y, w, h);
   return ctx;
 }
@@ -196,10 +198,61 @@ export function minimap(send: Send) {
     if (data.map || data.markers || data.bounds) draw();
   };
 }
-export function worlds(send: Send, current: () => WorldConfig) {
+export function worlds(
+  send: Send,
+  current: () => WorldConfig,
+  prepare: (story: boolean) => void,
+) {
   const form = byId("form") as HTMLFormElement,
     modal = byId("world") as HTMLDialogElement;
   const counts = [0, 2, 6, 12, 24];
+  const brief = byId("brief"),
+    starts = byId("starts");
+  let selected: StoryId | undefined;
+  const buttons = new Map<StoryId | undefined, HTMLButtonElement>();
+  const mode = (id?: StoryId) => {
+    selected = id;
+    for (const [k, b] of buttons)
+      b.setAttribute("aria-pressed", String(k === id));
+    const s = storyById(id);
+    form.classList.toggle("planned", !!s);
+    for (const el of form.querySelectorAll<
+      HTMLInputElement | HTMLSelectElement
+    >("#worldBody input,#worldBody select"))
+      el.disabled = !!s;
+    brief.hidden = !s;
+    if (s) {
+      const caption = document.createElement("h3"),
+        about = document.createElement("p"),
+        goals = document.createElement("ol");
+      caption.textContent = s.title[+english];
+      about.textContent = s.intro[+english];
+      for (const goal of s.goals) {
+        const li = document.createElement("li");
+        li.textContent = goal.name[+english];
+        li.title = goal.tip[+english];
+        goals.append(li);
+      }
+      const tip = document.createElement("small");
+      tip.textContent = local(
+        "Начало на паузе. Нажмите на название сценария в игре, чтобы увидеть подсказки.",
+        "Starts paused. Select the scenario title during play for hints.",
+      );
+      brief.replaceChildren(caption, about, goals, tip);
+    }
+    preview();
+  };
+  function choose(name: string, art: string, id?: StoryId) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.story = id ?? "custom";
+    b.append(icon(art, 26), name);
+    b.onclick = () => mode(id);
+    buttons.set(id, b);
+    starts.append(b);
+  }
+  choose(local("Свой мир", "Custom"), "Атлас");
+  for (const s of stories) choose(s.title[+english], s.icon, s.id);
   const choices = (id: string, entries: (string | number)[]) =>
     entries.forEach((v, i) =>
       byId(id).append(new Option(tr(String(v)), String(i))),
@@ -220,9 +273,19 @@ export function worlds(send: Send, current: () => WorldConfig) {
     clearTimeout(timer);
     token++;
     if (!form.checkValidity()) return;
-    const a = config();
-    byId("mapNote").textContent =
-      a.template === 6
+    const s = storyById(selected);
+    const a = s?.config ?? config();
+    byId("mapNote").textContent = s
+      ? a.width +
+        " × " +
+        a.height +
+        " · " +
+        tr(templates[a.template]) +
+        " · " +
+        (s.id === "flood"
+          ? local("Пять поселений", "Five towns")
+          : eras[a.startEra][+english])
+      : a.template === 6
         ? a.width !== a.height * 2
           ? local(
               "Чтобы сохранить пропорции Земли, сделайте ширину вдвое больше высоты.",
@@ -298,12 +361,15 @@ export function worlds(send: Send, current: () => WorldConfig) {
     field("wild").checked = true;
     modal.showModal();
     modal.scrollTop = 0;
+    mode();
     preset();
   };
   form.onsubmit = (e) => {
     e.preventDefault();
+    prepare(!!selected);
     send("reset", {
-      config: config(),
+      story: selected,
+      config: storyById(selected)?.config ?? config(),
       people: counts[number("population")],
       wild: field("wild").checked,
     });

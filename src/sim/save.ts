@@ -1,4 +1,5 @@
 import { validSeries } from "./almanac";
+import { validStory } from "./story";
 import { maxCyclones, maxSurges, maxWet } from "./waterCycle";
 import { materials } from "./registry/materials";
 import { rules } from "./registry/laws";
@@ -156,6 +157,10 @@ export function restore(json: string) {
   ] as const) {
     if (typeof d.data[k] !== typeof g[k]) throw Error(k);
     Object.assign(g, { [k]: d.data[k] });
+  }
+  if (d.data.story !== undefined) {
+    if (!validStory(g, d.data.story)) invalid();
+    g.story = d.data.story;
   }
   if (d.data.series !== undefined) {
     if (!validSeries(d.data.series, g)) invalid();

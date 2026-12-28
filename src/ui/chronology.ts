@@ -11,6 +11,7 @@ import {
 } from "../sim/registry/eras";
 import { english, tr } from "./language";
 import { projects } from "../sim/registry/projects";
+import { stories } from "../sim/registry/stories";
 const lang = +english;
 type Realm = {
   id: number;
@@ -27,6 +28,13 @@ type Realm = {
   buildings: number[];
 };
 export function eventText(a: { type: number; msg: string }) {
+  if (a.type === 9) {
+    for (const s of stories)
+      for (const goal of s.goals)
+        if (a.msg === s.title[0] + " · " + goal.name[0])
+          return s.title[lang] + " · " + goal.name[lang];
+    return a.msg;
+  }
   if (a.type === 7) {
     const project = projects.find((item) =>
       a.msg.endsWith(" · " + item.name[0]),

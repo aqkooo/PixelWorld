@@ -1,4 +1,5 @@
 import type { Game, Town, Trip } from "./game";
+import { delivery, trackStory } from "./story";
 import type { Point } from "./nature";
 import { has } from "./community";
 import { cancelProject } from "./projects";
@@ -55,6 +56,7 @@ function deploy(g: Game, t: Town, q: Point, manual: boolean) {
     t.stock[2] += 4;
   }
   g.log(q, 8, "Лагерь · " + t.name);
+  if (g.story?.id === "flood") trackStory(g);
 }
 export function placeCamp(g: Game, x: number, y: number) {
   const t = campLocation(g, x, y);
@@ -160,6 +162,7 @@ export function receive(g: Game, trip: Trip) {
   const t = g.towns[trip.target];
   for (const [j, k] of packageSize.entries()) t.stock[j] += k;
   if (t.camp) t.camp.received++;
+  delivery(g, trip);
   g.fx(trip.x, trip.y, 1);
   g.log(t.camp ?? t, 8, "Припасы · " + t.name);
 }

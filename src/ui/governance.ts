@@ -103,6 +103,12 @@ export function preferences(send: Send) {
       "Start a flood on a river or sea. Water spreads into connected lowlands and recedes, leaving moist soil. Surround a town with levees to protect it. A meteor landing in water creates a tsunami.",
     ],
     [
+      "Сценарии",
+      "Scenarios",
+      "В «Новом мире» выберите готовую историю. Время остановлено, пока вы готовитесь. Нажмите G или на название истории, чтобы увидеть три цели и советы. Клавиши [ и ] переключают города. Цели сохраняются вместе с миром. После победы игра продолжается.",
+      "Choose a scenario in New World. Time starts paused. Press G or the title for three goals and tips. Use [ and ] to switch towns. Your world saves its objectives and stays playable after you finish.",
+    ],
+    [
       "Управление",
       "Controls",
       "P ставит мир на паузу. На паузе доступен один шаг. H скрывает и возвращает интерфейс. Home показывает всю карту. Esc возвращает инспектор. Строку кистей можно прокручивать колесом.",

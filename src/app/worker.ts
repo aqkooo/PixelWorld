@@ -18,7 +18,9 @@ import { rules } from "../sim/registry/laws";
 import { cancelProject, order } from "../sim/projects";
 import { projectReason, projectStart } from "../sim/registry/projects";
 import { fauna } from "../sim/registry/fleet";
-import { demo, populate } from "../sim/scenarios";
+import { demo, populate, beginStory } from "../sim/scenarios";
+import { storyReport } from "../sim/story";
+import { storyById } from "../sim/registry/stories";
 import { stress, memory } from "../sim/stress";
 import { facilities, priorities } from "../sim/registry/eras";
 import { Game, dist } from "../sim/game";
@@ -152,7 +154,23 @@ function reset(config: WorldConfig, existing?: Game, keepHistory = false) {
   last = 0;
   zoom = 1;
   revision++;
-  send({ reset: g.w.c, laws: g.laws });
+  send({ reset: g.w.c, laws: g.laws, story: storyReport(g) });
+}
+function startCamera() {
+  const id = g.story?.id;
+  if (id === "hearths" || id === "flood") {
+    const flood = id === "flood";
+    c.x = flood ? 215 : c.w < 610 ? 211 : 245;
+    c.y = flood ? 240 : 245;
+    c.z = Math.max(
+      c.min,
+      Math.min(
+        14,
+        c.w / (flood ? 66 : c.w < 610 ? 57 : 123),
+        Math.max(5, c.h / 70),
+      ),
+    );
+  }
 }
 function inspect() {
   if (!spot) return;
@@ -402,10 +420,14 @@ self.onmessage = ({ data: d }) => {
         else c.z = Math.max(c.z, c.min);
         break;
       }
-      case "reset":
-        reset(d.config);
-        populate(g, d.people ?? 0, !!d.wild);
+      case "reset": {
+        const scenario = storyById(d.story);
+        const next = scenario ? beginStory(scenario.id) : new Game(d.config);
+        if (!scenario) populate(next, d.people ?? 0, !!d.wild);
+        reset(next.w.c, next);
+        startCamera();
         break;
+      }
       case "view":
         Object.assign(view, d.view);
         break;
@@ -546,6 +568,19 @@ self.onmessage = ({ data: d }) => {
       case "town":
         focusTown(d.id, d.site);
         break;
+      case "cycle": {
+        const dir = d.dir === -1 ? -1 : 1;
+        const count = g.towns.length;
+        const start = selected >= 0 ? selected : dir === 1 ? -1 : 0;
+        for (let j = 1; j <= count; j++) {
+          const id = (start + dir * j + count) % count;
+          if (g.towns[id].pop) {
+            focusTown(id);
+            break;
+          }
+        }
+        break;
+      }
       case "person":
         focusPerson(d.serial);
         break;
@@ -653,7 +688,10 @@ self.onmessage = ({ data: d }) => {
         break;
       case "load": {
         const next = restore(d.json);
+        speed = 0;
         reset(next.w.c, next);
+        startCamera();
+        send({ loaded: true });
         break;
       }
     }
@@ -738,6 +776,7 @@ function frame(now: number) {
           }
         : null,
       status: true,
+      story: storyReport(g),
       ties: g.ties,
       markers: g.towns
         .filter((t) => t.pop > 0)

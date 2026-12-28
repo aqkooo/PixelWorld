@@ -1,5 +1,7 @@
 import "./ui/styles.css";
 import "./ui/atlas.css";
+import "./ui/stories.css";
+import { missions } from "./ui/stories";
 import { atlas } from "./ui/atlas";
 import { inspector } from "./ui/reports";
 import { icon } from "./ui/icons";
@@ -96,7 +98,7 @@ let tool = "Инспектор",
   square = false,
   show = false;
 const map = minimap(send),
-  preview = worlds(send, () => config);
+  preview = worlds(send, () => config, prepareWorld);
 const timeline = chronology(send);
 const reports = atlas(send, () => {
   tool = "Инспектор";
@@ -323,11 +325,52 @@ el("fps").onclick = () => {
   el("fps").classList.toggle("on", show);
   el("stats").classList.toggle("measure", show);
 };
-const studio = workshop(send, (k, name) => {
+function useTool(k: keyof typeof tools, name: string) {
   if (!el("card").hidden) el("close").click();
   tool = name;
   group(k);
   screen.focus({ preventScroll: true });
+}
+function changeLayer(layer: number) {
+  input("layer").value = String(layer);
+  input("layer").dispatchEvent(new Event("change"));
+}
+function prepareWorld(pause: boolean) {
+  if (pause) {
+    speed = 0;
+    prevSpeed = 1;
+  }
+  tool = "Инспектор";
+  square = false;
+  el("shape").textContent = tr("Круг");
+  input("radius").value = "0";
+  changeLayer(0);
+  group("Обзор");
+}
+const studio = workshop(send, useTool);
+const goals = missions({
+  town: (id) => {
+    useTool("Обзор", "Инспектор");
+    changeLayer(0);
+    send("town", { id });
+  },
+  open: reports.open,
+  trade: () => {
+    useTool("Обзор", "Инспектор");
+    changeLayer(8);
+    send("fit");
+  },
+  tool: (group, name) => {
+    changeLayer(0);
+    input("radius").value = "0";
+    useTool(group, name);
+  },
+  resume: () => {
+    if (!speed) speed = 1;
+    sync();
+  },
+  speed: () => speed,
+  note,
 });
 el("fit").onclick = () => send("fit");
 for (const id of ["plus", "minus"])
@@ -356,6 +399,7 @@ el("export").onclick = () => send("save", { slot: "file" });
 async function load(f: Promise<Blob>) {
   try {
     const json = await unpack(await f);
+    speed = 0;
     send("load", { json });
     dialog("files").close();
   } catch (e) {
@@ -402,6 +446,18 @@ worker.onmessage = async ({ data: d }) => {
   if (d.reset) {
     config = d.reset;
     el("card").hidden = true;
+    goals(d.story, true);
+    if (d.story)
+      note(
+        local(
+          "На паузе · Цели доступны по названию сценария",
+          "Paused · Select the scenario title to see goals",
+        ),
+      );
+  }
+  if (d.loaded) {
+    prepareWorld(true);
+    note(local("Мир загружен · пауза", "World loaded · paused"));
   }
   if (d.pick) {
     tool = d.pick;
@@ -411,6 +467,7 @@ worker.onmessage = async ({ data: d }) => {
   if (d.almanac) reports.update(d.almanac, d.selectedTown, d.projectNotice);
   if (d.roster) reports.roster(d.roster);
   if (d.status) {
+    goals(d.story);
     timeline(d.realms, d.selected);
     if (d.bench) el("stats").dataset.bench = JSON.stringify(d.bench);
     const w = d.weather;
@@ -457,8 +514,9 @@ worker.onmessage = async ({ data: d }) => {
     }
   }
   if (d.history) {
-    const list = document.querySelector("article")!;
+    const list = el("journalEntries");
     list.replaceChildren();
+    list.scrollTop = 0;
     for (const a of d.history) {
       if (val("filter") && val("filter") !== a.type + 1) continue;
       const b = document.createElement("button");
@@ -588,6 +646,15 @@ window.onkeydown = (e) => {
       return;
     }
     if (e.code === "KeyB") reports.open();
+    if (e.code === "KeyG" && !el("goalButton").hidden) el("goalButton").click();
+    const previous = e.code === "BracketLeft" || e.key === "[";
+    const next = e.code === "BracketRight" || e.key === "]";
+    if ((previous || next) && !document.body.classList.contains("clean")) {
+      e.preventDefault();
+      tool = "Инспектор";
+      group("Обзор");
+      send("cycle", { dir: previous ? -1 : 1 });
+    }
     if (e.code === "KeyP") {
       speed = speed ? 0 : prevSpeed;
       sync();

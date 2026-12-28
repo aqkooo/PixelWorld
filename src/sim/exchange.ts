@@ -1,4 +1,5 @@
 import type { Game, Town, Trip } from "./game";
+import { delivery } from "./story";
 import type { Point } from "./nature";
 import { era } from "./registry/eras";
 import { line } from "./registry/tools";
@@ -115,6 +116,7 @@ export function pave(g: Game, a: Trip, m: number) {
     g.w.write(a.x, a.y, next, heightAt(g.w, a.x, a.y), undefined, false);
 }
 export function deliver(g: Game, a: Trip) {
+  delivery(g, a);
   const t = g.towns[a.source],
     b = g.towns[a.target];
   if (a.freight) b.economy[a.freight] += a.power;

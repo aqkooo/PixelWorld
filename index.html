@@ -64,6 +64,12 @@
       <div id="legend" hidden></div>
     </aside>
     <div id="story">
+      <button
+        class="panel"
+        id="goalButton"
+        aria-haspopup="dialog"
+        hidden
+      ></button>
       <button class="panel" id="timeline">Эпохи</button>
       <button class="panel" id="history">
         <span id="event">Летопись</span>
@@ -241,28 +247,45 @@
       <progress id="science" max="100"></progress>
       <div id="road"></div>
     </dialog>
+    <dialog id="goals" aria-labelledby="goalTitle">
+      <div class="title">
+        <h2 id="goalTitle"></h2>
+        <button data-close>×</button>
+      </div>
+      <p id="goalIntro"></p>
+      <div id="goalList"></div>
+      <div class="row" id="goalActions"></div>
+      <div class="row">
+        <span id="goalStatus"></span
+        ><button class="highlight" id="resumeStory"></button>
+      </div>
+    </dialog>
     <dialog id="world">
       <form id="form">
         <div class="title">
           <h2>Новый мир</h2>
           <button type="button" data-close>×</button>
         </div>
+        <div id="starts" role="group" aria-label="Сценарии"></div>
         <div id="worldBody">
           <div class="col">
             <div id="previewFrame">
               <canvas id="preview" width="360" height="210"></canvas>
             </div>
-            <div id="presets" class="row">
+            <div id="presets" class="row sandbox">
               <button type="button" id="globe">Планета Земля</button
               ><button type="button" id="valley">Речная долина</button>
             </div>
             <p id="mapNote"></p>
-            <label>Поселения<select id="population"></select></label>
-            <label class="tick"
+            <label class="sandbox"
+              >Поселения<select id="population"></select
+            ></label>
+            <label class="tick sandbox"
               >Дикие животные<input id="wild" type="checkbox" checked
             /></label>
           </div>
-          <div class="col">
+          <div class="col" id="brief" aria-live="polite" hidden></div>
+          <div class="col sandbox">
             <label>Ландшафт<select id="template"></select></label>
             <label>Размер<select id="preset"></select></label>
             <label
@@ -317,7 +340,7 @@
       <h2>Летопись</h2>
       <select id="filter" aria-label="События"></select
       ><button data-close>Закрыть</button>
-      <article></article>
+      <article id="journalEntries" aria-live="polite"></article>
     </dialog>
     <dialog id="guide">
       <div class="title">

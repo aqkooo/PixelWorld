@@ -95,6 +95,7 @@ export const events = [
   "Жители",
   "Проекты",
   "Помощь",
+  "Сценарии",
 ];
 export const layers = [
   "Природа",

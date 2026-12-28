@@ -1,4 +1,6 @@
 import { record, type Sample } from "./almanac";
+import { trackStory } from "./story";
+import type { StoryState } from "./registry/stories";
 import {
   cyclone,
   surge,
@@ -107,6 +109,7 @@ export class Game {
   effects: (Point & { id: number; end: number })[] = [];
   trips: Trip[] = [];
   links: Link[] = [];
+  story?: StoryState;
   series: Sample[] = [];
   borders = new Map<number, number>();
   ties: Record<string, number> = {};
@@ -651,6 +654,7 @@ export class Game {
     }
     if (tick % 3 === 0) this.travel();
     if (tick % 100 === 0) pruneLinks(this);
+    if (this.story && tick % 10 === 0) trackStory(this);
     record(this);
   }
   succeed(t: Town, i: number) {

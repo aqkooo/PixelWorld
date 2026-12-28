@@ -785,7 +785,7 @@ progress {
   accent-color: var(--gold);
 }
 #road,
-article,
+#journalEntries,
 .switches {
   overflow: auto;
   position: relative;
@@ -821,13 +821,13 @@ article,
   color: #cadde2;
   margin-top: 3px;
 }
-article {
+#journalEntries {
   max-height: 58dvh;
   margin: 14px 0 0;
   display: grid;
   gap: 6px;
 }
-article button {
+#journalEntries button {
   white-space: normal;
   text-align: left;
   justify-content: flex-start;
