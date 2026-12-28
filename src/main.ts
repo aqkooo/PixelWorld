@@ -1,3 +1,4 @@
+import { settlers } from "./sim/registry/races";
 import { mark } from "./ui/controls";
 import "./ui/styles.css";
 import "./ui/atlas.css";
@@ -23,6 +24,7 @@ import type { WorldConfig } from "./sim/world/world";
 import { pack } from "./ui/archive";
 import { saves } from "./ui/saves";
 import { Sound } from "./ui/sound";
+import { body } from "./ui/avatar";
 import { download, onBack } from "./ui/host";
 const el = (id: string) => document.getElementById(id)!;
 const input = (id: string) => el(id) as HTMLInputElement;
@@ -202,7 +204,7 @@ function sync() {
   el("shape").hidden = single || !shape;
   el("activeTool").textContent =
     tr(tool) +
-    (tool === "Поселенцы"
+    (settlers.includes(tool)
       ? " · " + Math.min(64, 8 + r)
       : id >= 0 || reach !== r
         ? " · R " + reach
@@ -473,6 +475,15 @@ el("close").onclick = () => {
   el("card").hidden = true;
   send("close");
 };
+const self = body(send, note, () => {
+  el("card").hidden = true;
+  if (tool === "Вселение") {
+    tool = "Инспектор";
+    group("Обзор");
+  }
+  if (!speed) speed = 1;
+  sync();
+});
 el("star").onclick = () => send("star");
 el("follow").onclick = () => send("follow");
 const watch=el("watchSiege"), nextTitan=el("nextTitan");
@@ -497,6 +508,7 @@ worker.onmessage = async ({ data: d }) => {
     out.textContent += d.perf + "\n";
     return;
   }
+  if (d.avatar !== undefined) self.update(d.avatar);
   if(d.siege){
     const {available,watching,total,subject:a}=d.siege;
     el("siegeBar").hidden=!available;
@@ -661,6 +673,7 @@ worker.onmessage = async ({ data: d }) => {
   }
 };
 onBack([
+  () => self.active && (self.leave(), true),
   () => document.body.classList.contains("clean") && (clean(false), true),
   () => !el("card").hidden && (el("close").click(), true),
   () => tool !== "Инспектор" && ((tool = "Инспектор"), group("Обзор"), true),
@@ -681,10 +694,17 @@ screen.onwheel = (e) => {
 };
 let pendingTouch: XY | undefined;
 const looking = new Set<string>(tools.Обзор);
+let walked = 0;
 screen.onpointerdown = (e) => {
   screen.setPointerCapture(e.pointerId);
   const q = { x: e.clientX, y: e.clientY };
   touches.set(e.pointerId, q);
+  if (self.active) {
+    pan = false;
+    pendingTouch = undefined;
+    if (touches.size === 1) send("walkTo", q);
+    return;
+  }
   pan =
     touches.size > 1 || tool === "Рука" || e.button !== 0 || keys.has("Space");
   pendingTouch = undefined;
@@ -715,6 +735,13 @@ screen.onpointermove = (e) => {
     pendingTouch = undefined;
   }
   touches.set(e.pointerId, { x, y });
+  if (self.active && touches.size === 1) {
+    if (e.timeStamp - walked > 160) {
+      walked = e.timeStamp;
+      send("walkTo", { x, y });
+    }
+    return;
+  }
   if (touches.size > 1) {
     const a = [...touches.values()].find(
       (q) => q !== touches.get(e.pointerId),
@@ -749,6 +776,14 @@ window.onkeydown = (e) => {
     if (!e.repeat && !touches.size)
       el(e.code === "KeyY" || e.shiftKey ? "redo" : "undo").click();
     return;
+  }
+  if (self.active && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    const press = { KeyE: self.act, Space: self.act, Enter: self.act, KeyQ: self.call, Escape: self.leave }[e.code];
+    if (press) {
+      e.preventDefault();
+      if (!e.repeat) press();
+      return;
+    }
   }
   if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
     if (e.code === "KeyJ" && !el("siegeBar").hidden) watch.click();
@@ -823,11 +858,15 @@ window.onblur = () => {
   pendingTouch = undefined;
   send("leave");
 };
+let heading = "0/0";
 function move() {
   const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
   const x = held("KeyA", "ArrowLeft") - held("KeyD", "ArrowRight"),
     y = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
-  if (x || y) send("pan", { x: x * 8, y: y * 8 });
+  if (self.active) {
+    if (heading !== x + "/" + y) send("walk", { dx: -x, dy: -y });
+    heading = x + "/" + y;
+  } else if (x || y) send("pan", { x: x * 8, y: y * 8 });
   requestAnimationFrame(move);
 }
 move();

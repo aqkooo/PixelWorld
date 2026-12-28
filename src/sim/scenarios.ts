@@ -72,6 +72,7 @@ export function populate(
   count: number,
   wild: boolean,
   names?: readonly string[],
+  mixed = false,
 ) {
   const c = g.w.c,
     r = new Random(c.seed + 983);
@@ -109,7 +110,8 @@ export function populate(
           !g.walk(x, y + 2))
       )
         continue;
-      g.found(x, y, 12);
+      // One realm of each people in turn, humans every other time.
+      g.found(x, y, 12, undefined, mixed ? [0, 1, 3, 2, 0, 3][i % 6] : 0);
       if (names?.[i] && g.towns.length === i + 1) nameTown(g, i, names[i]);
       if (wild) scatter(g, r, x, y, 55, 8);
       break;
@@ -131,8 +133,8 @@ export function demo(g: Game) {
   const r = new Random(420);
   g.found(211, 235, 17);
   g.found(281, 251, 20);
-  g.found(218, 172, 12);
-  g.found(360, 243, 14);
+  g.found(218, 172, 12, undefined, 1);
+  g.found(360, 243, 14, undefined, 2);
   g.found(122, 244, 11);
   const names = [
     "Лазурная бухта",

@@ -610,3 +610,93 @@ body.clean #resume {
     max-width: calc(100vw - 164px);
   }
 }
+
+/* Living as a resident */
+body.living :is(footer, #card, #activeTool) {
+  display: none;
+}
+#body {
+  position: fixed;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: min(620px, calc(100vw - 16px));
+  padding: 8px;
+  z-index: 5;
+}
+#body[hidden] {
+  display: none;
+}
+#bodyWho {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+#bodyWho strong {
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#bodyWho span {
+  font-size: 12px;
+  line-height: 1.3;
+}
+#bodyHealth {
+  height: 8px;
+  background: #16191a;
+  box-shadow: 0 0 0 2px #1a1c18;
+}
+#bodyHealth i {
+  display: block;
+  height: 100%;
+  background: #d8442f;
+}
+body #body button {
+  min-width: 52px;
+  height: 56px;
+  padding: 4px 6px;
+}
+body #body #bodyAct {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 116px;
+  font-size: 11px;
+  line-height: 1.1;
+}
+#bodyAct canvas,
+#bodyCall canvas {
+  width: 32px;
+  height: 32px;
+}
+#body button:disabled {
+  opacity: 0.55;
+}
+#profile .embody {
+  width: 100%;
+  min-height: 38px;
+  margin: 8px 0 4px;
+}
+@media (max-width: 520px) {
+  #body {
+    flex-wrap: wrap;
+  }
+  #bodyWho {
+    flex-basis: 100%;
+  }
+  body #body #bodyAct {
+    flex: 1;
+    flex-direction: row;
+    gap: 8px;
+    font-size: 14px;
+  }
+}

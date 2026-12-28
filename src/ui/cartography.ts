@@ -368,6 +368,7 @@ export function worlds(
     field("startEra").value = String(a.startEra ?? 0);
     field("population").value = a.template === 6 ? "3" : "2";
     field("wild").checked = true;
+    field("mixed").checked = a.template !== 6;
     modal.showModal();
     modal.scrollTop = 0;
     mode();
@@ -381,6 +382,7 @@ export function worlds(
       config: storyById(selected)?.config ?? config(),
       people: counts[number("population")],
       wild: field("wild").checked,
+      mixed: field("mixed").checked,
     });
     modal.close();
   };

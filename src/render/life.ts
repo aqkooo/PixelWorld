@@ -3,8 +3,10 @@ import type { Game, Trip } from "../sim/game";
 import { hash } from "../sim/math/rng";
 import { water } from "../sim/registry/materials";
 import type { Camera } from "./camera";
+import { races } from "../sim/registry/races";
 import { clamp } from "../sim/world/world";
 import { adultAge } from "../sim/entities/people";
+import { complexions, manes, statures } from "./folk";
 
 const fur = {
   a: "#382f39",
@@ -154,18 +156,19 @@ export function villager(
   ill: boolean,
   step: number,
   elder: boolean,
+  race = 0,
 ) {
   return bitmap(
-    ["person", job, variant, color, +crown, +ill, step, +elder].join("/"),
+    ["person", job, variant, color, +crown, +ill, step, +elder, race].join("/"),
     13,
     18,
     (p) => {
       const skin = ill
         ? "#9aae60"
-        : ["#ffce8d", "#da9458", "#b57548", "#f6be84"][variant];
+        : complexions[race][variant];
       const hair = elder
         ? "#e6dfd1"
-        : ["#4f3026", "#b15b2a", "#332c35", "#7a4931"][variant];
+        : manes[race][variant];
       const cloth = job === 6 ? "#94a8b7" : color;
       const outline = "#302738";
       p.box(3, 8, 7, 7, outline);
@@ -181,7 +184,37 @@ export function villager(
       p.dot(8, 6, outline);
       p.box(2, 10, 2, 3, skin);
       p.box(9, 10, 2, 2, skin);
-      if (job === 0 || job === 7) {
+      if (race === 1) {
+        // Long hair and pointed ears.
+        p.box(2, 4, 2, 8, hair);
+        p.box(9, 4, 1, 3, hair);
+        p.box(0, 4, 3, 1, skin);
+        p.box(10, 4, 2, 1, skin);
+        p.dot(0, 3, skin);
+        p.dot(12, 3, skin);
+        p.box(3, 4, 7, 1, "#e6c35c");
+        p.dot(6, 4, "#7fe0a2");
+      } else if (race === 2) {
+        p.box(3, 8, 7, 4, hair);
+        p.box(4, 12, 5, 1, hair);
+        p.dot(6, 13, hair);
+        p.box(5, 8, 3, 1, skin);
+        p.box(3, 2, 7, 2, "#6c7480");
+        p.box(4, 1, 5, 1, "#b9c2c6");
+        p.dot(6, 4, "#eab544");
+      } else if (race === 3) {
+        p.box(5, 0, 3, 3, hair);
+        p.box(4, 2, 5, 1, skin);
+        p.box(2, 9, 2, 3, skin);
+        p.box(9, 9, 2, 3, skin);
+        p.dot(5, 8, "#fff6da");
+        p.dot(8, 8, "#fff6da");
+        p.dot(8, 6, "#d8342a");
+        p.box(3, 7, 1, 2, "#3f5a2c");
+      }
+      if (race && job !== 6) {
+        // Hats of the human trades would hide who this is.
+      } else if (job === 0 || job === 7) {
         p.box(3, 2, 7, 2, "#ad6224");
         p.box(4, 1, 5, 2, "#f0b142");
         p.box(1, 4, 11, 1, "#ffe26b");
@@ -410,6 +443,14 @@ export function beginStep(g: Game) {
     starts[i] = (g.tick + 1) & 65535;
     rows[i] = 1;
   }
+  // The player's own body steps twice as often as the crowd.
+  const self = g.avatar?.slot;
+  if (self !== undefined && (g.tick + 1) % 2 === 0) {
+    lastX[self] = p.x[self];
+    lastY[self] = p.y[self];
+    starts[self] = (g.tick + 1) & 65535;
+    rows[self] = 1;
+  }
   count = p.count;
 }
 export function drawPeople(
@@ -451,10 +492,11 @@ export function drawPeople(
       n = g.nations[t.nation];
     const q = c.worldToScreen(p.x[i] + 0.5, p.y[i] + 0.5);
     if ((z < 3.6 || detail++ > 1400) && i !== selected && !stars.has(i)) {
-      ctx.fillStyle = n.color;
+      ctx.fillStyle = p.race[i] === 3 ? "#5f8a3a" : n.color;
       ctx.fillRect(q.x - 1, q.y - 2, 2, 3);
       continue;
     }
+    const pace = i === g.avatar?.slot ? 2 : 3.6;
     const elapsed = ((g.tick - starts[i]) & 65535) + time - g.tick;
     const isMoving =
       animated &&
@@ -465,7 +507,7 @@ export function drawPeople(
       Math.abs(lastX[i] - p.x[i]) <= 1 &&
       Math.abs(lastY[i] - p.y[i]) <= 1;
     if (isMoving) {
-      const a = 1 - clamp(elapsed / 3.6, 0, 1);
+      const a = 1 - clamp(elapsed / pace, 0, 1);
       q.x += (lastX[i] - p.x[i]) * z * a;
       q.y += (lastY[i] - p.y[i]) * z * a;
     }
@@ -501,11 +543,13 @@ export function drawPeople(
       n.king === i,
       !!p.sick[i],
       phase,
-      p.age[i] >= 260,
+      p.age[i] >= 260 + races[p.race[i]].life / 2,
+      p.race[i],
     );
     const height =
       size *
       (child ? (p.age[i] < 24 ? 0.5 : 0.72) : 1) *
+      statures[p.race[i]] *
       (n.knowledge >= 800 && i !== selected ? 0.78 : 1);
     stamp(ctx, picture, x, y, height);
     if (

@@ -8,6 +8,7 @@ import { journey, type Journey } from "./world/navigation";
 import { heightAt } from "./world/rivers";
 import { has } from "./community";
 import { station } from "./registry/services";
+import { grudge, races } from "./registry/races";
 
 export type Link = {
   from: number;
@@ -205,6 +206,7 @@ function choose(g: Game, t: Town, i: number) {
         g.r.next() +
         (trait === 3 ? 0.35 : trait === 4 ? -0.22 : 0) +
         (n.culture === other.culture ? 0.16 : 0) -
+        grudge(n.race, other.race) * 0.55 -
         (near.d < 80 ? 0.12 : 0);
       g.relation(
         t.nation,
@@ -303,7 +305,7 @@ export function dispatch(g: Game, t: Town, i: number) {
     source: i,
     target: j,
     kind: (sea ? "Флот · " : "") + (war ? "Армия" : "Караван"),
-    power: war ? squad + level : 10,
+    power: war ? squad + level + races[t.race ?? 0].attack : 10,
     mode,
     freight,
     weapon: war ? Math.min(3, level) : undefined,

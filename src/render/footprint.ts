@@ -1,3 +1,4 @@
+import { settlers } from "../sim/registry/races";
 import type { Game } from "../sim/game";
 import type { Camera } from "./camera";
 import {
@@ -37,7 +38,7 @@ export function footprint(
       x = p % 10000;
       y = Math.floor(p / 10000);
     }
-  } else if (tool === "Человек" || tool === "Поселенцы") valid = g.walk(x, y);
+  } else if (tool === "Человек" || settlers.includes(tool)) valid = g.walk(x, y);
   else if (tool === "Исток") valid = !water(g.w.read(x, y));
   else if (tool === "Мост") valid = water(g.w.read(x, y)) || size > 0;
   else if (fauna.includes(tool)) valid = habitat(g, tool, x, y);

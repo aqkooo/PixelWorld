@@ -1,3 +1,4 @@
+import { settlers } from "../sim/registry/races";
 import { SiegeCamera } from "../render/siegeCamera";
 import { research } from "../sim/discoveries";
 import {
@@ -43,6 +44,7 @@ import {
 import { GLRenderer } from "../render/webgl2Renderer";
 import { sprites } from "../render/spriteBatch";
 import { Clock } from "./clock";
+import { avatarReport, enter, leave, rally, steer, walkTo } from "../sim/avatar";
 import { perf } from "./bench";
 let g: Game,
   c: Camera,
@@ -247,6 +249,37 @@ function focusPerson(id: number) {
   zoom = 1;
   send({ card: inspect() });
 }
+let lastSelf = "",
+  lastSelfTime = 0;
+function live(i: number) {
+  enter(g, i);
+  if (siege.active) siege.stop(c);
+  following = false;
+  person = serial = selected = -1;
+  spot = undefined;
+  zoom = 1;
+  c.x = g.p.x[i] + 0.5;
+  c.y = g.p.y[i] + 0.5;
+  c.z = Math.max(c.z, Math.min(16, Math.max(11, Math.min(c.w, c.h) / 30)));
+  lastSelf = "";
+}
+// The camera glides after the player's body instead of jumping by cells.
+function accompany(now: number, ms: number) {
+  const a = g.avatar;
+  if (a) {
+    const f = view.motion ? 1 - Math.exp(-ms / 140) : 1;
+    c.x += (g.p.x[a.slot] + 0.5 - c.x) * f;
+    c.y += (g.p.y[a.slot] + 0.5 - c.y) * f;
+    c.pan(0, 0);
+  }
+  if (now - lastSelfTime < 120) return;
+  lastSelfTime = now;
+  const report = avatarReport(g) ?? null,
+    key = JSON.stringify(report);
+  if (key === lastSelf) return;
+  lastSelf = key;
+  send({ avatar: report });
+}
 function disasterPause() {
   if (view.pauseHazards && speed) {
     speed = 0;
@@ -308,6 +341,23 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     send({ card: inspect() });
     return;
   }
+  if (tool === "Вселение") {
+    if (old) return;
+    let i = pickResident(g, q.x, q.y, c.z);
+    if (i < 0) {
+      let range = Infinity;
+      g.p.near(u, v, 14, (j) => {
+        const d = dist({ x: g.p.x[j], y: g.p.y[j] }, { x: u, y: v });
+        if (d < range) {
+          range = d;
+          i = j;
+        }
+      });
+    }
+    if (i < 0) send({ error: "Рядом никого нет, выберите жителя" });
+    else live(i);
+    return;
+  }
   if (tool === "Пипетка") {
     const id = g.w.read(u, v);
     send({ pick: materials[id === floodwater ? 21 : id].name });
@@ -359,7 +409,7 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     return;
   }
   if (!old) {
-    if ((tool === "Человек" || tool === "Поселенцы") && !g.walk(u, v)) {
+    if ((tool === "Человек" || settlers.includes(tool)) && !g.walk(u, v)) {
       send({ error: "Выберите сушу" });
       return;
     }
@@ -380,7 +430,7 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     snapshot();
   }
   const a = old ? c.screenToWorld(old.x, old.y) : q;
-  if (old && tool === "Поселенцы") {
+  if (old && settlers.includes(tool)) {
     let next = 0;
     line(Math.floor(a.x), Math.floor(a.y), u, v, (x, y) => {
       if (++next % Math.max(5, radius) === 0 || (x === u && y === v))
@@ -470,6 +520,30 @@ self.onmessage = ({ data: d }) => {
         requestAnimationFrame(frame);
         break;
       }
+      case "embody": {
+        const i = lookup(g, d.serial);
+        if (i >= 0 && g.p.hp[i]) live(i);
+        else send({ error: "Жителя уже нет в живых" });
+        break;
+      }
+      case "walk":
+        steer(g, d.dx, d.dy);
+        break;
+      case "walkTo": {
+        const q = c.screenToWorld(d.x, d.y);
+        walkTo(g, Math.floor(q.x), Math.floor(q.y));
+        break;
+      }
+      case "deed":
+        if (g.avatar) g.avatar.act = true;
+        break;
+      case "rally":
+        if (g.avatar && !rally(g)) send({ error: "Клич можно повторить чуть позже" });
+        break;
+      case "leaveBody":
+        leave(g);
+        lastSelf = "";
+        break;
       case "preview":
         send({ preview: overview(new ChunkStore(d.config)), token: d.token });
         break;
@@ -487,7 +561,7 @@ self.onmessage = ({ data: d }) => {
       case "reset": {
         const scenario = storyById(d.story);
         const next = scenario ? beginStory(scenario.id) : new Game(d.config);
-        if (!scenario) populate(next, d.people ?? 0, !!d.wild);
+        if (!scenario) populate(next, d.people ?? 0, !!d.wild, undefined, !!d.mixed);
         reset(next.w.c, next);
         startCamera();
         break;
@@ -897,7 +971,12 @@ function frame(now: number) {
       c.z = Math.max(c.z, 7);
     }
   }
+  accompany(now, ms);
   if (zoom !== 1) {
+    if (g.avatar) {
+      mx = c.w / 2;
+      my = c.h / 2;
+    }
     const f = !view.motion || Math.abs(zoom - 1) < 0.01 ? zoom : zoom ** 0.32;
     c.zoom(mx, my, f);
     zoom /= f;
@@ -933,9 +1012,9 @@ function frame(now: number) {
     selected,
     english,
     view,
-    person,
+    g.avatar && !g.avatar.fallen ? g.avatar.slot : person,
     g.tick + clock.debt / 100,
-    !photo && hover && tool !== "Рука",
+    !photo && hover && tool !== "Рука" && !g.avatar,
     !photo && !cleanView && !speed && count > 0,
   );
   if (photo) capturePhoto();

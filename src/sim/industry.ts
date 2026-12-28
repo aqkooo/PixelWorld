@@ -16,6 +16,7 @@ import { adultAge } from "./entities/people";
 import { sites } from "./registry/projects";
 import { reservedStone, support } from "./projects";
 import { darkness } from "./solar";
+import { races } from "./registry/races";
 import { climate } from "./climate";
 export function develop(g: Game, t: Town) {
   const n = g.nations[t.nation],
@@ -238,6 +239,7 @@ export function develop(g: Game, t: Town) {
     Math.floor(e.literacy / 40) +
     (g.p.trait[n.king] === 1 ? 3 : 0) +
     n.culture +
+    races[t.race ?? 0].study +
     bonus;
   return Math.max(1, Math.floor((gain * (s[0] ? 1 : 0.5)) / (1 + age * 0.12)));
 }

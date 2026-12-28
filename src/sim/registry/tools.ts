@@ -1,8 +1,9 @@
 import { materials } from "./materials";
 import { powers } from "./disasters";
 import { fauna } from "./fleet";
+import { settlers } from "./races";
 export const tools = {
-  Обзор: ["Инспектор", "Рука", "Пипетка"],
+  Обзор: ["Инспектор", "Рука", "Пипетка", "Вселение"],
   Земля: [
     "Выше",
     "Ниже",
@@ -13,7 +14,7 @@ export const tools = {
   ],
   Жизнь: [
     "Человек",
-    "Поселенцы",
+    ...settlers,
     "Спасатели",
     "Эвакуация",
     "Полевой лагерь",

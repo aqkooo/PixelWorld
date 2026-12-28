@@ -2,6 +2,7 @@ import { bitmap, Pen, stamp, type Context } from "./pixel";
 import { residences, roundhouse, utilities } from "./city";
 import { dwelling } from "../sim/registry/dwellings";
 import { landmark } from "./landmarks";
+import { folk, folkKinds } from "./folk";
 import { projectStart } from "../sim/registry/projects";
 import type { Town, House } from "../sim/game";
 import { hash } from "../sim/math/rng";
@@ -531,8 +532,14 @@ export function architecture(
   age: number,
   lit: boolean,
   season: number,
+  race = 0,
 ) {
   if (kind >= projectStart) return landmark(kind, lit, season);
+  // Other peoples keep building their own way until the age of steel towers.
+  if (race && age < 9 && folkKinds.has(kind))
+    return bitmap(["folk", race, kind, variant, +lit].join("/"), 30, 32, (p) =>
+      folk(p, race, kind, variant, lit),
+    );
   const home = dwelling(kind, age);
   if (home === "brick" || home === "apartments" || home === "highrise")
     return residences(kind, home, theme, variant, lit, season);
@@ -656,7 +663,7 @@ export function building(
     ctx,
     kind >= projectStart
       ? landmark(kind, glow, season, tick)
-      : architecture(kind, t.culture, variant, age, glow, season),
+      : architecture(kind, t.culture, variant, age, glow, season, t.race),
     x,
     base,
     scale,
@@ -669,7 +676,7 @@ export function building(
     rect(-2, -9, 5, 1, "#f0ffff");
   }
   if (kind === firehouse && tick % 16 < 5) rect(-6, -10, 2, 1, "#95ebff");
-  if (kind === 5 || kind === 6 || kind === watchtower) {
+  if ((kind === 5 || kind === 6 || kind === watchtower) && !(t.race === 1 && kind === 5)) {
     const h = kind === 5 ? -37 : kind === 6 && age >= 9 ? -28 : -30;
     rect(0, h, 1, 10, ink);
     rect(1, h, 8, 5, ink);

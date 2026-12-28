@@ -15,6 +15,10 @@ export const hints: Record<string, readonly [string, string]> = {
   "Остров":["Поднимает остров с лесом и песчаным берегом.","Raise a wooded island with a beach."],
   "Кратер":["Образует котловину с каменным ободом.","Carve a basin with a rocky rim."],
   "Молниевод":["Посылает цепь из пяти разрядов на восток.","Send five lightning strikes eastward."],
+  "Вселение":["Выберите жителя и живите за него: ходите, работайте и сражайтесь.","Pick a resident and live as them: walk, work and fight."],
+  "Эльфы":["Живут долго, кормятся лесом, строят дома в деревьях. Орков не терпят.","Long-lived forest folk with homes in the trees. Sworn enemies of the orcs."],
+  "Гномы":["Добывают больше камня и руды, крепко держат оборону. Орков не терпят.","Miners with stout walls and round doors. Sworn enemies of the orcs."],
+  "Орки":["Быстро плодятся и ходят в набеги. Воюют с эльфами и гномами с первого дня.","Numerous raiders, at war with elves and dwarves from the first day."],
   Инспектор: [
     "Выберите жителя, здание или флаг города. Звёздочка добавит в избранное.",
     "Select a resident, building or town flag. The star adds a favourite.",

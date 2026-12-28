@@ -1,3 +1,4 @@
+import { races } from "../sim/registry/races";
 import { mark } from "./controls";
 import { english, tr, local as l } from "./language";
 import { dwelling, dwellings } from "../sim/registry/dwellings";
@@ -93,7 +94,8 @@ export function portrait(p: Citizen, t: TownReport, h = 36) {
       p.leader,
       p.sick,
       0,
-      p.age >= 65,
+      p.age >= 65 + races[p.race].life / 8,
+      p.race,
     ),
     h,
   );
@@ -113,7 +115,7 @@ export function building(kind: number, t: TownReport) {
 }
 export function townSprite(t: TownReport, kind: number, h = 48) {
   if (!kind && t.age < 4) return icon("Огонь", h);
-  return sprite(architecture(kind, t.culture, 0, t.age, false, 1), h);
+  return sprite(architecture(kind, t.culture, 0, t.age, false, 1, t.race), h);
 }
 export function townIcon(t: TownReport, h = 48) {
   return townSprite(
@@ -205,7 +207,7 @@ export function inspector(
   };
   const showPerson = (p: Citizen, t: TownReport, d: Card) => {
     const row = make("div", "person-summary");
-    const bio = heading(p.name, age(p.age) + " · " + job(p));
+    const bio = heading(p.name, races[p.race].name[+english] + " · " + age(p.age) + " · " + job(p));
     if (p.health) bio.append(health(p));
     row.append(portrait(p, t, 54), bio);
     const mood = [
@@ -219,6 +221,10 @@ export function inspector(
     profile.append(row);
     if (mood)
       profile.append(make("b", p.sick || p.hungry ? "urgent" : "warm", mood));
+    if (p.health)
+      profile.append(
+        button(l("Вселиться", "Live as them"), () => send("embody", { serial: p.serial }), "highlight embody"),
+      );
     const info = make("div", "character-stats");
     info.append(
       pair(l("Здоровье", "Health"), p.health + "/100"),
@@ -284,7 +290,7 @@ export function inspector(
     const row = make("div", "person-summary");
     row.append(
       townIcon(t, 54),
-      heading(t.name, t.realm + " · " + eras[t.age][+english]),
+      heading(t.name, t.realm + " · " + (t.race ? races[t.race].name[+english] + " · " : "") + eras[t.age][+english]),
     );
     profile.append(row);
     const site = t.project;

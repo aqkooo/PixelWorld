@@ -86,6 +86,7 @@ export function citizen(g: Game, index: number) {
     hungry: p.hunger[index] > 10,
     skill: p.skill[index],
     trait: p.trait[index],
+    race: p.race[index],
     cargo: p.cargo[index],
     mayor: g.towns[town].mayor === index,
     leader: g.nations[g.towns[town].nation].king === index,
@@ -103,7 +104,7 @@ export function family(g: Game, i: number) {
   }
   return {
     parent,
-    parentName: father >= 0 ? p.nameOf(father) : undefined,
+    parentName: father >= 0 ? p.nameOf(father, p.race[i]) : undefined,
     children,
   };
 }
@@ -138,6 +139,7 @@ export function townReport(g: Game, id: number) {
     stock: [...t.stock],
     economy: { ...t.economy },
     culture: t.culture,
+    race: t.race ?? 0,
     gold: n.gold,
     services: t.houses
       .filter((b) => b.hp > 0 && b.kind >= 11)

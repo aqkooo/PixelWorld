@@ -1,3 +1,4 @@
+import { settlers } from "./races";
 import { powerIndex, radiusFor } from "./disasters";
 import { fauna } from "./fleet";
 
@@ -10,6 +11,7 @@ const singles = new Set([
   "Инспектор",
   "Рука",
   "Пипетка",
+  "Вселение",
   "Мир",
   "Война",
   "Человек",
@@ -34,7 +36,7 @@ export function brushInfo(tool: string, size: number) {
           ? cycloneRadius(r)
           : tool === "Исток"
             ? springWidth(r)
-            : tool === "Поселенцы"
+            : settlers.includes(tool)
               ? 0
               : status.has(tool)
                 ? Math.max(1, r)
@@ -45,7 +47,7 @@ export function brushInfo(tool: string, size: number) {
     !surgeTool(tool) &&
     !status.has(tool) &&
     !circular.has(tool) &&
-    !["Поселенцы", "Исток", "Вихрь"].includes(tool);
+    ![...settlers, "Исток", "Вихрь"].includes(tool);
   return { r, id, reach, shape, single };
 }
 // Shared by the targeting outline and actual impacts. Clamp each centre to

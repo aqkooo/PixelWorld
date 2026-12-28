@@ -33,6 +33,8 @@ import { ChunkStore, WorldConfig, index, key } from "./world/world";
 import { materials, water } from "./registry/materials";
 import { Random, hash } from "./math/rng";
 import { People, adultAge } from "./entities/people";
+import { grudge, races, settlers, townName } from "./registry/races";
+import { type Avatar, embody } from "./avatar";
 import {
   fightFires,
   has,
@@ -57,6 +59,7 @@ export type House = Point & { kind: number; hp: number; level: number };
 export type Nation = {
   academy?: import("./registry/discoveries").Academy;
   name: string;
+  race?: number;
   color: string;
   king: number;
   culture: number;
@@ -71,6 +74,7 @@ export type Town = Point & {
   camp?: Camp;
   project?: Project;
   nextProject?: number;
+  race?: number;
   name: string;
   nation: number;
   pop: number;
@@ -131,6 +135,7 @@ export class Game {
   trips: Trip[] = [];
   links: Link[] = [];
   story?: StoryState;
+  avatar?: Avatar;
   series: Sample[] = [];
   annals: Frame[] = [];
   borders = new Map<number, number>();
@@ -200,12 +205,13 @@ export class Game {
     }
     return this.ties[k] ?? 0;
   }
-  found(x: number, y: number, count: number, parent?: number) {
+  found(x: number, y: number, count: number, parent?: number, race = 0) {
     if (!this.walk(x, y) || !this.p.canAdd(count) || this.towns.length >= 65536)
       return;
     const i = this.towns.length,
       n = parent ?? this.nations.length;
-    const name =
+    const own = townName(race, hash(i, x, this.w.c.seed), hash(y, i, 17));
+    const name = own ? own + (i >= 8 ? " " + (i + 1) : "") :
       (parent === undefined
         ? ""
         : ["Сол", "Лун", "Вей"][this.nations[parent].culture]) +
@@ -226,6 +232,7 @@ export class Game {
         satellite: false,
         gold: 0,
         star: false,
+        ...(race && { race }),
       });
     const t: Town = {
       x,
@@ -240,10 +247,11 @@ export class Game {
       loyalty: 100,
       soldiers: 0,
       culture: this.nations[n].culture,
+      ...(race && { race }),
     };
     this.towns.push(t);
     for (let j = 0; j < count; j++) {
-      const id = this.p.add(x, y, i, this.w.c.seed);
+      const id = this.p.add(x, y, i, this.w.c.seed, race);
       if (!j) {
         t.mayor = id;
         if (parent === undefined || !this.p.hp[this.nations[n].king])
@@ -255,6 +263,10 @@ export class Game {
     this.w.active.add(key(x, y));
     this.log(t, 0, "Основан " + name);
     this.claim(t, i);
+    // Old enemies need no declaration.
+    if (parent === undefined && this.laws.diplomacy)
+      for (const [id, a] of this.nations.entries())
+        if (grudge(a.race, race) === 1) this.relation(n, id, 3);
   }
   claim(t: Town, i: number) {
     const radius = Math.min(
@@ -290,14 +302,15 @@ export class Game {
       cast(this, power, x, y, r);
       return;
     }
-    if (tool === "Человек" || tool === "Поселенцы") {
+    if (tool === "Человек" || settlers.includes(tool)) {
+      const race = Math.max(0, settlers.indexOf(tool));
       const i = this.nearest(q),
         t = this.towns[i],
         n = tool === "Человек" ? 1 : Math.min(64, 8 + r);
       if (!this.walk(x, y)) return;
-      if (t && dist(q, t) < 24) {
+      if (t && dist(q, t) < ((t.race ?? 0) === race || n === 1 ? 24 : 12)) {
         for (let j = 0; j < n; j++) {
-          const id = p.add(x, y, i, w.c.seed);
+          const id = p.add(x, y, i, w.c.seed, race);
           if (id >= 0) {
             p.age[id] = 68 + (hash(p.serial[id], i, w.c.seed) % 76);
             p.targetX[id] = t.x;
@@ -305,7 +318,7 @@ export class Game {
             t.pop++;
           }
         }
-      } else this.found(x, y, n);
+      } else this.found(x, y, n, undefined, race);
       return;
     }
     if (fauna.includes(tool)) {
@@ -478,6 +491,7 @@ export class Game {
     nature(this);
     if (tick % 10 === 0 && respond(this)) this.#paths.clear();
     this.effects = this.effects.filter((a) => a.end > tick);
+    const self = this.avatar ? embody(this) : -1;
     for (let i = tick % 4; i < p.count; i += 4) {
       if (!p.hp[i]) continue;
       const t = this.towns[p.town[i]],
@@ -524,7 +538,8 @@ export class Game {
           p.hp[i] = Math.max(0, p.hp[i] - 10);
         if (
           this.laws.aging &&
-          p.age[i] > (trait === 5 ? 600 : 360) + t.economy.health
+          p.age[i] >
+            (trait === 5 ? 600 : 360) + t.economy.health + races[p.race[i]].life
         )
           p.hp[i] = 0;
       }
@@ -533,6 +548,8 @@ export class Game {
         this.death(i);
         continue;
       }
+      // Someone the player lives as makes their own decisions.
+      if (i === self) continue;
       if (p.safeUntil[i] > tick && this.walk(x, y)) continue;
       if (p.safeUntil[i]) {
         p.safeUntil[i] = 0;
@@ -559,6 +576,7 @@ export class Game {
             Number(p.cargo[i] === 1 ? knows(this.nations[t.nation], "baskets") :
               (p.cargo[i] === 2 || p.cargo[i] === 3) && knows(this.nations[t.nation], "flint")) +
             Math.floor(p.skill[i] / 50) +
+            (p.cargo[i] <= 2 ? races[p.race[i]].crops : races[p.race[i]].ores) +
             (p.job[i] === 2 && this.nations[t.nation].knowledge >= 300 ? 2 : 0);
           p.skill[i] = Math.min(100, p.skill[i] + (knows(this.nations[t.nation], "guilds") ? 2 : 1));
           p.cargo[i] = 0;
@@ -852,6 +870,11 @@ export class Game {
       s[0] += Math.min(6, hunters * 2);
     }
     if (t.culture === 1 && this.turn % 100 === 0) s[2]++;
+    if (t.race === 1 && s[0] < t.pop * 6) s[0] += 3;
+    if (t.race === 2) {
+      s[2]++;
+      if (this.turn % 60 === 0) s[3]++;
+    }
     if (level >= 2 && s[3] && s[1] && t.pop >= 5) {
       s[3]--;
       s[1]--;
@@ -861,7 +884,7 @@ export class Game {
     if (
       t.houses.some((b) => b.kind === 6) &&
       (level < 2 ? s[1] > 2 : s[5] > 0) &&
-      t.soldiers < Math.ceil(t.pop / 5)
+      t.soldiers < Math.ceil(t.pop / races[t.race ?? 0].draft)
     ) {
       t.soldiers++;
       if (level < 2) s[1] -= 2;
@@ -878,16 +901,20 @@ export class Game {
       s[0] > t.pop * 2 &&
       t.pop < housing(t) &&
       (parent ??= parents(this, [i])[i]) >= 0 &&
-      this.walk(t.x, t.y) &&
-      this.p.canAdd(1)
+      this.walk(t.x, t.y)
     ) {
-      const child = this.p.add(t.x, t.y, i, w.c.seed);
-      this.p.parent[child] = this.p.serial[parent];
-      if (this.r.next() < 0.4) this.p.trait[child] = this.p.trait[parent];
-      if (this.p.stars.includes(parent))
-        this.log(t, 6, this.p.name(parent) + " · " + this.p.name(child));
-      t.pop++;
-      s[0] -= 3;
+      const race = this.p.race[parent],
+        { breed } = races[race];
+      let children = breed === 1 ? 1 : Math.floor(breed + this.r.next());
+      while (children-- > 0 && this.p.canAdd(1)) {
+        const child = this.p.add(t.x, t.y, i, w.c.seed, race);
+        this.p.parent[child] = this.p.serial[parent];
+        if (this.r.next() < 0.4) this.p.trait[child] = this.p.trait[parent];
+        if (this.p.stars.includes(parent))
+          this.log(t, 6, this.p.name(parent) + " · " + this.p.name(child));
+        t.pop++;
+        s[0] -= 3;
+      }
     }
     if (this.turn % 200 === 0) this.claim(t, i);
     if (
@@ -922,6 +949,7 @@ export class Game {
         ...n,
         academy: inherit(n.academy),
         name: t.name,
+        race: t.race,
         color: "hsl(" + i * 37 + " 85% 65%)",
         gold: 0,
         star: false,
@@ -1028,7 +1056,7 @@ export class Game {
           this.towns.length < 250 &&
           dist(this.towns[this.nearest(a)], a) > 35
         )
-          this.found(a.x, a.y, a.power, t.nation);
+          this.found(a.x, a.y, a.power, t.nation, t.race);
         return false;
       }
       if (a.aid) {
@@ -1048,6 +1076,7 @@ export class Game {
           (has(b, watchtower) ? 3 : 0) +
           (has(b, sites.fortress) ? 5 : 0) +
           b.soldiers +
+          races[b.race ?? 0].defence +
           b.pop / 12 +
           this.nations[b.nation].knowledge / 130;
         a.round = (a.round ?? 0) + 1;

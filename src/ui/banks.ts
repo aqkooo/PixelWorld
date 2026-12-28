@@ -3,7 +3,7 @@ import type { tools } from "../sim/registry/tools";
 // How the bottom bar splits each category. A bank fills two rows, column by
 // column, and a divider separates it from the next one.
 export const banks: Record<keyof typeof tools, string[][]> = {
-  Обзор: [["Инспектор", "Рука", "Пипетка"]],
+  Обзор: [["Инспектор", "Рука", "Пипетка", "Вселение"]],
   Земля: [
     ["Выше", "Ниже", "Сгладить"],
     ["Земля", "Луг", "Песок", "Дюны", "Скалы", "Снег"],
@@ -13,7 +13,7 @@ export const banks: Record<keyof typeof tools, string[][]> = {
     ["Тропа", "Мостовая", "Мост"],
   ],
   Жизнь: [
-    ["Человек", "Поселенцы"],
+    ["Человек", "Поселенцы", "Эльфы", "Гномы", "Орки"],
     ["Спасатели", "Эвакуация", "Полевой лагерь"],
     ["Мир", "Война"],
     ["Волк", "Медведь", "Олень", "Овца", "Заяц"],

@@ -1,4 +1,6 @@
 import { flight } from "./titans";
+import { races } from "./registry/races";
+import { validAvatar } from "./avatar";
 import { validAcademy } from "./discoveries";
 import { validSeries } from "./almanac";
 import { validAnnals } from "./annals";
@@ -74,6 +76,7 @@ export function restore(json: string) {
   if (d.people.safeUntil === undefined)
     d.people.safeUntil = new Array(count).fill(0);
   if (d.people.skill === undefined) d.people.skill = new Array(count).fill(0);
+  if (d.people.race === undefined) d.people.race = new Array(count).fill(0);
   if (
     !Number.isSafeInteger(d.nextSerial) ||
     d.nextSerial < count ||
@@ -148,6 +151,7 @@ export function restore(json: string) {
       a.sick[i] > 1 ||
       a.safeUntil[i] < 0 ||
       a.safeUntil[i] > Math.min(0xffffffff, d.data.tick + 2100) ||
+      !races[a.race[i]] ||
       a.skill[i] < 0 ||
       a.skill[i] > 100
     )
@@ -222,6 +226,12 @@ export function restore(json: string) {
         invalid();
     }
   }
+  if (d.data.avatar !== undefined) {
+    if (!validAvatar(g, d.data.avatar, d.nextSerial, count)) invalid();
+    g.avatar = d.data.avatar;
+  }
+  for (const a of [...g.towns, ...g.nations])
+    if (a.race !== undefined && !races[a.race]) invalid();
   if (d.data.fronts !== undefined) {
     if (!Array.isArray(d.data.fronts) || d.data.fronts.length > 32) invalid();
     g.fronts = d.data.fronts;

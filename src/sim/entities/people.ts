@@ -1,4 +1,5 @@
 import { hash } from "../math/rng";
+import { givenName } from "../registry/races";
 export const adultAge = 16 * 4;
 export const capacity = 65536;
 export const fields = [
@@ -18,6 +19,7 @@ export const fields = [
   "serial",
   "skill",
   "safeUntil",
+  "race",
 ] as const;
 const cell = (x: number, y: number) => (y >> 4) * 1024 + (x >> 4);
 export class People {
@@ -41,6 +43,7 @@ export class People {
   trait = this.hp.slice();
   sick = this.hp.slice();
   cargo = this.hp.slice();
+  race = this.hp.slice();
   count = 0;
   grid = new Map<number, Set<number>>();
   names: Record<number, string> = {};
@@ -79,7 +82,7 @@ export class People {
     this.y[i] = y;
     this.enter(i, cell(x, y));
   }
-  add(x: number, y: number, t: number, s: number) {
+  add(x: number, y: number, t: number, s: number, race = 0) {
     let i: number;
     if (this.count < capacity) i = this.count++;
     else {
@@ -101,6 +104,7 @@ export class People {
     this.settle(i, x, y);
     this.town[i] = t;
     this.hp[i] = 100;
+    this.race[i] = race;
     this.job[i] = id % 8;
     this.trait[i] = hash(id, t, s) % 7;
     this.targetX[i] = x;
@@ -123,11 +127,12 @@ export class People {
     for (const i of hits.sort((a, b) => a - b)) fn(i);
   }
   name(i: number) {
-    return this.nameOf(this.serial[i]);
+    return this.nameOf(this.serial[i], this.race[i]);
   }
-  nameOf(id: number) {
+  nameOf(id: number, race = 0) {
     return (
       this.names[id] ??
+      givenName(race, hash(id, 81, 32), hash(id, 87, 24)) ??
       given[hash(id, 81, 32) % given.length] +
         " " +
         families[hash(id, 87, 24) % families.length] +
