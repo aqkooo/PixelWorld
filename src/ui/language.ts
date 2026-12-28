@@ -81,12 +81,42 @@ pairs(
   "Катастрофы|Ракета|Бомба|Царь-бомба|Чёрная дыра|Метеоритный дождь|Спасатели|Эвакуация|Отменить удар|Возврат к моменту до последнего события. Продолжить?|Слишком много событий|Включите время",
   "Disasters|Rocket|Bomb|Tsar Bomba|Black hole|Meteor shower|Rescuers|Evacuate|Undo event|Rewind the entire world to before the last event?|Too many events|Resume time",
 );
+pairs(
+  "Мельница|Река|Камыши|Лёд|Мост|Разнотравье|Дюны|Заяц|Медведь|Овца|Утка|Пчёлы|Полярные льды|Пресная вода|Болото|Снегопад|Гроза|Заморозить|Оттепель|Озеленить|Исток|Рельеф|Урожайность|Речная долина|Планета Земля",
+  "Windmill|River|Reeds|Ice|Bridge|Wildflowers|Dunes|Hare|Bear|Sheep|Duck|Bees|Polar ice|Fresh water|Marsh|Snow|Storm|Freeze|Thaw|Rewild|Spring|Elevation|Crop potential|River valley|Planet Earth",
+);
+pairs(
+  "Скорость времени|Настройки|Мини-карта|Перейти на карте|Весь мир|Показать поселение|Скрыть интерфейс|Вернуть интерфейс|Предыдущие инструменты|Следующие инструменты|Кисть|Законы|Законы мира|Включить все|Готово|Дипломатия|Первая страна|Вторая страна|Поселения|Дикие животные|Отменить|Один шаг|Без людей|Подробности|Закрыть окно",
+  "Time speed|Settings|Minimap|Move on map|Fit map|Locate town|Hide interface|Restore interface|Previous tools|Next tools|Brush|Laws|World laws|Enable all|Done|Diplomacy|First country|Second country|Settlements|Wildlife|Undo|One step|No people|Details|Close dialog",
+);
+pairs(
+  "Высоко|Низко|Жарко|Холодно|Сухо|Влажно|Мало|Много|Торговые пути|Заселено|и|Область|Восстановить долину|Мир слишком велик для отмены|Выберите сушу|Подходящей среды здесь нет|Груз|В пути|Отдых|Домой|На работу|Без поселений",
+  "High|Low|Hot|Cold|Dry|Wet|Low|High|Trade routes|Populated|and|Area|Restore valley|World too large to undo|Choose dry land|Unsuitable habitat|Cargo|Travelling|Resting|Returning|Working|No towns",
+);
+pairs(
+  "Дамба|Наводнение|Цунами|Паводок|Выберите реку или море",
+  "Levee|Flood|Tsunami|Floodwater|Choose a river or sea",
+);
+pairs(
+  "Атлас|Атлас мира|Перепись|Разделы атласа|Что переименовать|Жителя уже нет в живых|Новый житель|Государство|Поселение|Новое имя|Причал|Водяная мельница|Фонтан|Жилой дом|Мельница",
+  "Atlas|World atlas|Census|Atlas sections|Rename target|This person has passed away|New resident|Realm|Town|New name|Pier|Watermill|Fountain|Apartments|Mill",
+);
+export function local(ru: string, en: string) {
+  return english ? en : ru;
+}
 export const english = location.hash === "#en";
 export function tr(s: string) {
   return english
     ? Object.hasOwn(dictionary, s)
       ? dictionary[s]
       : s
+          .replaceAll("Полярные льды", "Polar ice")
+          .replaceAll("Пресная вода", "Fresh water")
+          .replaceAll("Стая рыб", "Shoal")
+          .replaceAll("Чёрная дыра", "Black hole")
+          .replaceAll("Царь-бомба", "Tsar Bomba")
+          .replaceAll("Метеоритный дождь", "Meteor shower")
+          .replaceAll("Каменный дом", "Stone house")
           .replace("На престоле", "Crowned")
           .replace("Торговый пакт", "Trade pact")
           .replace("Пустой слот", "Empty slot")
@@ -104,6 +134,8 @@ export function translate() {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const n = walker.currentNode;
-    n.textContent = tr(n.textContent ?? "");
+    const value = n.textContent ?? "";
+    const clean = value.trim().replace(/\s+/g, " ");
+    if (clean) n.textContent = tr(clean);
   }
 }

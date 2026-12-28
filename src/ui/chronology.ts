@@ -38,6 +38,9 @@ export function chronology(send: (action: string, data: object) => void) {
     select = byId("realm") as HTMLSelectElement,
     policy = byId("policy") as HTMLSelectElement,
     progress = byId("science") as HTMLProgressElement;
+  const caption = document.createElement("span");
+  caption.className = "caption";
+  byId("timeline").replaceChildren(caption);
   let realms: Realm[] = [],
     preferred: number | undefined,
     signature = "";
@@ -166,7 +169,7 @@ export function chronology(send: (action: string, data: object) => void) {
       (a, b) => (a && a.knowledge > b.knowledge ? a : b),
       data[0],
     );
-    byId("timeline").textContent =
+    caption.textContent =
       tr("Эпохи") + (leader ? " · " + eras[era(leader.knowledge)][lang] : "");
     if (panel.open) render();
   };

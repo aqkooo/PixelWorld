@@ -1,6 +1,10 @@
 import type { Game, Town } from "./game";
 import { era, facilities, lastEra, government } from "./registry/eras";
 import { clamp } from "./world/world";
+import { buildSite, accessRoad } from "./world/settlements";
+import { has } from "./community";
+import { clinic, school, park } from "./registry/services";
+import { adultAge } from "./entities/people";
 export function develop(g: Game, t: Town) {
   const n = g.nations[t.nation],
     s = t.stock,
@@ -14,7 +18,13 @@ export function develop(g: Game, t: Town) {
     care = n.policy === 4 && funded;
   const plants = new Set(
     t.houses
-      .filter((b) => b.hp > 0 && g.walk(b.x, b.y))
+      .filter(
+        (b) =>
+          b.kind >= 11 &&
+          b.kind < 11 + facilities.length &&
+          b.hp > 0 &&
+          g.walk(b.x, b.y),
+      )
       .map((b) => b.kind - 11),
   );
   const works = (i: number) => age >= 8 + i && plants.has(i);
@@ -22,23 +32,17 @@ export function develop(g: Game, t: Town) {
     const missing = facilities.findIndex(
       (_, i) => age >= 8 + i && !plants.has(i),
     );
-    if (missing >= 0)
-      for (let j = 0; j < 20; j++) {
-        const angle = (g.tick / 20 + j) * 2.4,
-          r = 9 + (j % 6),
-          x = t.x + Math.round(Math.cos(angle) * r),
-          y = t.y + Math.round(Math.sin(angle) * r);
-        if (
-          !g.walk(x, y) ||
-          t.houses.some((b) => Math.hypot(b.x - x, b.y - y) < 3)
-        )
-          continue;
-        t.houses.push({ x, y, kind: 11 + missing, hp: 100, level: 1 });
+    if (missing >= 0) {
+      const kind = 11 + missing,
+        site = buildSite(g, t, kind);
+      if (site) {
+        t.houses.push({ ...site, kind, hp: 100, level: 1 });
+        accessRoad(g, t, site, age);
         s[1] -= 3;
         s[2] -= 2;
         plants.add(missing);
-        break;
       }
+    }
   }
   const labor = Math.min(6, Math.ceil(t.pop / 10));
   e.power = works(7) ? (green ? 22 : 15) : 0;
@@ -94,9 +98,15 @@ export function develop(g: Game, t: Town) {
     s[5] += 3;
     s[0] += labor * 2;
   }
-  e.smog = clamp(e.smog - (green ? 8 : works(7) ? 5 : 1), 0, 100);
+  const garden = has(t, park);
+  e.smog = clamp(
+    e.smog - (green ? 8 : works(7) ? 5 : 1) - Number(garden),
+    0,
+    100,
+  );
   e.health =
     (age >= 7 ? 18 : 0) +
+    (has(t, clinic) ? 14 : 0) +
     (age >= 9 && e.power ? 22 : 0) +
     (care ? 20 : 0) +
     e.ai * 18;
@@ -106,7 +116,12 @@ export function develop(g: Game, t: Town) {
       s[5] -= taxable;
       n.gold += taxable * (age >= 6 ? 2 : 1);
       e.literacy = clamp(
-        e.literacy + 1 + Number(age >= 6) + Number(science) * 3 + e.signal * 2,
+        e.literacy +
+          1 +
+          Number(has(t, school)) * 2 +
+          Number(age >= 6) +
+          Number(science) * 3 +
+          e.signal * 2,
         0,
         100,
       );
@@ -115,6 +130,7 @@ export function develop(g: Game, t: Town) {
     e.approval = clamp(
       e.approval +
         (satisfied ? 1 : -3) +
+        Number(garden) +
         (age >= 4 ? (1 - n.tax) * 2 : 0) +
         (care ? 1 : 0),
       0,
@@ -137,6 +153,7 @@ export function develop(g: Game, t: Town) {
         for (let i = 0; i < g.p.count; i++)
           if (
             g.p.hp[i] &&
+            g.p.age[i] >= adultAge &&
             g.towns[g.p.town[i]].nation === t.nation &&
             i !== n.king
           ) {
@@ -144,7 +161,11 @@ export function develop(g: Game, t: Town) {
             break;
           }
       }
-      if (n.king !== candidate && g.p.hp[candidate]) {
+      if (
+        n.king !== candidate &&
+        g.p.hp[candidate] &&
+        g.p.age[candidate] >= adultAge
+      ) {
         n.king = candidate;
         g.log(t, 1, n.name + " · " + g.p.name(candidate));
         e.approval = 60;
@@ -187,6 +208,7 @@ export function advance(g: Game) {
       }
     }
   for (const [id, a] of research) {
+    if (!g.laws.research) break;
     const n = g.nations[id],
       before = era(n.knowledge);
     n.knowledge = Math.min(

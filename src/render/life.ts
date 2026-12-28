@@ -1,0 +1,578 @@
+import { bitmap, stamp, type Context } from "./pixel";
+import type { Game, Trip } from "../sim/game";
+import { hash } from "../sim/math/rng";
+import { water } from "../sim/registry/materials";
+import type { Camera } from "./camera";
+import { clamp } from "../sim/world/world";
+import { adultAge } from "../sim/entities/people";
+
+const fur = {
+  a: "#382f39",
+  b: "#865033",
+  c: "#c57a40",
+  d: "#e6ac61",
+  e: "#fbf1ce",
+  w: "#fffce6",
+  f: "#9fa29c",
+  g: "#596477",
+  h: "#3e4558",
+  i: "#eba944",
+  j: "#b23b3a",
+  k: "#242336",
+  m: "#643020",
+  n: "#624639",
+  o: "#403638",
+  p: "#b1b2c2",
+  q: "#577a4b",
+  s: "#2e8daa",
+  t: "#8de5e6",
+  u: "#e7d2ac",
+};
+const animals: Record<string, string[]> = {
+  Олень: [
+    "..........b.b.b.b.",
+    "...........bbb.b..",
+    "............b.b...",
+    "..........ddccc...",
+    ".e........bcckcd..",
+    "..dccccc.cccceeb..",
+    "..cdeddccccbe.....",
+    "..ccecdcccbbe.....",
+    "..bbcccbbbbe......",
+    "...bbeeebbb.......",
+    "...b.b...bc.......",
+    "...c.b...b.c......",
+    "...a.a...a.a......",
+  ],
+  Волк: [
+    "...........h..h..",
+    "..........hphgh..",
+    "gg.......hggkpf..",
+    ".fggghghgggeeegk.",
+    "..hgppgggggfe....",
+    "...gggggggfe.....",
+    "...hhhfffhh......",
+    "....gh...gh......",
+    "...h.g...h.g.....",
+  ],
+  Заяц: [
+    ".....g..g.",
+    ".....f.ff.",
+    ".....u.u..",
+    "....fffff.",
+    "..fffpfkf.",
+    "..fffffee.",
+    "wefffee...",
+    "..gg..gg..",
+  ],
+  Медведь: [
+    "...........oo.oo.",
+    "....oooo...noono.",
+    "..oonnnnoonnnnno.",
+    ".onnnnnnnnnobknn.",
+    ".onnnnnnnnnnnbddo",
+    ".onnnnnnnonoonno.",
+    ".oonnnnoonooo....",
+    "..oonnooonoo.....",
+    "..oo.oo.oo.o.....",
+    "..no.o..no.o.....",
+    "..oo.o..oo.o.....",
+  ],
+  Овца: [
+    "....ee.ww...e...",
+    "..ewwwwwwwweee..",
+    ".ewwwwwwwweeaaa.",
+    ".wwwwwwwwweankaa",
+    "..eeeeeeeeuannn.",
+    "..ueueueuuua....",
+    "...nn....nn.....",
+    "...a.a...a.a....",
+  ],
+  Утка: [
+    "........qqq..",
+    ".......qkqqii",
+    ".......eqqq..",
+    ".e.....bbee..",
+    "..effpfffbe..",
+    "...ggggfee...",
+    "....eeee.....",
+  ],
+  "Стая рыб": [
+    "......sss.....",
+    ".....tsssh....",
+    "..t..sss.......",
+    "...s......tss..",
+    ".........tsssh.",
+    "..sst..tt......",
+    "..ttsh.........",
+  ],
+};
+export function beast(kind: string, phase: number) {
+  return bitmap("animal" + kind + phase, 20, 16, (p) => {
+    if (kind === "Птица") {
+      const d = [0, 2, 5, 2][phase];
+      for (const i of [-1, 1]) {
+        p.line(10, 9, 10 + 4 * i, 6 + d, "#384457");
+        p.line(10 + 4 * i, 6 + d, 10 + 8 * i, 5 + d, "#384457");
+        p.line(10, 8, 10 + 4 * i, 5 + d, "#fff8da");
+        p.line(10 + 4 * i, 5 + d, 10 + 8 * i, 4 + d, "#fff8da");
+      }
+    } else if (kind === "Пчёлы") {
+      for (let k = 0; k < 3; k++) {
+        const x = 3 + 5 * k,
+          y = 5 + ((phase + k * 3) % 5);
+        p.box(x, y, 4, 2, "#503727");
+        p.box(x + 1, y, 2, 2, "#ffdf34");
+        p.box(x + 1, y - 2, 2, 2, "#fcfff2");
+      }
+    } else {
+      const rows = animals[kind] ?? animals["Заяц"];
+      const y = 16 - rows.length;
+      p.rows(Math.floor((20 - rows[0].length) / 2), y, fur, rows);
+      if (phase === 1 || phase === 3) {
+        const c = p.c;
+        if (
+          kind === "Заяц" ||
+          kind === "Волк" ||
+          kind === "Олень" ||
+          kind === "Медведь" ||
+          kind === "Овца"
+        ) {
+          c.clearRect(0, 14, 20, 2);
+          for (const x of [5, 11])
+            p.line(x, 13, x + (phase === 1 ? 1 : -1), 15, fur.a);
+        }
+      }
+    }
+  });
+}
+export function villager(
+  job: number,
+  variant: number,
+  color: string,
+  crown: boolean,
+  ill: boolean,
+  step: number,
+  elder: boolean,
+) {
+  return bitmap(
+    ["person", job, variant, color, +crown, +ill, step, +elder].join("/"),
+    13,
+    18,
+    (p) => {
+      const skin = ill
+        ? "#9aae60"
+        : ["#ffce8d", "#da9458", "#b57548", "#f6be84"][variant];
+      const hair = elder
+        ? "#e6dfd1"
+        : ["#4f3026", "#b15b2a", "#332c35", "#7a4931"][variant];
+      const cloth = job === 6 ? "#94a8b7" : color;
+      const outline = "#302738";
+      p.box(3, 8, 7, 7, outline);
+      p.box(4, 9, 5, 5, cloth);
+      p.box(4, 9, 2, 3, "#ffebc0");
+      p.box(4, 12, 5, 1, "#703f29");
+      p.box(3, 14 + step, 3, 3, outline);
+      p.box(7, 15 - step, 3, 3, outline);
+      p.box(3, 3, 7, 6, outline);
+      p.box(4, 4, 5, 5, skin);
+      p.box(3, 3, 7, 2, hair);
+      p.box(3, 5, 2, 2, hair);
+      p.dot(8, 6, outline);
+      p.box(2, 10, 2, 3, skin);
+      p.box(9, 10, 2, 2, skin);
+      if (job === 0 || job === 7) {
+        p.box(3, 2, 7, 2, "#ad6224");
+        p.box(4, 1, 5, 2, "#f0b142");
+        p.box(1, 4, 11, 1, "#ffe26b");
+      } else if (job === 6 || job === 2) {
+        p.box(3, 2, 7, 3, "#425371");
+        p.box(4, 2, 5, 2, "#acc8ce");
+        p.box(2, 4, 9, 1, "#6c7c93");
+      } else if (job === 5) {
+        p.box(3, 3, 8, 2, cloth);
+        p.box(4, 2, 5, 1, cloth);
+      } else if (job === 8) {
+        p.box(2, 9, 3, 5, "#784635");
+        p.box(2, 9, 3, 2, "#e9ac42");
+        p.dot(3, 11, "#ffdc77");
+        p.box(8, 11, 4, 3, "#315579");
+        p.box(8, 11, 3, 2, "#fffbdf");
+      }
+      if (crown) {
+        p.box(3, 2, 7, 3, "#cc7424");
+        for (const x of [3, 6, 9]) p.box(x, 0, 1, 3, "#ffdf58");
+        p.box(3, 2, 7, 1, "#ffea75");
+        p.dot(6, 3, "#e94150");
+      }
+      if (job <= 4 || job === 6) {
+        p.box(10, 7, 1, 9, "#613522");
+        if (job === 0) {
+          p.box(10, 4, 3, 3, "#d6ac47");
+          p.box(11, 3, 1, 3, "#ffdf60");
+        } else if (job === 6) {
+          p.box(10, 4, 1, 6, "#d5ebf0");
+          p.box(9, 9, 3, 1, "#d9af5b");
+        } else {
+          p.box(9, 6, 4, 2, "#515d70");
+          p.box(10, 5, 3, 2, "#c5cccd");
+        }
+      }
+    },
+  );
+}
+const boatColors = {
+  a: "#422c32",
+  b: "#8c4a30",
+  c: "#d38b44",
+  d: "#e9bd70",
+  e: "#ffe9bf",
+  f: "#fffcdf",
+  g: "#a79e90",
+  h: "#bccecd",
+  r: "#cf4131",
+};
+export function sailing(theme: number) {
+  return bitmap("ship" + theme, 32, 31, (p) => {
+    p.rows(
+      1,
+      2,
+      { ...boatColors, r: ["#ef5c34", "#4586dc", "#d2608a"][theme] },
+      [
+        ".............brrrrr...........",
+        ".............brrrrrrr.........",
+        ".............brrrrr...........",
+        ".............b................",
+        "...........ffb.f..............",
+        "..........ffeb.ff.............",
+        "..........ffeb.fff............",
+        ".........fffeb.ffff...........",
+        "........ffffeb.effff..........",
+        ".......fffffeb.efffff.........",
+        "......fffffeb..effffef........",
+        ".....ffffffeb..efffffff.......",
+        "....fffefffeb...efffffff......",
+        "....ffeffffeb...effffefef.....",
+        "...ffefffffeb...efffffefff....",
+        "...feffffffeb...effffffefef...",
+        "..feffffffheb...ehhhhhhhhhh...",
+        "..ehhhhhhhheb.............b...",
+        "..bbbbbbbbbbbb...........cb...",
+        ".......c.....b...........b....",
+        "....ggdc.....b.......aaabb....",
+        "..aaaddcbbbbbbbbbaaaaccccba...",
+        "aaaccccccccccccccddcccbbba....",
+        "..abbbbbbbbbbccccccbbbbaa.....",
+        "...aabcabcabbabbabbbaaa.......",
+        ".....aaaaaaaaaaaaaaaa.........",
+      ],
+    );
+  });
+}
+function vehicle(mode: number) {
+  return bitmap("vehicle" + mode, 32, 23, (p) => {
+    if (mode === 3) {
+      p.box(1, 10, 29, 5, "#365177");
+      p.box(2, 9, 26, 4, "#e5eee4");
+      p.box(26, 10, 5, 3, "#fcf8ed");
+      p.box(2, 5, 3, 9, "#dd5239");
+      p.box(13, 1, 4, 20, "#b8cfd9");
+      p.box(14, 2, 3, 20, "#eef6ef");
+      p.box(13, 20, 4, 2, "#ec6248");
+      p.box(13, 1, 4, 2, "#ec6248");
+      for (let x = 5; x < 28; x += 3) p.dot(x, 11, "#455673");
+    } else {
+      p.box(2, 11, 28, 9, "#333344");
+      p.box(3, 10, 17, 8, mode === 1 ? "#b24839" : "#ea9f3a");
+      p.box(3, 10, 17, 2, "#ffe197");
+      p.box(21, 12, 7, 7, "#34718e");
+      p.box(22, 12, 5, 3, "#b7e7ed");
+      for (const x of [6, 15, 25]) {
+        p.oval(x, 20, 2, 2, "#242637");
+        p.dot(x, 20, "#cdd5cf");
+      }
+      if (mode === 1) {
+        p.box(21, 6, 4, 6, "#474b55");
+        p.box(20, 5, 6, 2, "#212b38");
+      }
+    }
+  });
+}
+function caravan() {
+  return bitmap("wagon", 26, 16, (p) => {
+    p.box(1, 7, 15, 6, "#743b25");
+    p.oval(8, 6, 7, 5, "#f9daa1");
+    p.box(3, 6, 12, 4, "#fff3d7");
+    p.box(12, 4, 2, 6, "#a18560");
+    p.box(2, 9, 14, 2, "#cd8046");
+    for (const x of [5, 13]) {
+      p.oval(x, 13, 2, 2, "#483136");
+      p.dot(x, 13, "#e5bb77");
+    }
+    p.box(16, 10, 7, 3, "#6c3929");
+    p.box(20, 7, 3, 5, "#a65b3b");
+    p.box(22, 7, 3, 2, "#643925");
+    p.box(18, 12, 1, 4, "#512721");
+    p.box(22, 12, 1, 4, "#512721");
+  });
+}
+// The people in a cohort move only once per four simulation ticks. Keep the last
+// projected movement on the graphics side so that it has no effect on saves.
+const lastX = new Uint16Array(65536),
+  lastY = lastX.slice(),
+  starts = lastX.slice(),
+  rows = lastX.slice();
+let owner: Game | undefined,
+  count = 0;
+const motion = new WeakMap<Trip, { x: number; y: number; tick: number }>();
+export function beginStep(g: Game) {
+  const p = g.p;
+  if ((g.tick + 1) % 3 === 0)
+    for (const a of g.trips)
+      motion.set(a, { x: a.x, y: a.y, tick: g.tick + 1 });
+  if (g !== owner) {
+    owner = g;
+    count = 0;
+    rows.fill(0);
+  }
+  for (let i = (g.tick + 1) % 4; i < p.count; i += 4) {
+    lastX[i] = p.x[i];
+    lastY[i] = p.y[i];
+    starts[i] = (g.tick + 1) & 65535;
+    rows[i] = 1;
+  }
+  count = p.count;
+}
+export function drawPeople(
+  ctx: Context,
+  g: Game,
+  c: Camera,
+  time: number,
+  animated: boolean,
+  selected: number,
+) {
+  const z = c.z,
+    p = g.p;
+  if (z < 1.25) return;
+  const [lo, hi] = c.bounds();
+  const size = clamp(z / 9, 0.3, 3.3);
+  const stars = new Set(p.stars);
+  let detail = 0;
+  // Draw the tracked citizen on top even when the whole family is at home.
+  for (let pass = 0; pass < p.count + Number(selected >= 0); pass++) {
+    if (pass === selected) continue;
+    const i = pass === p.count ? selected : pass;
+    if (
+      !p.hp[i] ||
+      p.x[i] < lo.x - 3 ||
+      p.x[i] > hi.x + 3 ||
+      p.y[i] < lo.y - 3 ||
+      p.y[i] > hi.y + 4
+    )
+      continue;
+    const t = g.towns[p.town[i]],
+      n = g.nations[t.nation];
+    const q = c.worldToScreen(p.x[i] + 0.5, p.y[i] + 0.5);
+    if ((z < 3.6 || detail++ > 1400) && i !== selected && !stars.has(i)) {
+      ctx.fillStyle = n.color;
+      ctx.fillRect(q.x - 1, q.y - 2, 2, 3);
+      continue;
+    }
+    const elapsed = ((g.tick - starts[i]) & 65535) + time - g.tick;
+    const isMoving =
+      animated &&
+      g === owner &&
+      rows[i] &&
+      i < count &&
+      elapsed < 4 &&
+      Math.abs(lastX[i] - p.x[i]) <= 1 &&
+      Math.abs(lastY[i] - p.y[i]) <= 1;
+    if (isMoving) {
+      const a = 1 - clamp(elapsed / 3.6, 0, 1);
+      q.x += (lastX[i] - p.x[i]) * z * a;
+      q.y += (lastY[i] - p.y[i]) * z * a;
+    }
+    const x = q.x + ((hash(i, 1, 7) % 4) - 2) * size,
+      y = q.y + 2 * size;
+    const phase = isMoving ? Math.floor(time + i) % 2 : 0;
+    ctx.fillStyle = "#17243866";
+    ctx.fillRect(
+      Math.round(x - 4 * size),
+      Math.round(y - size),
+      Math.ceil(10 * size),
+      Math.ceil(2 * size),
+    );
+    const child = p.age[i] < adultAge;
+    const picture = villager(
+      child ? 8 : p.job[i],
+      hash(p.serial[i], 13, 3) % 4,
+      n.color,
+      n.king === i,
+      !!p.sick[i],
+      phase,
+      p.age[i] >= 260,
+    );
+    const height = child ? size * (p.age[i] < 24 ? 0.5 : 0.72) : size;
+    stamp(ctx, picture, x, y, height);
+    if (
+      (p.hp[i] < 60 || p.hunger[i] > 15 || p.sick[i]) &&
+      (z > 8 || i === selected)
+    ) {
+      const left = Math.round(x - 5 * height),
+        top = Math.round(y - 20 * height);
+      ctx.fillStyle = "#382940";
+      ctx.fillRect(left - 1, top - 1, Math.round(10 * height) + 2, 4);
+      ctx.fillStyle = p.sick[i]
+        ? "#d6e83e"
+        : p.hunger[i] > 15
+          ? "#ffab3f"
+          : "#ff6b56";
+      ctx.fillRect(
+        left,
+        top,
+        Math.max(1, Math.round((p.hp[i] * height) / 10)),
+        2,
+      );
+    }
+    if (p.cargo[i]) {
+      ctx.fillStyle =
+        ["", "#ffdc4e", "#b06d37", "#ccc6ab", "#88b4cd", "#f9a337"][
+          p.cargo[i]
+        ] ?? "#ffd566";
+      ctx.fillRect(
+        Math.round(x - 5 * size),
+        Math.round(y - 8 * size),
+        Math.ceil(3 * size),
+        Math.ceil(4 * size),
+      );
+    }
+    if (stars.has(i) || i === selected) {
+      const active = i === selected;
+      const mid = Math.round(x),
+        top = Math.round(y - 21 * height) - (active ? 13 : 9);
+      for (let row = 0; row < (active ? 4 : 3); row++) {
+        const dx = (active ? 7 : 5) - row * 2;
+        ctx.fillStyle = "#162037";
+        ctx.fillRect(mid - dx - 1, top + row * 2 - 1, dx * 2 + 3, 5);
+        ctx.fillStyle = active ? "#fffde6" : "#ffc247";
+        ctx.fillRect(mid - dx, top + row * 2, dx * 2 + 1, 2);
+      }
+      if (active) {
+        const r = Math.round(8 * height) + 2;
+        for (const k of [-1, 1]) {
+          const a = mid + k * r,
+            b = Math.round(y - 5 * height);
+          ctx.fillStyle = "#182034";
+          ctx.fillRect(a - 2, b - 3, 6, 10);
+          ctx.fillStyle = "#fff9dc";
+          ctx.fillRect(a, b - 2, 2, 7);
+        }
+      }
+    }
+  }
+}
+export function drawCritters(ctx: Context, g: Game, c: Camera, time: number) {
+  const z = c.z;
+  if (z < 1.9) return;
+  const size = clamp(z / 8, 0.27, 3.3);
+  for (const [i, a] of g.animals.entries()) {
+    const { x, y } = c.worldToScreen(a.x + 0.5, a.y + 0.5);
+    if (x < -80 || x > c.w + 80 || y < -40 || y > c.h + 100) continue;
+    const flies = a.kind === "Птица" || a.kind === "Пчёлы",
+      swims = a.kind === "Стая рыб" || a.kind === "Утка";
+    if (!swims) {
+      ctx.fillStyle = flies ? "#26374a45" : "#25373559";
+      ctx.fillRect(
+        Math.round(x - 4 * size),
+        Math.round(y),
+        Math.round(10 * size),
+        Math.ceil(2 * size),
+      );
+    }
+    const f =
+      a.kind === "Пчёлы" || a.kind === "Заяц"
+        ? 0.72
+        : a.kind === "Утка"
+          ? 0.88
+          : 1;
+    stamp(
+      ctx,
+      beast(a.kind, Math.floor((time + i * 11) / 2.5) % 4),
+      x,
+      y + (flies ? -18 + Math.sin(time * 0.13 + i) * 5 : 2) * size,
+      size * f,
+    );
+  }
+}
+export function drawTransport(
+  ctx: Context,
+  g: Game,
+  c: Camera,
+  a: Trip,
+  time: number,
+) {
+  const prev = motion.get(a);
+  const ratio = prev && time > 0 ? 1 - clamp((time - prev.tick) / 3, 0, 1) : 0;
+  const dx = prev ? a.x - prev.x : 0,
+    dy = prev ? a.y - prev.y : 0;
+  const { x, y } = c.worldToScreen(
+      a.x + 0.5 - dx * ratio,
+      a.y + 0.5 - dy * ratio,
+    ),
+    z = c.z;
+  if (x < -90 || x > c.w + 90 || y < -90 || y > c.h + 90) return;
+  const size = clamp(z / 8, 0.32, 3.2);
+  const boat =
+    (a.kind.includes("Флот") || a.kind === "Рыбаки" || a.kind === "Корабль") &&
+    water(g.w.read(a.x, a.y));
+  if (a.mode === 3) {
+    ctx.fillStyle = "#18233a4f";
+    ctx.fillRect(
+      Math.round(x + size * 2),
+      Math.round(y + size * 6),
+      Math.ceil(17 * size),
+      Math.ceil(3 * size),
+    );
+  }
+  const mirror = dx < 0;
+  if (mirror) {
+    ctx.save();
+    ctx.translate(Math.round(x) * 2, 0);
+    ctx.scale(-1, 1);
+  }
+  if (boat) {
+    ctx.fillStyle = "#e1fff0ab";
+    for (let j = 0; j < 4; j++) {
+      const phase = (time + j * 6) % 24;
+      ctx.fillRect(
+        Math.round(x + (phase - 21) * size),
+        Math.round(y + (Math.sin(phase) + j - 1) * size),
+        Math.max(2, Math.ceil(5 * size)),
+        Math.max(1, Math.round(size)),
+      );
+    }
+    stamp(
+      ctx,
+      sailing(g.towns[a.source].culture),
+      x,
+      y + (4 + Math.sin(time * 0.38)) * size,
+      size,
+    );
+  } else if (a.mode) {
+    if (a.mode === 1 && time > 0) {
+      ctx.fillStyle = "#f3ebd999";
+      for (let j = 0; j < 4; j++) {
+        const d = (time * 0.9 + j * 4) % 16;
+        ctx.fillRect(
+          Math.round(x + (7 - d) * size),
+          Math.round(y - (17 + d * 0.6) * size),
+          Math.ceil(size * (2 + d * 0.25)),
+          Math.ceil(3 * size),
+        );
+      }
+    }
+    stamp(ctx, vehicle(a.mode), x, y + size * (a.mode === 3 ? -2 : 2), size);
+  } else if (!a.kind.includes("Армия"))
+    stamp(ctx, caravan(), x, y + 2 * size, size);
+  if (mirror) ctx.restore();
+}

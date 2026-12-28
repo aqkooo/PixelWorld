@@ -1,24 +1,20 @@
-import { weather } from "./registry/fleet";
-import { ChunkStore, index } from "./world/world";
+import type { Game } from "./game";
+import { climate } from "./climate";
+import { index } from "./world/world";
 import { materials, water } from "./registry/materials";
-import { Random } from "./math/rng";
+import { roam } from "./wildlife";
 export type Point = { x: number; y: number };
 export type Beast = Point & { kind: string; food: number };
-export function nature(
-  w: ChunkStore,
-  r: Random,
-  tick: number,
-  animals: Beast[],
-  effect: (x: number, y: number, id: number) => void,
-) {
-  const season = weather[tick % 800 < 65 ? 0 : tick % 800 > 730 ? 2 : 1],
-    rain = season === "Дождь",
-    wind = Math.floor(tick / 400) % 2 ? 1 : -1;
+export function nature(g: Game) {
+  const { w, r, tick, fx: effect, laws } = g;
+  if (g.fronts.length) g.fronts = g.fronts.filter((f) => f.end > tick);
   let budget = Math.min(300, w.fires.size);
   for (const id of w.fires) {
     if (!budget--) break;
     const x = id % 10000,
       y = Math.floor(id / 10000),
+      { sky, wind } = climate(w, tick, laws, g.fronts, x, y),
+      rain = sky === 1 || sky === 3 || sky === 4,
       m = w.read(x, y),
       u = x + (r.next() < 0.55 ? wind : Math.floor(r.next() * 3) - 1),
       v = y + Math.floor(r.next() * 3) - 1,
@@ -29,7 +25,7 @@ export function nature(
       const wet = w.chunks.get((y >> 8) * 40 + (x >> 8))!.humidity[index(x, y)];
       if (rain || r.next() < 0.15)
         w.write(x, y, 10, undefined, undefined, false);
-      else if (materials[b].burn && r.next() > wet / 310)
+      else if (laws.wildfire && materials[b].burn && r.next() > wet / 310)
         w.write(u, v, 9, undefined, undefined, false);
     } else if (water(b) || r.next() < 0.05) {
       w.write(x, y, 19, undefined, undefined, false);
@@ -37,6 +33,8 @@ export function nature(
     } else if (materials[b].walk && b !== 19 && r.next() < 0.12)
       w.write(u, v, 11, undefined, undefined, false);
   }
+  roam(g);
+  if (!laws.regrowth) return;
   budget = Math.min(12, w.active.size);
   for (const id of w.active) {
     if (!budget--) break;
@@ -49,6 +47,8 @@ export function nature(
         y = a.y + Math.floor(r.next() * a.height),
         m = w.read(x, y),
         n = w.read(x + 1, y),
+        sky = climate(w, tick, laws, g.fronts, x, y).sky,
+        rain = sky === 1 || sky === 3 || sky === 4,
         h = a.humidity[index(x, y)];
       const next =
         m === 10
@@ -59,54 +59,13 @@ export function nature(
               ? 5
               : m === 4 && n === 5 && h > 90
                 ? 15
-                : m === 4 && (h < 60 || (season === "Засуха" && h < 105))
+                : m === 4 && (h < 60 || (sky === 2 && h < 105))
                   ? 20
                   : m === 20 && rain
                     ? 4
                     : m;
-      if (next !== m) w.write(x, y, next, undefined, rain ? 200 : h, false);
+      if (next !== m)
+        w.write(x, y, next, a.elevation[index(x, y)], rain ? 200 : h, false);
     }
   }
-  if (tick % 4) return;
-  for (const a of animals) {
-    let dx = Math.floor(r.next() * 3) - 1,
-      dy = Math.floor(r.next() * 3) - 1;
-    if (a.kind === "Волк") {
-      a.food--;
-      const prey = animals.find(
-        (b) =>
-          b.kind === "Олень" &&
-          b.food > 0 &&
-          Math.hypot(a.x - b.x, a.y - b.y) < 18,
-      );
-      if (prey) {
-        dx = Math.sign(prey.x - a.x);
-        dy = Math.sign(prey.y - a.y);
-        if (Math.hypot(prey.x - a.x, prey.y - a.y) < 2) {
-          prey.food = 0;
-          a.food += 100;
-        }
-      }
-    }
-    const x = a.x + dx,
-      y = a.y + dy,
-      m = w.read(x, y);
-    if (
-      w.inside(x, y) &&
-      (a.kind === "Птица" ||
-        (a.kind === "Стая рыб" ? water(m) : materials[m].walk))
-    ) {
-      a.x = x;
-      a.y = y;
-    }
-    if (
-      a.kind === "Олень" &&
-      m === 4 &&
-      r.next() < 0.002 &&
-      animals.length < 400
-    )
-      animals.push({ ...a });
-  }
-  for (let i = animals.length - 1; i >= 0; i--)
-    if (animals[i].food <= 0) animals.splice(i, 1);
 }

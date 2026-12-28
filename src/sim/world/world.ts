@@ -2,6 +2,7 @@ import { noise } from "../math/noise";
 import { hash } from "../math/rng";
 import { materials, water } from "../registry/materials";
 import { lastEra } from "../registry/eras";
+import { earth, valley } from "./atlas";
 export const templates = [
   "Континенты",
   "Архипелаг",
@@ -9,6 +10,8 @@ export const templates = [
   "Внутреннее море",
   "Холст",
   "Атолл",
+  "Планета Земля",
+  "Речная долина",
 ];
 export const sizes = [512, 1024, 2048, 4096, 8192, 10000];
 export type WorldConfig = {
@@ -34,6 +37,10 @@ export function validate(c: WorldConfig) {
     throw Error("Размер 256–10000, сид и шаблон должны быть целыми");
 }
 export function biome(m: number, t: number, h: number) {
+  if (m === 21 || m === 28) return 9;
+  if (m === 22) return 10;
+  if (m === 23 || (m === 7 && t < 28)) return 11;
+  if (m === 26) return 6;
   return water(m)
     ? 0
     : m === 3
@@ -53,6 +60,10 @@ export function biome(m: number, t: number, h: number) {
               : 2;
 }
 export function samplePixel(c: WorldConfig, x: number, y: number) {
+  if (c.template >= 6) {
+    const p = c.template === 6 ? earth(c, x, y) : valley(c, x, y);
+    return { ...p, b: biome(p.m, p.t, p.h) };
+  }
   const { width, height, seed: s, template: k } = c,
     u = (x / width) * 2 - 1,
     v = (y / height) * 2 - 1,
@@ -117,6 +128,28 @@ export class Chunk {
   humidity = new Uint8Array(65536);
   temperature = new Uint8Array(65536);
   dirtyRender = true;
+  revision = 0;
+  detailRevisions = new Uint32Array(64);
+  left = 256;
+  right = -1;
+  top = 256;
+  bottom = -1;
+  invalidate(i: number) {
+    this.dirtyRender = true;
+    this.revision++;
+    this.detailRevisions[((i >> 13) << 3) + ((i & 255) >> 5)]++;
+    const x = i & 255,
+      y = i >> 8;
+    this.left = Math.min(this.left, Math.max(0, x - 1));
+    this.right = Math.max(this.right, Math.min(this.width - 1, x + 1));
+    this.top = Math.min(this.top, Math.max(0, y - 1));
+    this.bottom = Math.max(this.bottom, Math.min(this.height - 1, y + 1));
+  }
+  rendered() {
+    this.dirtyRender = false;
+    this.left = this.top = 256;
+    this.right = this.bottom = -1;
+  }
   dirtySim = false;
   modifiedByPlayer = false;
   hasEntities = false;
@@ -125,6 +158,7 @@ export class Chunk {
     public y: number,
     public width: number,
     public height: number,
+    public stride = 1,
   ) {}
 }
 export const index = (x: number, y: number) => (y & 255) * 256 + (x & 255);
@@ -135,6 +169,7 @@ export class ChunkStore {
   active = new Set<number>();
   fires = new Set<number>();
   overview: Chunk;
+  movementRevision = 0;
   step: number;
   // Sparse intermediate zoom levels share the terrain cache budget.
   lod = new Map<string, Chunk>();
@@ -176,6 +211,7 @@ export class ChunkStore {
       y,
       Math.min(256, Math.ceil((this.c.width - x) / stride)),
       Math.min(256, Math.ceil((this.c.height - y) / stride)),
+      stride,
     );
     for (let j = 0; j < a.height; j++)
       for (let i = 0; i < a.width; i++) {
@@ -247,7 +283,9 @@ export class ChunkStore {
       p = y * 10000 + x;
     const z = clamp(e ?? materials[m].height) | 0,
       w = clamp(h ?? a.humidity[n]) | 0;
-    const b = biome(m, samplePixel(this.c, x, y).t, w);
+    const b = biome(m, a.temperature[n], w);
+    if (materials[a.material[n]].walk !== materials[m].walk)
+      this.movementRevision++;
     for (let stride = 2; stride < this.step; stride *= 2) {
       const size = 256 * stride,
         v = this.lod.get([x - (x % size), y - (y % size), stride].join("/"));
@@ -258,7 +296,7 @@ export class ChunkStore {
         v.elevation[i] = z;
         v.humidity[i] = w;
         v.biome[i] = b;
-        v.dirtyRender = true;
+        v.invalidate(i);
       }
     }
     for (const v of [a, this.overview]) {
@@ -271,7 +309,7 @@ export class ChunkStore {
       v.humidity[i] = w;
       v.biome[i] = b;
       v.flags[i] = +(m === 9 || m === 11);
-      v.dirtyRender = true;
+      v.invalidate(i);
     }
     a.modifiedByPlayer ||= player;
     a.dirtySim = true;

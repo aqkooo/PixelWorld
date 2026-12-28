@@ -1,12 +1,29 @@
+import {
+  nearestWater,
+  maxSurges,
+  maxCyclones,
+  floodwater,
+} from "../sim/waterCycle";
+import { pixels } from "../render/surface";
+import { ChunkStore } from "../sim/world/world";
+import { habitat } from "../sim/wildlife";
+import { beginStep } from "../render/life";
+import { defaultView, observe } from "../render/atmosphere";
+import { townAt } from "../render/labels";
+import { inspectAt, pickResident } from "./inspect";
+import { almanac, lookup, roster } from "../sim/almanac";
+import { adultAge } from "../sim/entities/people";
+import { rules } from "../sim/registry/laws";
+import { fauna } from "../sim/registry/fleet";
+import { demo, populate } from "../sim/scenarios";
 import { stress, memory } from "../sim/stress";
-import { eras, era, facilities, priorities, modes } from "../sim/registry/eras";
-import { arms } from "../sim/registry/fleet";
+import { facilities, priorities } from "../sim/registry/eras";
 import { Game, dist } from "../sim/game";
 import { save, restore } from "../sim/save";
 import { samplePixel, key, index, WorldConfig } from "../sim/world/world";
 import { materials } from "../sim/registry/materials";
 import { biomes } from "../sim/registry/biomes";
-import { jobs, traits, cultures, line, buildings } from "../sim/registry/tools";
+import { jobs, line } from "../sim/registry/tools";
 import { Camera } from "../render/camera";
 import {
   WorldRenderer,
@@ -21,6 +38,8 @@ let g: Game,
   r: WorldRenderer,
   ctx: OffscreenCanvasRenderingContext2D,
   base: OffscreenCanvas;
+const view = { ...defaultView };
+let hover = false;
 let bench = false,
   english = false;
 let mx = 0,
@@ -32,6 +51,7 @@ let mx = 0,
   speed = 1,
   selected = -1,
   person = -1,
+  serial = -1,
   following = false,
   spot: { x: number; y: number } | undefined;
 let clock = new Clock(),
@@ -44,7 +64,47 @@ let clock = new Clock(),
 import { powerIndex, radiusFor } from "../sim/registry/disasters";
 let backup: string | undefined;
 const send = (data: object) => self.postMessage(data);
+let lastMap = -1,
+  lastBounds = "",
+  lastMapTime = -1000,
+  lastCamera = -100;
+function overview(w: ChunkStore) {
+  const a = w.overview;
+  return {
+    buf: pixels(a, 0),
+    cols: a.width,
+    rows: a.height,
+    w: w.c.width,
+    h: w.c.height,
+  };
+}
+function sendCamera(now: number) {
+  if (
+    lastMap < 0 ||
+    (g.w.overview.revision !== lastMap && now - lastMapTime > 900)
+  ) {
+    lastMap = g.w.overview.revision;
+    lastMapTime = now;
+    send({ map: overview(g.w) });
+  }
+  if (now - lastCamera < 70) return;
+  lastCamera = now;
+  const id = [c.x, c.y, c.z, c.w, c.h].join("/");
+  if (id === lastBounds) return;
+  lastBounds = id;
+  send({ bounds: c.bounds() });
+}
+function snapshot() {
+  backup = g.w.changes.size <= 150000 ? save(g) : undefined;
+  send({
+    undo: !!backup,
+    error: backup ? undefined : "Мир слишком велик для отмены",
+  });
+}
 function reset(config: WorldConfig, existing?: Game) {
+  lastMap = -1;
+  lastBounds = "";
+  hover = false;
   backup = undefined;
   send({ undo: false });
   g = existing ?? new Game(config);
@@ -52,106 +112,73 @@ function reset(config: WorldConfig, existing?: Game) {
   c.w = base.width;
   c.h = base.height;
   c.fit();
-  person = selected = -1;
+  serial = person = selected = -1;
   spot = undefined;
   following = false;
   clock = new Clock();
   last = 0;
   zoom = 1;
   revision++;
-  send({ reset: g.w.c });
+  send({ reset: g.w.c, laws: g.laws });
 }
 function inspect() {
   if (!spot) return;
-  const { x, y } = spot,
-    w = g.w,
-    p = g.p,
-    a = w.chunks.get(key(x, y)),
-    b = samplePixel(w.c, x, y),
-    t = g.towns[selected],
-    n = t && g.nations[t.nation],
-    i = person;
-  const lines = [
-    materials[w.read(x, y)].name +
-      " · " +
-      biomes[a?.biome[index(x, y)] ?? b.b].name,
-    "X " + x + "   Y " + y + "   ↑ " + (a?.elevation[index(x, y)] ?? b.e),
-  ];
-  if (t) {
-    const house = t.houses.find((h) => dist(h, { x, y }) <= 2);
-    if (house)
-      lines.push(
-        (buildings[house.kind] ??
-          facilities[house.kind - 11]?.[+english] ??
-          "?") +
-          " · ур. " +
-          house.level +
-          " · " +
-          house.hp +
-          "%",
-      );
-    lines.push(
-      t.name + " · " + t.pop + " жит.",
-      "Еда " + t.stock[0] + " · лес " + t.stock[1] + " · камень " + t.stock[2],
-      "Руда " +
-        t.stock[3] +
-        " · золото " +
-        t.stock[4] +
-        " · товары " +
-        t.stock[5],
-      n.name +
-        " · " +
-        cultures[t.culture] +
-        " · " +
-        eras[era(n.knowledge)][+english],
-      "Правитель " + p.name(n.king) + " · казна " + n.gold,
-    );
+  return inspectAt(g, spot, selected, person, following, english);
+}
+function focusTown(id: number) {
+  const t = g.towns[id];
+  if (!t?.pop) return;
+  selected = id;
+  person = serial = -1;
+  following = false;
+  spot = { x: t.x, y: t.y };
+  c.x = t.x + 0.5;
+  c.y = t.y + 0.5;
+  c.z = Math.max(c.min, Math.min(17, Math.max(6, Math.min(c.w, c.h) / 64)));
+  zoom = 1;
+  send({ card: inspect() });
+}
+function focusPerson(id: number) {
+  const i = lookup(g, id);
+  if (i < 0 || !g.p.hp[i]) {
+    send({ error: "Жителя уже нет в живых" });
+    return;
   }
-  if (i >= 0)
-    lines.push(
-      p.name(i) + " · " + jobs[p.job[i]],
-      traits[p.trait[i]] +
-        " · ♥ " +
-        p.hp[i] +
-        " · " +
-        Math.floor(p.age[i] / 4) +
-        " лет",
-    );
-  if (i >= 0 && p.parent[i] >= 0)
-    lines.push("Родитель · " + p.name(p.parent[i]));
-  for (const a of g.trips)
-    if (dist(a, spot) < 8)
-      lines.push(
-        (a.mode ? modes[a.mode][+english] : a.kind) +
-          " · сила " +
-          a.power +
-          (a.weapon !== undefined ? " · " + arms[a.weapon] : ""),
-      );
-  return {
-    lines,
-    person: i,
-    town: selected,
-    star: i >= 0 ? p.stars.includes(i) : n?.star,
-    following,
-  };
+  person = i;
+  serial = id;
+  selected = g.p.town[i];
+  spot = { x: g.p.x[i], y: g.p.y[i] };
+  following = true;
+  c.x = spot.x + 0.5;
+  c.y = spot.y + 0.5;
+  c.z = Math.max(c.z, 15);
+  zoom = 1;
+  send({ card: inspect() });
 }
 function paint(x: number, y: number, old?: { x: number; y: number }) {
   const q = c.screenToWorld(x, y),
     u = Math.floor(q.x),
     v = Math.floor(q.y);
-  if (!g.w.inside(u, v)) return;
+  if (
+    !g.w.inside(u, v) &&
+    !(tool === "Инспектор" && townAt(x, y) !== undefined)
+  )
+    return;
   if (tool === "Инспектор") {
+    const plate = townAt(x, y);
+    if (plate !== undefined && g.towns[plate]) {
+      selected = plate;
+      person = serial = -1;
+      following = false;
+      const town = g.towns[plate];
+      spot = { x: town.x, y: town.y };
+      send({ card: inspect() });
+      return;
+    }
     spot = { x: u, y: v };
-    person = -1;
     following = false;
-    let d = Math.max(2, 6 / c.z);
-    g.p.near(u, v, Math.ceil(d), (i) => {
-      const a = Math.hypot(u - g.p.x[i], v - g.p.y[i]);
-      if (a <= d) {
-        person = i;
-        d = a;
-      }
-    });
+    person = pickResident(g, q.x, q.y, c.z);
+    serial = person >= 0 ? g.p.serial[person] : -1;
     selected = person >= 0 ? g.p.town[person] : g.nearest(spot);
     if (
       person < 0 &&
@@ -163,7 +190,8 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     return;
   }
   if (tool === "Пипетка") {
-    send({ pick: materials[g.w.read(u, v)].name });
+    const id = g.w.read(u, v);
+    send({ pick: materials[id === floodwater ? 21 : id].name });
     return;
   }
   const power = powerIndex(tool);
@@ -173,13 +201,41 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
       send({ error: "Слишком много событий" });
       return;
     }
-    if (power < 6) {
-      backup = g.w.changes.size <= 150000 ? save(g) : undefined;
-      send({ undo: !!backup });
-    }
+    snapshot();
     g.brush(tool, u, v, radius);
     if (!speed) send({ error: "Включите время" });
     return;
+  }
+  if (tool === "Рука") return;
+  if (tool === "Наводнение" || tool === "Цунами" || tool === "Вихрь") {
+    if (old) return;
+    if (tool !== "Вихрь" && nearestWater(g.w, u, v) === undefined) {
+      send({ error: "Выберите реку или море" });
+      return;
+    }
+    if (
+      tool === "Вихрь"
+        ? g.cyclones.length >= maxCyclones
+        : g.surges.length >= maxSurges
+    ) {
+      send({ error: "Слишком много событий" });
+      return;
+    }
+    snapshot();
+    g.brush(tool, u, v, radius);
+    if (!speed) send({ error: "Включите время" });
+    return;
+  }
+  if (!old) {
+    if ((tool === "Человек" || tool === "Поселенцы") && !g.walk(u, v)) {
+      send({ error: "Выберите сушу" });
+      return;
+    }
+    if (fauna.includes(tool) && !habitat(g, tool, u, v)) {
+      send({ error: "Подходящей среды здесь нет" });
+      return;
+    }
+    snapshot();
   }
   const a = old ? c.screenToWorld(old.x, old.y) : q;
   if (old && tool === "Поселенцы") {
@@ -198,10 +254,9 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
       "Человек",
       "Война",
       "Мир",
-      "Волк",
-      "Олень",
-      "Стая рыб",
-      "Птица",
+      ...fauna,
+      "Исток",
+      "Гроза",
       "Метеорит",
       "Вулкан",
       "Молния",
@@ -224,6 +279,7 @@ self.onmessage = ({ data: d }) => {
     switch (d.action) {
       case "init": {
         english = d.english;
+        Object.assign(view, d.view);
         base = d.base;
         ctx = d.overlay.getContext("2d");
         const gl = base.getContext("webgl2", {
@@ -239,26 +295,55 @@ self.onmessage = ({ data: d }) => {
           const test = stress();
           reset(test.w.c, test);
         } else if (d.demo) {
-          for (const x of [160, 350])
-            for (let y = 180; y < 340; y++)
-              if (g.walk(x, y) && g.w.read(x, y) === 4) {
-                g.found(x, y, 8);
-                break;
-              }
-          for (let i = 0; i < 140; i++) g.step();
+          demo(g);
+          c.x = c.w < 660 ? 222 : 251;
+          c.y = 244;
+          c.z =
+            c.w < 660
+              ? Math.max(4.6, Math.min(8, c.w / 61))
+              : Math.max(
+                  4.5,
+                  Math.min(
+                    15,
+                    Math.max(c.w / 171, Math.min(c.w / 119, c.h / 115)),
+                  ),
+                );
         }
         requestAnimationFrame(frame);
         break;
       }
-      case "size":
+      case "preview":
+        send({ preview: overview(new ChunkStore(d.config)), token: d.token });
+        break;
+      case "step":
+        if (speed === 0) g.step();
+        break;
+      case "size": {
+        const fit = Math.abs(c.z - c.min) < 1e-6;
         base.width = ctx.canvas.width = c.w = d.w;
         base.height = ctx.canvas.height = c.h = d.h;
-        c.z = Math.max(c.z, c.min);
+        if (fit) c.fit();
+        else c.z = Math.max(c.z, c.min);
         break;
+      }
       case "reset":
         reset(d.config);
+        populate(g, d.people ?? 0, !!d.wild);
+        break;
+      case "view":
+        Object.assign(view, d.view);
+        break;
+      case "law": {
+        const pair = rules.find(([key]) => key === d.key);
+        if (pair && typeof d.value === "boolean") g.laws[pair[0]] = d.value;
+        send({ laws: g.laws });
+        break;
+      }
+      case "leave":
+        hover = false;
         break;
       case "cursor":
+        hover = true;
         mx = d.x;
         my = d.y;
         break;
@@ -286,6 +371,17 @@ self.onmessage = ({ data: d }) => {
       case "paint":
         paint(d.x, d.y, d.old);
         break;
+      case "treaty":
+        if (
+          g.nations[d.a] &&
+          g.nations[d.b] &&
+          d.a !== d.b &&
+          [0, 1, 2, 3].includes(d.value)
+        ) {
+          g.relation(d.a, d.b, d.value);
+          send({ ties: g.ties });
+        }
+        break;
       case "tax": {
         const n = g.nations[d.nation];
         if (n && [0, 1, 2].includes(d.tax)) n.tax = d.tax;
@@ -297,35 +393,95 @@ self.onmessage = ({ data: d }) => {
           n.policy = d.policy;
         break;
       }
+      case "almanac":
+        send({ almanac: almanac(g), selectedTown: d.town ?? selected });
+        break;
+      case "roster":
+        if (g.towns[d.town]?.pop) send({ roster: roster(g, d.town) });
+        break;
+      case "town":
+        focusTown(d.id);
+        break;
+      case "person":
+        focusPerson(d.serial);
+        break;
+      case "removeStar": {
+        const i = lookup(g, d.serial);
+        if (i >= 0) g.p.stars = g.p.stars.filter((j) => j !== i);
+        send({ almanac: almanac(g), selectedTown: selected, card: inspect() });
+        break;
+      }
+      case "profession":
+        if (
+          person >= 0 &&
+          serial === d.serial &&
+          serial === g.p.serial[person] &&
+          g.p.hp[person] &&
+          g.p.age[person] >= adultAge &&
+          Number.isInteger(d.job) &&
+          jobs[d.job]
+        ) {
+          g.p.job[person] = d.job;
+          // Already carried goods still have to reach home.
+          if (!g.p.cargo[person]) {
+            g.p.targetX[person] = g.towns[selected].x;
+            g.p.targetY[person] = g.towns[selected].y;
+          }
+          send({ card: inspect() });
+        }
+        break;
       case "history":
         send({ history: g.history });
         break;
-      case "jump":
+      case "centre":
         following = false;
+        zoom = 1;
         c.x = d.x;
         c.y = d.y;
-        c.z = 7;
+        if (c.z <= c.min * 1.05) c.z = Math.min(32, Math.max(c.min * 3, 4));
+        c.pan(0, 0);
+        break;
+      case "jump":
+        following = false;
+        zoom = 1;
+        c.x = d.x;
+        c.y = d.y;
+        c.z = Math.max(7, c.min);
         break;
       case "close":
+        serial = person = selected = -1;
         spot = undefined;
         following = false;
         break;
       case "follow":
         following = !following;
+        send({ card: inspect() });
         break;
       case "rename":
       case "star": {
+        if (
+          d.action === "rename" &&
+          (typeof d.name !== "string" ||
+            !d.name.trim() ||
+            d.name.length > 30 ||
+            selected !== d.town ||
+            d.serial !== (person >= 0 ? serial : -1))
+        )
+          break;
         const n = g.nations[g.towns[selected]?.nation],
           p = g.p;
+        if (person >= 0 && serial !== p.serial[person]) break;
         if (person >= 0) {
-          if (d.action === "rename") p.names[person] = d.name;
+          if (d.action === "rename") p.names[p.serial[person]] = d.name;
           else
             p.stars = p.stars.includes(person)
               ? p.stars.filter((i) => i !== person)
               : [...p.stars, person];
         } else if (n) {
-          if (d.action === "rename") n.name = d.name;
-          else n.star = !n.star;
+          if (d.action === "rename") {
+            if (d.scope === "town") g.towns[selected].name = d.name;
+            else n.name = d.name;
+          } else n.star = !n.star;
         }
         send({ card: inspect() });
         break;
@@ -355,22 +511,36 @@ function frame(now: number) {
   const ms = last ? now - last : 0;
   last = now;
   const steps = clock.advance(ms, speed);
-  for (let i = 0; i < steps; i++) g.step();
+  for (let i = 0; i < steps; i++) {
+    if (view.motion && c.z > 3.4) beginStep(g);
+    g.step();
+  }
+  if (person >= 0) {
+    if (g.p.serial[person] !== serial) {
+      person = serial = -1;
+      following = false;
+    } else {
+      selected = g.p.town[person];
+      spot = { x: g.p.x[person], y: g.p.y[person] };
+      if (!g.p.hp[person]) following = false;
+    }
+  }
   if (following) {
     const a =
       person >= 0 ? { x: g.p.x[person], y: g.p.y[person] } : g.towns[selected];
     if (a) {
       spot = { x: a.x, y: a.y };
-      c.x = a.x;
-      c.y = a.y;
+      c.x = a.x + 0.5;
+      c.y = a.y + 0.5;
       c.z = Math.max(c.z, 7);
     }
   }
   if (zoom !== 1) {
-    const f = Math.abs(zoom - 1) < 0.01 ? zoom : zoom ** 0.32;
+    const f = !view.motion || Math.abs(zoom - 1) < 0.01 ? zoom : zoom ** 0.32;
     c.zoom(mx, my, f);
     zoom /= f;
   }
+  sendCamera(now);
   terrain(r, g.w, c, now, layer);
   sprites(
     ctx,
@@ -385,10 +555,14 @@ function frame(now: number) {
     square && powerIndex(tool) < 0,
     selected,
     english,
+    view,
+    person,
+    g.tick + clock.debt / 100,
+    hover && tool !== "Рука",
   );
   frames++;
   if (now - stamp > 500) {
-    const a = c.screenToWorld(mx, my),
+    const a = hover ? c.screenToWorld(mx, my) : c,
       x = Math.floor(a.x),
       y = Math.floor(a.y),
       w = g.w;
@@ -410,6 +584,12 @@ function frame(now: number) {
           }
         : null,
       status: true,
+      ties: g.ties,
+      markers: g.towns
+        .filter((t) => t.pop > 0)
+        .map((t) => [t.x, t.y, g.nations[t.nation].color]),
+      weather: observe(g, c),
+      animals: g.animals.length,
       tick: g.tick,
       pop: g.towns.reduce((s, t) => s + t.pop, 0),
       nations: new Set(g.towns.filter((t) => t.pop).map((t) => t.nation)).size,
@@ -441,7 +621,7 @@ function frame(now: number) {
             count: towns.length,
             e: t.economy,
             buildings: t.houses
-              .filter((h) => h.kind >= 11)
+              .filter((h) => h.kind >= 11 && h.kind < 11 + facilities.length)
               .map((h) => h.kind - 11),
           };
         })

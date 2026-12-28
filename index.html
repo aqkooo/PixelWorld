@@ -11,49 +11,180 @@
       ><canvas id="overlay" aria-label="Карта мира" tabindex="0"></canvas>
     </main>
     <header>
-      <b><i></i>PixelWorld</b><span id="stats"></span><span id="coords"></span
-      ><button id="fps" title="FPS">FPS</button><button id="new">＋ Мир</button
-      ><button id="archive">Архив</button><button id="lang">EN</button
-      ><button id="help">?</button>
+      <section
+        id="identity"
+        class="panel"
+        tabindex="0"
+        role="button"
+        aria-label="Атлас мира"
+        aria-haspopup="dialog"
+      >
+        <div id="logo" aria-hidden="true"></div>
+        <div>
+          <b>Pixel<span>World</span></b
+          ><span id="stats"></span>
+        </div>
+      </section>
+      <div class="panel" id="clock">
+        <div id="season">
+          <span id="sky"></span>
+          <div><strong id="year"></strong><span id="weather"></span></div>
+        </div>
+        <div id="time" role="group" aria-label="Скорость времени"></div>
+      </div>
+      <div id="primary" class="panel">
+        <button id="new" class="highlight"><span>Новый мир</span></button>
+        <button id="archive"><span>Архив</span></button>
+        <button id="rules"><span>Законы</span></button>
+        <button id="prefs" aria-label="Настройки"></button>
+      </div>
     </header>
-    <aside>
-      <select id="layer" aria-label="Слой карты"></select
-      ><button id="fit">⊞ Весь мир</button><button id="plus">＋</button
-      ><button id="minus">−</button>
+    <aside class="panel" id="mapPanel">
+      <div id="mapHeading">
+        <select id="layer" aria-label="Слой карты"></select
+        ><button id="foldMap" aria-label="Мини-карта" aria-expanded="true">
+          −
+        </button>
+      </div>
+      <div id="miniFrame">
+        <canvas
+          id="mini"
+          width="192"
+          height="135"
+          tabindex="0"
+          role="button"
+          aria-label="Перейти на карте"
+        ></canvas>
+      </div>
+      <div id="coords"></div>
+      <div id="zoom">
+        <button id="minus">−</button><button id="fit">Весь мир</button
+        ><button id="plus">＋</button>
+      </div>
+      <div id="legend" hidden></div>
     </aside>
-    <section id="card" hidden>
-      <button id="close">×</button>
-      <div id="lines"></div>
+    <div id="story">
+      <button class="panel" id="timeline">Эпохи</button>
+      <button class="panel" id="history">
+        <span id="event">Летопись</span>
+      </button>
+    </div>
+    <section id="card" class="panel" hidden>
+      <div class="title">
+        <strong id="cardTitle">Инспектор</strong><button id="close">×</button>
+      </div>
+      <div id="profile"></div>
       <div id="actions">
         <button id="star">☆</button><button id="rename">Имя</button
         ><button id="follow">Следить</button>
       </div>
-    </section>
-    <footer>
-      <div id="news">
-        <button hidden id="undo">Отменить удар</button
-        ><button id="timeline">Эпохи</button
-        ><button id="history">Летопись</button><span id="event"></span>
+      <div id="cardLinks">
+        <button id="focusTown">Показать поселение</button
+        ><button id="townInfo">Перепись</button>
       </div>
-      <div role="toolbar" aria-label="Инструменты">
-        <nav id="groups"></nav>
-        <div id="tools"></div>
-        <div id="control">
-          <select id="radius" aria-label="Радиус кисти"></select
-          ><button id="shape">Круг</button>
-          <div id="time"></div>
-          <button id="sound">Звук</button
-          ><input
-            id="volume"
-            aria-label="Громкость"
-            type="range"
-            min="0"
-            max="100"
-            value="30"
+      <div id="lines"></div>
+    </section>
+    <dialog id="almanac" aria-labelledby="atlasHeading">
+      <div class="title">
+        <h2 id="atlasHeading">Атлас мира</h2>
+        <span id="atlasDate"></span>
+        <button data-close>×</button>
+      </div>
+      <div id="atlasTabs" role="group" aria-label="Разделы атласа"></div>
+      <div id="atlasBody"></div>
+    </dialog>
+    <dialog id="naming" aria-labelledby="namingHeading">
+      <form method="dialog">
+        <div class="title">
+          <h2 id="namingHeading">Новое имя</h2>
+          <button type="button" data-close>×</button>
+        </div>
+        <div class="row">
+          <select id="renameScope" aria-label="Что переименовать"></select>
+          <input
+            id="nameField"
+            type="text"
+            required
+            maxlength="30"
+            autocomplete="off"
+            aria-label="Новое имя"
           />
+          <button class="highlight" id="nameSave">Готово</button>
+        </div>
+      </form>
+    </dialog>
+    <footer>
+      <div id="quick">
+        <button class="panel" hidden id="undo">↶ Отменить</button>
+        <button class="panel" id="clean" aria-label="Скрыть интерфейс">
+          ⛶
+        </button>
+      </div>
+      <div class="panel" id="dock" role="toolbar" aria-label="Инструменты">
+        <nav id="groups"></nav>
+        <div id="belt">
+          <button id="prevTools" aria-label="Предыдущие инструменты">‹</button>
+          <div id="tools"></div>
+          <button id="nextTools" aria-label="Следующие инструменты">›</button>
+        </div>
+        <div id="control" hidden>
+          <span id="activeTool"></span>
+          <label
+            >Кисть<select id="radius" aria-label="Радиус кисти"></select
+          ></label>
+          <button id="shape">Круг</button>
         </div>
       </div>
     </footer>
+    <button hidden id="restoreHUD" aria-label="Вернуть интерфейс">◈</button>
+    <dialog id="settings">
+      <div class="title">
+        <h2>Настройки</h2>
+        <button data-close>×</button>
+      </div>
+      <div id="viewOptions" class="switches"></div>
+      <div class="row">
+        <button id="sound">Звук</button>
+        <input
+          id="volume"
+          aria-label="Громкость"
+          type="range"
+          min="0"
+          max="100"
+          value="30"
+        />
+        <button id="fps" title="FPS">FPS</button>
+      </div>
+      <div class="row">
+        <button id="lang">EN</button><button id="help">Справка</button
+        ><button id="photo">Скрыть интерфейс</button>
+      </div>
+    </dialog>
+    <dialog id="constitution">
+      <div class="title">
+        <h2>Законы мира</h2>
+        <button data-close>×</button>
+      </div>
+      <div id="laws" class="switches"></div>
+      <div class="row">
+        <button id="allLaws">Включить все</button
+        ><button class="highlight" data-close>Готово</button>
+      </div>
+    </dialog>
+    <dialog id="diplomacy">
+      <div class="title">
+        <h2>Дипломатия</h2>
+        <button data-close>×</button>
+      </div>
+      <p id="diplomacyHint"></p>
+      <div class="row">
+        <select id="fromRealm" aria-label="Первая страна"></select
+        ><strong>⇄</strong
+        ><select id="toRealm" aria-label="Вторая страна"></select>
+      </div>
+      <div id="relations" class="row"></div>
+      <p id="currentTreaty"></p>
+    </dialog>
     <dialog id="ages">
       <div class="title">
         <h2 id="ageTitle"></h2>
@@ -71,34 +202,63 @@
     </dialog>
     <dialog id="world">
       <form id="form">
-        <h2>Новый мир</h2>
-        <label>Размер<select id="preset"></select></label
-        ><label
-          >Ширина<input
-            id="width"
-            type="number"
-            min="256"
-            max="10000"
-            required /></label
-        ><label
-          >Высота<input
-            id="height"
-            type="number"
-            min="256"
-            max="10000"
-            required /></label
-        ><label
-          >Сид<input id="seed" type="number" required /><button
-            id="dice"
-            type="button"
-          >
-            ⚄
-          </button></label
-        ><label>Ландшафт<select id="template"></select></label>
-        <label>Стартовая эпоха<select id="startEra"></select></label>
-        <p>Несохранённые изменения будут потеряны.</p>
-        <button type="button" data-close>Назад</button
-        ><button class="on">Создать</button>
+        <div class="title">
+          <h2>Новый мир</h2>
+          <button type="button" data-close>×</button>
+        </div>
+        <div id="worldBody">
+          <div class="col">
+            <div id="previewFrame">
+              <canvas id="preview" width="360" height="210"></canvas>
+            </div>
+            <div id="presets" class="row">
+              <button type="button" id="globe">Планета Земля</button
+              ><button type="button" id="valley">Речная долина</button>
+            </div>
+            <p id="mapNote"></p>
+            <label>Поселения<select id="population"></select></label>
+            <label class="tick"
+              >Дикие животные<input id="wild" type="checkbox" checked
+            /></label>
+          </div>
+          <div class="col">
+            <label>Ландшафт<select id="template"></select></label>
+            <label>Размер<select id="preset"></select></label>
+            <label
+              >Ширина<input
+                id="width"
+                type="number"
+                min="256"
+                max="10000"
+                required
+            /></label>
+            <label
+              >Высота<input
+                id="height"
+                type="number"
+                min="256"
+                max="10000"
+                required
+            /></label>
+            <label
+              >Сид<span class="row"
+                ><input
+                  id="seed"
+                  type="number"
+                  min="-9007199254740991"
+                  max="9007199254740991"
+                  required
+                /><button id="dice" type="button">⚄</button></span
+              ></label
+            >
+            <label>Стартовая эпоха<select id="startEra"></select></label>
+          </div>
+        </div>
+        <div class="row result">
+          <p>Несохранённые изменения будут потеряны.</p>
+          <button type="button" data-close>Назад</button
+          ><button class="highlight" id="create">Создать</button>
+        </div>
       </form>
     </dialog>
     <dialog id="files">
@@ -119,7 +279,10 @@
       <article></article>
     </dialog>
     <dialog id="guide">
-      <h2>Полевой справочник</h2>
+      <div class="title">
+        <h2>Полевой справочник</h2>
+        <button data-close>×</button>
+      </div>
       <p>
         Колесо и щипок меняют масштаб. Перемещайте карту правой кнопкой,
         пробелом с мышью, стрелками или рукой.
@@ -132,7 +295,8 @@
         Мир и война меняют отношения ближайшего королевства со всеми остальными.
         Архив хранит три мира в этом браузере.
       </p>
-      <button data-close>Понятно</button>
+      <div id="manual"></div>
+      <button class="highlight" data-close>Понятно</button>
     </dialog>
     <output hidden></output>
     <script type="module" src="/src/main.ts"></script>

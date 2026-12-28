@@ -53,10 +53,12 @@ export function route(
 // One compact return field per settlement, invalidated when the terrain changes.
 export class HomeField {
   directions = new Int8Array(41 * 41);
+  revision: number;
   constructor(
     public center: Point,
     w: ChunkStore,
   ) {
+    this.revision = w.movementRevision;
     const queue = new Uint16Array(41 * 41);
     const mid = 20 * 41 + 20;
     queue[0] = mid;

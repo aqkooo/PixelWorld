@@ -1,0 +1,319 @@
+import { english, tr, local as l } from "./language";
+import { architecture } from "../render/architecture";
+import { villager } from "../render/life";
+import { hash } from "../sim/math/rng";
+import { jobs, buildings, traits } from "../sim/registry/tools";
+import { services, serviceStart, supplies } from "../sim/registry/services";
+import { eras, facilities } from "../sim/registry/eras";
+import type { Citizen, TownReport } from "../sim/almanac";
+import type { Card } from "../app/inspect";
+import { icon } from "./icons";
+
+export type Send = (action: string, data?: object) => void;
+export const byId = (id: string) => document.getElementById(id)!;
+export function make<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  cls = "",
+  text = "",
+) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  return el;
+}
+export function button(label: string, click: () => void, cls = "") {
+  const b = make("button", cls, label);
+  b.type = "button";
+  b.onclick = click;
+  return b;
+}
+export function choice(
+  label: string,
+  entries: string[],
+  index: number,
+  update: (v: number) => void,
+) {
+  const box = make("select");
+  box.setAttribute("aria-label", label);
+  entries.forEach((s, i) => box.add(new Option(s, String(i))));
+  box.selectedIndex = index;
+  box.onchange = () => update(box.selectedIndex);
+  return box;
+}
+export const fmt = (n: number) => n.toLocaleString(english ? "en-US" : "ru-RU");
+export const age = (n: number) =>
+  fmt(n) +
+  l(
+    n % 10 === 1 && n % 100 !== 11
+      ? " год"
+      : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)
+        ? " года"
+        : " лет",
+    n === 1 ? " year" : " years",
+  );
+export function pair(a: string, b: string) {
+  const div = make("div", "report-pair");
+  div.append(make("span", "", a), make("strong", "", b));
+  return div;
+}
+export function sprite(source: OffscreenCanvas, h: number) {
+  const c = make("canvas", "portrait");
+  c.width = source.width;
+  c.height = source.height;
+  c.style.height = h + "px";
+  c.style.width = Math.round((h * c.width) / c.height) + "px";
+  c.setAttribute("aria-hidden", "true");
+  c.getContext("2d")!.drawImage(source, 0, 0);
+  return c;
+}
+export function job(p: Citizen) {
+  return !p.health
+    ? l("Умер", "Deceased")
+    : p.job === -1
+      ? l("Ребёнок", "Child")
+      : tr(jobs[p.job]);
+}
+export function portrait(p: Citizen, t: TownReport, h = 36) {
+  return sprite(
+    villager(
+      p.job < 0 ? 8 : p.job,
+      hash(p.serial, 13, 3) % 4,
+      t.color,
+      p.leader,
+      p.sick,
+      0,
+      p.age >= 65,
+    ),
+    h,
+  );
+}
+export function building(kind: number, t: TownReport) {
+  if (kind === 0 && t.age >= 4) return tr("Фонтан");
+  if (kind === 10 && t.age >= 9) return tr("Жилой дом");
+  if (kind < buildings.length) return tr(buildings[kind]);
+  if (kind === 20) return tr("Мельница");
+  return kind >= serviceStart
+    ? services[kind - serviceStart][english ? 1 : 0]
+    : facilities[kind - 11][+english];
+}
+export function townSprite(t: TownReport, kind: number, h = 48) {
+  if (!kind && t.age < 4) return icon("Огонь", h);
+  return sprite(architecture(kind, t.culture, 0, t.age, false, 1), h);
+}
+export function townIcon(t: TownReport, h = 48) {
+  return townSprite(
+    t,
+    t.age >= 8 ? 10 : t.age >= 4 ? 5 : t.age >= 1 ? 9 : 1,
+    h,
+  );
+}
+export function heading(a: string, b: string) {
+  const box = make("div", "report-heading");
+  box.append(make("strong", "", a), make("span", "", b));
+  return box;
+}
+export function health(p: Citizen) {
+  const meter = make("div", "health");
+  meter.title = l("Здоровье", "Health") + " · " + p.health + "/100";
+  const fill = make("i");
+  fill.style.width = p.health + "%";
+  if (p.health < 50) fill.style.background = "#ff8c68";
+  meter.append(fill);
+  return meter;
+}
+export function inspector(send: Send, open: (town: number) => void) {
+  const el = byId,
+    container = el("card"),
+    profile = el("profile");
+  let card: Card | undefined,
+    last = "",
+    identity = "";
+  const dialog = el("naming") as HTMLDialogElement;
+  const scope = el("renameScope") as HTMLSelectElement,
+    input = el("nameField") as HTMLInputElement;
+  el("rename").onclick = () => {
+    const town = card?.place,
+      resident = card?.resident;
+    if (!town) return;
+    scope.replaceChildren();
+    scope.hidden = !!resident;
+    if (!resident)
+      scope.append(
+        new Option(tr("Поселение"), "town"),
+        new Option(tr("Государство"), "realm"),
+      );
+    const name = () => {
+      input.value =
+        resident?.name ?? (scope.value === "town" ? town.name : town.realm);
+      input.select();
+    };
+    dialog.querySelector("form")!.onsubmit = (e) => {
+      const value = input.value.trim();
+      if (!value) {
+        e.preventDefault();
+        input.focus();
+        return;
+      }
+      send("rename", {
+        town: town.id,
+        scope: scope.value,
+        name: value,
+        serial: resident?.serial ?? -1,
+      });
+    };
+    scope.onchange = name;
+    dialog.showModal();
+    name();
+  };
+  el("focusTown").onclick = () => {
+    if (card?.place) send("town", { id: card.town });
+  };
+  el("townInfo").onclick = () => {
+    if (card?.place) open(card.town);
+  };
+  const showPerson = (p: Citizen, t: TownReport, d: Card) => {
+    const row = make("div", "person-summary");
+    const bio = heading(p.name, age(p.age) + " · " + job(p));
+    if (p.health) bio.append(health(p));
+    row.append(portrait(p, t, 54), bio);
+    const mood = [
+      p.sick && l("Болеет", "Ill"),
+      p.hungry && l("Голод", "Hungry"),
+      p.leader && l("Правитель", "Ruler"),
+      p.mayor && l("Глава города", "Mayor"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    profile.append(row);
+    if (mood)
+      profile.append(make("b", p.sick || p.hungry ? "urgent" : "warm", mood));
+    const info = make("div", "character-stats");
+    info.append(
+      pair(l("Здоровье", "Health"), p.health + "/100"),
+      pair(l("Навык", "Skill"), p.skill + "/100"),
+      pair(l("Черта", "Trait"), tr(traits[p.trait])),
+    );
+    profile.append(info);
+    if (p.health) {
+      if (p.cargo)
+        profile.append(
+          pair(l("Несёт", "Carrying"), supplies[p.cargo - 1][+english]),
+        );
+      if (p.job === -1)
+        profile.append(
+          pair(
+            l("Занятие", "Activity"),
+            d.atSchool
+              ? d.stuck
+                ? l("На уроке", "At school")
+                : l("Идёт в школу", "Walking to school")
+              : l("Играет", "Playing"),
+          ),
+        );
+      else {
+        const change = make("label", "job-choice", l("Работа", "Job"));
+        const select = choice(l("Работа", "Job"), jobs.map(tr), p.job, (j) => {
+          send("profession", { serial: p.serial, job: j });
+          select.blur();
+        });
+        change.append(select);
+        profile.append(change);
+      }
+    }
+    const family = make("div", "relatives");
+    function relative(label: string, name: string, person?: Citizen) {
+      const b = button(
+        label + " · " + name,
+        () => send("person", { serial: person!.serial }),
+        "flat-link",
+      );
+      b.disabled = !person?.health;
+      if (!person?.health) b.textContent += " †";
+      family.append(b);
+    }
+    const kin = d.related!;
+    if (kin.parentName)
+      relative(l("Родитель", "Parent"), kin.parentName, kin.parent);
+    for (const child of kin.children)
+      relative(l("Потомок", "Child"), child.name, child);
+    if (family.childElementCount) profile.append(family);
+    el("focusTown").textContent = "↗ " + t.name;
+  };
+  function showTown(t: TownReport, d: Card) {
+    const row = make("div", "person-summary");
+    row.append(
+      townIcon(t, 54),
+      heading(t.name, t.realm + " · " + eras[t.age][+english]),
+    );
+    profile.append(row);
+    if (d.house) {
+      const h = d.house;
+      const info = make("div", "house-info");
+      info.append(
+        townSprite(t, h.kind, 32),
+        heading(
+          building(h.kind, t),
+          l("Уровень ", "Level ") + h.level + " · " + h.hp + "%",
+        ),
+      );
+      profile.append(info);
+      if (h.kind >= serviceStart)
+        profile.append(
+          make("small", "", services[h.kind - serviceStart][english ? 5 : 4]),
+        );
+    }
+    profile.append(
+      pair(
+        l("Жители / места", "People / beds"),
+        fmt(t.pop) + " / " + fmt(t.capacity),
+      ),
+      pair(
+        l("Еда / запас", "Food / capacity"),
+        fmt(t.food) + " / " + fmt(t.storage),
+      ),
+      pair(l("Постройки", "Buildings"), fmt(t.houses)),
+      pair(l("Гарнизон", "Garrison"), fmt(t.soldiers)),
+    );
+    if (t.pop) profile.append(pair(l("Глава города", "Mayor"), t.mayor));
+    el("focusTown").textContent = l("К центру", "Centre");
+  }
+  return (d: Card) => {
+    card = d;
+    container.hidden = false;
+    const t = d.place,
+      p = d.resident;
+    el("actions").hidden = !t;
+    el("cardLinks").hidden = !t?.pop;
+    el("star").textContent = d.star ? "★" : "☆";
+    el("star").title = p
+      ? l("Избранный житель", "Favourite person")
+      : l("Избранное государство", "Favourite realm");
+    el("star").setAttribute("aria-pressed", String(!!d.star));
+    el("follow").hidden = !p?.health;
+    el("follow").classList.toggle("on", d.following);
+    el("follow").setAttribute("aria-pressed", String(d.following));
+    el("lines").textContent = d.lines.map(tr).join("\n");
+    const id = p ? "p" + p.serial : "t" + d.town;
+    if (identity !== id) {
+      container.scrollTop = 0;
+      identity = id;
+    }
+    const key = JSON.stringify([t, p, d.house, d.related, d.atSchool, d.stuck]);
+    // A live report must not close a native list while the player is using it.
+    if (
+      last === key ||
+      (profile.contains(document.activeElement) &&
+        document.activeElement?.tagName === "SELECT" &&
+        profile.dataset.id === id)
+    )
+      return;
+    profile.dataset.id = id;
+    last = key;
+    profile.replaceChildren();
+    el("cardTitle").textContent = tr(p ? "Житель" : t ? "Город" : "Инспектор");
+    if (t) {
+      if (p) showPerson(p, t, d);
+      else showTown(t, d);
+    }
+  };
+}

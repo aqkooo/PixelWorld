@@ -1,4 +1,6 @@
 import { hash } from "../math/rng";
+export const adultAge = 16 * 4;
+export const capacity = 65536;
 export const fields = [
   "x",
   "y",
@@ -13,17 +15,25 @@ export const fields = [
   "targetX",
   "targetY",
   "parent",
+  "serial",
+  "skill",
 ] as const;
 const cell = (x: number, y: number) => (y >> 4) * 1024 + (x >> 4);
 export class People {
-  parent = new Int32Array(65536).fill(-1);
-  x = new Uint16Array(65536);
+  // Slot numbers are local references. Family links and names use a lifelong
+  // serial, so a newborn never inherits a deceased resident's identity.
+  parent = new Int32Array(capacity).fill(-1);
+  serial = new Uint32Array(capacity);
+  skill = new Uint8Array(capacity);
+  nextSerial = 0;
+  cursor = 0;
+  x = new Uint16Array(capacity);
   y = this.x.slice();
   town = this.x.slice();
   age = this.x.slice();
   targetX = this.x.slice();
   targetY = this.x.slice();
-  hp = new Uint8Array(65536);
+  hp = new Uint8Array(capacity);
   hunger = this.hp.slice();
   job = this.hp.slice();
   trait = this.hp.slice();
@@ -33,6 +43,19 @@ export class People {
   grid = new Map<number, Set<number>>();
   names: Record<number, string> = {};
   stars: number[] = [];
+  private free(start: number) {
+    let i = this.hp.indexOf(0, start);
+    while (i >= 0 && this.stars.includes(i)) i = this.hp.indexOf(0, i + 1);
+    return i;
+  }
+  canAdd(n: number) {
+    if (n < 1 || !Number.isInteger(n) || n > capacity) return false;
+    let missing = n - (capacity - this.count);
+    if (missing <= 0) return true;
+    for (let j = this.free(0); j >= 0 && j < this.count; j = this.free(j + 1))
+      if (--missing <= 0) return true;
+    return false;
+  }
   move(i: number, x: number, y: number) {
     const k = cell(x, y),
       prev = cell(this.x[i], this.y[i]);
@@ -43,13 +66,28 @@ export class People {
     this.y[i] = y;
   }
   add(x: number, y: number, t: number, s: number) {
-    if (this.count >= 65536) return -1;
-    const i = this.count++;
+    let i: number;
+    if (this.count < capacity) i = this.count++;
+    else {
+      i = this.free(this.cursor);
+      if (i < 0 && this.cursor > 0) i = this.free(0);
+      if (i < 0) return -1;
+      this.cursor = (i + 1) % capacity;
+    }
+    const id = this.nextSerial++;
+    this.serial[i] = id;
+    this.parent[i] = -1;
+    this.hunger[i] =
+      this.sick[i] =
+      this.cargo[i] =
+      this.skill[i] =
+      this.age[i] =
+        0;
     this.move(i, x, y);
     this.town[i] = t;
     this.hp[i] = 100;
-    this.job[i] = i % 8;
-    this.trait[i] = hash(i, t, s) % 7;
+    this.job[i] = id % 8;
+    this.trait[i] = hash(id, t, s) % 7;
     this.targetX[i] = x;
     this.targetY[i] = y;
     return i;
@@ -67,14 +105,26 @@ export class People {
             )
               hits.push(i);
       }
-    for (const i of hits) fn(i);
+    for (const i of hits.sort((a, b) => a - b)) fn(i);
   }
   name(i: number) {
+    return this.nameOf(this.serial[i]);
+  }
+  nameOf(id: number) {
     return (
-      this.names[i] ??
-      ["Мира", "Эн", "Таль", "Ян", "Ива", "Рун", "Лис", "Ася"][i % 8] +
+      this.names[id] ??
+      given[hash(id, 81, 32) % given.length] +
         " " +
-        (i + 1)
+        families[hash(id, 87, 24) % families.length] +
+        (id >= 960 ? " " + (Math.floor(id / 960) + 1) : "")
     );
   }
 }
+const given =
+  "Мира Ян Ива Эмиль Ася Таль Лина Виль Рада Марк Юна Рун Мия Эрик Айна Реми Лис Мэй Арин Сэм Элла Орин Алия Тим Ная Саян Лея Лев Аман Инга Рэй Кай".split(
+    " ",
+  );
+const families =
+  "Ольха Ясень Река Кремень Берег Янтарь Исток Гора Шторм Бук Волна Заря Остров Сокол Утёс Клевер Фьорд Пламя Роща Мост Снег Склон Роса Звезда Дуб Дождь Север Кедр Искра Холм".split(
+    " ",
+  );

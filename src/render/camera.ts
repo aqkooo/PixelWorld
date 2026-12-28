@@ -10,14 +10,19 @@ export class Camera {
     return (
       Math.min(
         this.w / this.c.width,
-        Math.max(this.h * 0.55, this.h - 240) / this.c.height,
+        Math.max(this.h * 0.45, this.h - (this.h < 590 ? 185 : 252)) /
+          this.c.height,
       ) * 0.97
     );
   }
   fit() {
     this.x = this.c.width / 2;
     this.z = this.min;
-    this.y = this.c.height / 2 + Math.min(55, this.h * 0.07) / this.z;
+    const top = this.h < 590 ? 58 : this.w < 720 ? 120 : 85;
+    const bottom = this.h < 590 ? 118 : this.w < 720 ? 148 : 178;
+    this.y =
+      this.c.height / 2 +
+      Math.min((bottom - top) / 2 / this.z, this.c.height * 0.08);
   }
   screenToWorld(x: number, y: number) {
     return {

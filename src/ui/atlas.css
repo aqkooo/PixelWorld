@@ -1,0 +1,528 @@
+#identity {
+  cursor: pointer;
+}
+#identity:is(:hover, :focus-visible) {
+  border-color: var(--mint);
+}
+#identity:focus-visible {
+  outline: 2px solid var(--gold);
+}
+#card {
+  scrollbar-color: var(--rim) var(--night);
+  scrollbar-width: thin;
+}
+#profile:not(:empty) ~ #lines {
+  margin-top: 11px;
+  border-top: 1px solid #85bdd436;
+  padding-top: 8px;
+  color: var(--quiet);
+  font-size: 12px;
+}
+#card .title {
+  position: sticky;
+  top: -14px;
+  padding: 5px 0;
+  z-index: 1;
+  background: #213952;
+  box-shadow: 0 -8px 0 #213952;
+}
+#cardLinks,
+.person-summary,
+.report-pair,
+.job-choice,
+.house-info,
+.atlas-row,
+.metric,
+.atlas-filters,
+.pagination,
+.age-labels,
+.history-plot figcaption,
+.atlas-banner,
+.trade-row,
+.service-item,
+#atlasTabs,
+#atlasHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+#cardLinks {
+  gap: 5px;
+  margin-top: 6px;
+}
+#cardLinks button {
+  font-size: 13px;
+  padding: 6px;
+  max-width: 63%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+#cardLinks #focusTown {
+  margin: 0;
+  flex: 1.4;
+}
+.person-summary {
+  margin-bottom: 9px;
+}
+.report-heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+  align-items: flex-start;
+  text-align: left;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+.report-heading strong {
+  font-size: 16px;
+}
+.report-heading span,
+.report-pair span,
+.atlas-empty,
+.job-choice,
+#atlasDate,
+.metric small,
+.house-info + small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--quiet);
+}
+.house-info {
+  margin: 4px 0 6px;
+  gap: 7px;
+  background: #11233aab;
+  border-radius: 7px;
+  padding: 5px 7px;
+}
+.house-info .report-heading strong {
+  font-size: 14px;
+  color: var(--mint);
+}
+.house-info + small {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.portrait {
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 0 #0a192c99);
+}
+.person-summary .report-heading,
+.atlas-banner .report-heading,
+.trade-row .report-heading,
+.atlas-row .report-heading {
+  flex: 1;
+}
+.person-summary .report-heading strong {
+  color: var(--mint);
+  font-size: 17px;
+}
+.report-pair,
+.job-choice,
+.age-labels,
+.history-plot figcaption {
+  justify-content: space-between;
+}
+.report-pair {
+  gap: 8px;
+  line-height: 1.68;
+  font-size: 13px;
+}
+.report-pair strong {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.job-choice {
+  margin-top: 4px;
+}
+.job-choice select {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.health {
+  height: 5px;
+  width: 100%;
+  background: #132339;
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 3px;
+}
+.health i {
+  display: block;
+  background: var(--mint);
+  height: 100%;
+}
+.warm {
+  color: var(--gold);
+}
+#star {
+  font-size: 18px;
+  line-height: 1;
+}
+#star[aria-pressed="true"] {
+  color: #633916;
+}
+.favourite-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 6px;
+}
+.urgent {
+  color: #ffa186;
+}
+.relatives {
+  max-height: 112px;
+  overflow-y: auto;
+  margin: 5px 0;
+}
+.flat-link {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  display: block;
+  padding: 5px 1px;
+  color: #8cdcf7;
+  font-size: 12px;
+  min-height: 26px;
+  box-shadow: none;
+  background: none;
+  border: 0;
+}
+.flat-link:disabled {
+  opacity: 0.8;
+  color: var(--quiet);
+}
+#naming input,
+.atlas-search {
+  border: 1px solid #4d6982;
+  background: #0b1b30b8;
+  font-size: 14px;
+  min-height: 36px;
+  border-radius: 7px;
+  padding: 5px 9px;
+  font-weight: 400;
+  flex: 1;
+}
+#naming .row {
+  flex-wrap: wrap;
+}
+#naming input {
+  min-width: 125px;
+}
+#almanac {
+  padding: 18px 18px 12px;
+  width: min(680px, 95vw);
+  height: min(705px, 92dvh);
+  overflow: hidden;
+}
+#almanac[open] {
+  display: flex;
+  flex-direction: column;
+}
+#almanac > .title {
+  flex: none;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+#atlasHeading {
+  margin: 0;
+}
+#atlasDate {
+  margin-left: auto;
+}
+#atlasTabs {
+  gap: 4px;
+  margin: 0 -2px 10px;
+  padding: 2px 2px 5px;
+  flex-shrink: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#atlasTabs button {
+  flex: auto;
+  padding: 7px 8px;
+  font-size: 14px;
+  min-width: max-content;
+}
+#atlasTabs button[aria-pressed="true"],
+button.metric[aria-pressed="true"] {
+  background: #214a52;
+  border-color: #80e7bf;
+  color: #abffd7;
+  box-shadow:
+    inset 0 1px 0 #88f3bc33,
+    0 2px 0 #091522;
+}
+#atlasBody {
+  overflow-y: auto;
+  margin: 0 -10px;
+  min-height: 0;
+  padding: 2px 10px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rim) var(--night);
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior: contain;
+}
+.metrics,
+.service-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.metric,
+.service-item {
+  padding: 10px 12px;
+  background: #0f223799;
+  border: 1px solid #54819f55;
+  border-radius: 8px;
+  justify-content: flex-start;
+}
+button.metric {
+  background: #243d57;
+  white-space: normal;
+}
+.metric .report-heading strong {
+  font-size: 18px;
+}
+.metric .report-heading span {
+  font-size: 12px;
+  line-height: 1.2;
+}
+.history-plot {
+  margin: 12px 0;
+  border: 1px solid #52718a77;
+  background: #0d1e32cc;
+  border-radius: 8px;
+  padding: 12px 14px 6px;
+}
+.history-plot figcaption {
+  font-size: 14px;
+}
+.history-plot canvas {
+  display: block;
+  width: 100%;
+  height: 112px;
+  margin: 5px 0 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+  image-rendering: pixelated;
+}
+.history-plot .report-pair * {
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 400;
+}
+.demography {
+  margin: 16px 0;
+}
+.age-bar {
+  display: flex;
+  border-radius: 3px;
+  overflow: hidden;
+  height: 7px;
+  margin-bottom: 7px;
+}
+.age-labels {
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.atlas-row,
+.trade-row {
+  width: 100%;
+  flex-shrink: 0;
+  white-space: normal;
+  padding: 8px 12px;
+  background: #1d354d;
+  border: 1px solid #415e75;
+  border-radius: 7px;
+  justify-content: flex-start;
+}
+.atlas-row b {
+  color: var(--mint);
+}
+.atlas-row b.urgent {
+  color: #ffa186;
+}
+.atlas-row .report-heading strong {
+  font-size: 15px;
+}
+.atlas-list {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  scroll-margin-top: 3px;
+}
+.atlas-filters {
+  margin-bottom: 11px;
+}
+.atlas-filters select {
+  max-width: 58%;
+}
+.atlas-filters select:first-child {
+  max-width: 100%;
+  flex: 1;
+}
+.pagination {
+  justify-content: center;
+  margin-top: 4px;
+}
+.pagination button {
+  min-width: 43px;
+  font-size: 18px;
+}
+.atlas-empty {
+  text-align: center;
+  padding: 22px 5px;
+}
+.atlas-sub {
+  margin: 15px 0 9px;
+  font-size: 15px;
+  color: var(--gold);
+}
+.atlas-banner {
+  margin-bottom: 12px;
+}
+.atlas-banner .report-heading:last-child {
+  flex: 0.6;
+  align-items: flex-end;
+  text-align: right;
+}
+.atlas-banner .report-heading:last-child strong {
+  font-size: 14px;
+}
+.atlas-more {
+  margin: 9px 0;
+  background: #132b43;
+  padding: 5px 10px 6px;
+  border-radius: 7px;
+}
+.atlas-more summary {
+  color: #a3deee;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px;
+}
+.atlas-more[open] summary {
+  margin-bottom: 7px;
+}
+.service-list {
+  margin: 7px 0;
+}
+.service-item {
+  padding: 5px 8px;
+  font-size: 13px;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.trade-row button {
+  max-width: 26%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 610px) {
+  #almanac {
+    padding: 13px;
+    width: 96vw;
+    height: 94dvh;
+    max-height: 94dvh;
+  }
+  #atlasTabs {
+    gap: 3px;
+    margin-bottom: 7px;
+  }
+  #atlasTabs button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  #atlasHeading {
+    font-size: 17px;
+    gap: 6px;
+  }
+  #atlasHeading canvas {
+    display: none;
+  }
+  #atlasDate {
+    font-size: 11px;
+  }
+  .atlas-filters,
+  .atlas-banner,
+  .trade-row {
+    gap: 5px;
+  }
+  .atlas-filters select {
+    font-size: 13px;
+    padding: 5px;
+  }
+  .atlas-search {
+    font-size: 13px;
+  }
+  .metrics,
+  .service-list {
+    gap: 5px;
+  }
+  .metric {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 7px;
+  }
+  .metric canvas {
+    --icon: 24px !important;
+  }
+  .metric .report-heading strong {
+    font-size: 15px;
+  }
+  .metric .report-heading span,
+  .age-labels,
+  .history-plot .report-pair * {
+    font-size: 11px;
+  }
+  .history-plot {
+    margin: 9px 0;
+    padding: 10px;
+  }
+  .history-plot canvas {
+    height: 84px;
+  }
+  .atlas-banner .report-heading:last-child {
+    display: none;
+  }
+  .service-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .atlas-row,
+  .trade-row {
+    padding: 6px 8px;
+  }
+  .trade-row {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .trade-row .report-heading {
+    flex-basis: 100%;
+    align-items: center;
+  }
+  .trade-row button {
+    max-width: 43%;
+  }
+}
+@media (max-height: 500px) {
+  #almanac {
+    padding: 10px 14px;
+  }
+  #almanac > .title {
+    margin-bottom: 4px;
+  }
+  #atlasTabs {
+    margin-bottom: 3px;
+  }
+  #card {
+    z-index: 5;
+  }
+}

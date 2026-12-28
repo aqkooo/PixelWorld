@@ -1,3 +1,4 @@
+import { surge } from "./waterCycle";
 import type { Game } from "./game";
 import { powers, radiusFor, Hazard } from "./registry/disasters";
 import { clamp } from "./world/world";
@@ -182,6 +183,8 @@ export function disasters(g: Game) {
         Math.max(1, Math.min(9, Math.floor(budget / (7 * (h.ring + 10))))),
     );
     budget -= Math.ceil(Math.PI * (outer * outer - Math.max(0, h.ring) ** 2));
+    if (h.ring < 0 && h.id === 4 && water(g.w.read(h.x, h.y)))
+      surge(g, h.x, h.y, h.r, true);
     impact(g, h, h.ring, outer);
     h.ring = outer;
     if (outer < h.r) h.end = Math.max(h.end, g.tick + 15);

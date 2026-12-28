@@ -1,5 +1,6 @@
 import { Chunk } from "../sim/world/world";
-import { WorldRenderer, pixels } from "./canvas2dRenderer";
+import { pixels, region } from "./surface";
+import { WorldRenderer } from "./canvas2dRenderer";
 export class GLRenderer implements WorldRenderer {
   pool = new Map<Chunk, { tex: WebGLTexture; layer: number }>();
   program: WebGLProgram;
@@ -15,10 +16,8 @@ void main(){vec2 a=vec2(gl_VertexID & 1,gl_VertexID >> 1);uv=a*size;gl_Position=
       [
         gl.FRAGMENT_SHADER,
         `#version 300 es
-precision highp float;uniform sampler2D tile;uniform float t;in vec2 uv;out vec4 color;
-void main(){vec3 c=texture(tile,uv).rgb;vec2 q=floor(uv*256.);
-if(c.b>c.r+.2){float wave=sin(q.y*2.+t+sin(q.x*.45+t));c+=.025*wave;
-if(c.g>.55&&wave>.94)c+=.16;}color=vec4(c,1.);}`,
+precision highp float;uniform sampler2D tile;in vec2 uv;out vec4 color;
+void main(){vec3 c=texture(tile,uv).rgb;color=vec4(c,1.);}`,
       ],
     ] as const) {
       const sh = gl.createShader(type)!;
@@ -32,12 +31,11 @@ if(c.g>.55&&wave>.94)c+=.16;}color=vec4(c,1.);}`,
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error("WebGL");
     gl.useProgram(p);
   }
-  start(time: number) {
+  start() {
     const g = this.gl;
     g.viewport(0, 0, g.canvas.width, g.canvas.height);
     g.clearColor(0.045, 0.145, 0.23, 1);
     g.clear(g.COLOR_BUFFER_BIT);
-    g.uniform1f(g.getUniformLocation(this.program, "t"), time * 0.001);
   }
   tile(a: Chunk, x: number, y: number, w: number, h: number, layer: number) {
     const g = this.gl;
@@ -55,21 +53,37 @@ if(c.g>.55&&wave>.94)c+=.16;}color=vec4(c,1.);}`,
     this.pool.set(a, entry);
     g.bindTexture(g.TEXTURE_2D, entry.tex);
     if (entry.layer !== layer || a.dirtyRender) {
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST);
-      g.texImage2D(
-        g.TEXTURE_2D,
-        0,
-        g.RGBA,
-        256,
-        256,
-        0,
-        g.RGBA,
-        g.UNSIGNED_BYTE,
-        pixels(a, layer),
-      );
+      const rect = region(a, entry.layer !== layer);
+      if (entry.layer < 0)
+        g.texImage2D(
+          g.TEXTURE_2D,
+          0,
+          g.RGBA,
+          256,
+          256,
+          0,
+          g.RGBA,
+          g.UNSIGNED_BYTE,
+          pixels(a, layer, rect),
+        );
+      else
+        g.texSubImage2D(
+          g.TEXTURE_2D,
+          0,
+          rect.x,
+          rect.y,
+          rect.width,
+          rect.height,
+          g.RGBA,
+          g.UNSIGNED_BYTE,
+          pixels(a, layer, rect),
+        );
       entry.layer = layer;
-      a.dirtyRender = false;
+      a.rendered();
     }
     g.uniform4f(
       g.getUniformLocation(this.program, "rect"),

@@ -1,11 +1,43 @@
-import { HomeField, route as findPath } from "./world/path";
+import { record, type Sample } from "./almanac";
+import {
+  cyclone,
+  surge,
+  weatherEvents,
+  type Surge,
+  type Cyclone,
+} from "./waterCycle";
+import { climate, placeFront, type Front } from "./climate";
+import { newLaws } from "./registry/laws";
+import { accessRoad, buildSite, fishRoute, harbour } from "./world/settlements";
+import { spring, heightAt } from "./world/rivers";
+import { habitat, fieldBonus } from "./wildlife";
+import { HomeField } from "./world/path";
+import {
+  type Link,
+  connects,
+  deliver,
+  dispatch,
+  pave,
+  pruneLinks,
+  refund,
+} from "./exchange";
 import { fauna } from "./registry/fleet";
 import { ChunkStore, WorldConfig, index, key } from "./world/world";
 import { materials, water } from "./registry/materials";
 import { Random, hash } from "./math/rng";
-import { People } from "./entities/people";
+import { People, adultAge } from "./entities/people";
+import {
+  fightFires,
+  has,
+  housing,
+  parents,
+  publicWorks,
+  raiseChild,
+  storeGoods,
+} from "./community";
+import { station, watchtower } from "./registry/services";
 import { nature, Point, Beast } from "./nature";
-import { line, relations } from "./registry/tools";
+import { relations } from "./registry/tools";
 import { advance } from "./industry";
 import { economy, era } from "./registry/eras";
 import { disasters, cast } from "./disasters";
@@ -58,10 +90,16 @@ export class Game {
   nations: Nation[] = [];
   tick = 0;
   animals: Beast[] = [];
+  laws = newLaws();
+  fronts: Front[] = [];
+  surges: Surge[] = [];
+  cyclones: Cyclone[] = [];
   hazards: Hazard[] = [];
   history: (Point & { tick: number; type: number; msg: string })[] = [];
   effects: (Point & { id: number; end: number })[] = [];
   trips: Trip[] = [];
+  links: Link[] = [];
+  series: Sample[] = [];
   borders = new Map<number, number>();
   ties: Record<string, number> = {};
   traffic: Record<number, number> = {};
@@ -109,13 +147,13 @@ export class Game {
         )
           return true;
         if (v === 3 && trip.kind.includes("Караван")) {
-          if (trip.freight) from.economy[trip.freight] += trip.power;
-          else from.stock[0] += trip.power;
+          refund(this, trip);
           return false;
         }
         return v === 3 || !trip.kind.includes("Армия");
       });
-      const q = this.towns.find((t) => t.nation === a);
+      if (v === 3) pruneLinks(this);
+      const q = this.towns.find((t) => t.nation === a && t.pop);
       if (q)
         this.log(
           q,
@@ -130,7 +168,8 @@ export class Game {
     return this.ties[k] ?? 0;
   }
   found(x: number, y: number, count: number, parent?: number) {
-    if (!this.walk(x, y) || this.p.count + count > 65536) return;
+    if (!this.walk(x, y) || !this.p.canAdd(count) || this.towns.length >= 65536)
+      return;
     const i = this.towns.length,
       n = parent ?? this.nations.length;
     const name =
@@ -146,7 +185,7 @@ export class Game {
       this.nations.push({
         name,
         color: "hsl(" + ((n * 137 + 22) % 360) + " 86% 62%)",
-        king: this.p.count,
+        king: -1,
         culture: hash(n, x, y) % 3,
         knowledge: (this.w.c.startEra ?? 0) * 100,
         policy: 0,
@@ -162,15 +201,23 @@ export class Game {
       name,
       pop: count,
       economy: economy(),
-      stock: [count * 8, 8, 4, 0, 0, 0],
+      stock: [count * 8, 16, 8, 0, 0, 0],
       houses: [{ x, y, kind: 0, hp: 100, level: 1 }],
-      mayor: this.p.count,
+      mayor: -1,
       loyalty: 100,
       soldiers: 0,
       culture: this.nations[n].culture,
     };
     this.towns.push(t);
-    for (let j = 0; j < count; j++) this.p.add(x, y, i, this.w.c.seed);
+    for (let j = 0; j < count; j++) {
+      const id = this.p.add(x, y, i, this.w.c.seed);
+      if (!j) {
+        t.mayor = id;
+        if (parent === undefined || !this.p.hp[this.nations[n].king])
+          this.nations[n].king = id;
+      }
+      this.p.age[id] = 68 + (hash(this.p.serial[id], i, this.w.c.seed) % 76);
+    }
     this.w.getOrCreateChunk(x >> 8, y >> 8).hasEntities = true;
     this.w.active.add(key(x, y));
     this.log(t, 0, "Основан " + name);
@@ -188,7 +235,7 @@ export class Game {
           id = territory(x, y);
         if (
           j * j + k * k <= radius * radius &&
-          !this.borders.has(id) &&
+          !this.towns[this.borders.get(id) ?? -1]?.pop &&
           this.walk(x, y)
         )
           this.borders.set(id, i);
@@ -211,16 +258,20 @@ export class Game {
         n = tool === "Человек" ? 1 : Math.min(64, 8 + r);
       if (!this.walk(x, y)) return;
       if (t && dist(q, t) < 24) {
-        for (let j = 0; j < n; j++) if (p.add(x, y, i, w.c.seed) >= 0) t.pop++;
+        for (let j = 0; j < n; j++) {
+          const id = p.add(x, y, i, w.c.seed);
+          if (id >= 0) {
+            p.age[id] = 68 + (hash(p.serial[id], i, w.c.seed) % 76);
+            p.targetX[id] = t.x;
+            p.targetY[id] = t.y;
+            t.pop++;
+          }
+        }
       } else this.found(x, y, n);
       return;
     }
     if (fauna.includes(tool)) {
-      if (
-        this.animals.length < 500 &&
-        (tool === "Птица" ||
-          (tool === "Стая рыб" ? water(w.read(x, y)) : this.walk(x, y)))
-      )
+      if (this.animals.length < 500 && habitat(this, tool, x, y))
         this.animals.push({ x, y, kind: tool, food: 200 });
       return;
     }
@@ -231,7 +282,25 @@ export class Game {
           this.relation(t.nation, i, tool === "Мир" ? 2 : 3);
       return;
     }
-    const damage = ["Разлом", "Молния", "Вихрь", "Вулкан"].includes(tool);
+    if (tool === "Наводнение" || tool === "Цунами") {
+      surge(this, x, y, r, tool === "Цунами");
+      return;
+    }
+    if (tool === "Вихрь") {
+      cyclone(this, x, y, r);
+      return;
+    }
+    if (tool === "Исток") {
+      spring(w, x, y, r);
+      return;
+    }
+    const weather = ["", "Дождь", "Засуха", "", "Гроза"].indexOf(tool);
+    if (weather > 0) placeFront(this.fronts, x, y, r, weather, this.tick);
+    if (tool === "Гроза") {
+      this.log(q, 3, tool);
+      this.fx(x, y, 2);
+    }
+    const damage = ["Разлом", "Молния", "Вулкан"].includes(tool);
     if (damage) {
       this.log(q, 3, tool);
       this.fx(x, y, tool === "Молния" ? 2 : 0);
@@ -249,7 +318,6 @@ export class Game {
           p.hp[i] -
             (this.nations[this.towns[p.town[i]].nation].satellite ? 32 : 60),
         );
-      if (tool === "Вихрь" && this.walk(x, y)) p.move(i, x, y);
     });
     if (damage)
       for (const t of this.towns)
@@ -259,8 +327,43 @@ export class Game {
         const d = (v - y) ** 2 + (u - x) ** 2;
         if (!w.inside(u, v) || (!square && d > r * r)) continue;
         const m = w.read(u, v);
-        if (id >= 0) w.write(u, v, id);
-        else if (["Выше", "Ниже", "Сгладить"].includes(tool)) {
+        if (id >= 0) {
+          if (id === 24 && !water(m) && m !== 24) continue;
+          w.write(
+            u,
+            v,
+            id,
+            undefined,
+            id === 21 || id === 22
+              ? 245
+              : id === 26
+                ? 28
+                : id === 25
+                  ? 173
+                  : undefined,
+          );
+        } else if (tool === "Заморозить") {
+          if (water(m)) w.write(u, v, 23, m === 21 ? 104 : hAt(w, u, v), 230);
+          else if ([4, 5, 8, 20, 25].includes(m))
+            w.write(u, v, 7, hAt(w, u, v), 215);
+        } else if (tool === "Оттепель") {
+          const h = hAt(w, u, v);
+          if (m === 23)
+            w.write(u, v, h >= 100 ? 21 : h < 54 ? 0 : h < 82 ? 1 : 2, h, 240);
+          else if (m === 7) w.write(u, v, h > 169 ? 6 : 4, h, 210);
+        } else if (
+          tool === "Озеленить" &&
+          [3, 4, 8, 10, 15, 20, 22, 26].includes(m)
+        ) {
+          const choice = hash(u, v, w.c.seed) % 100;
+          w.write(
+            u,
+            v,
+            choice < 23 ? 5 : choice < 39 ? 25 : choice < 42 ? 14 : 4,
+            Math.max(hAt(w, u, v), 113),
+            182,
+          );
+        } else if (["Выше", "Ниже", "Сгладить"].includes(tool)) {
           const h =
               w.chunks.get(key(u, v)) ?? w.getOrCreateChunk(u >> 8, v >> 8),
             z = h.elevation[index(u, v)];
@@ -268,10 +371,10 @@ export class Game {
             tool === "Сгладить"
               ? Math.round(
                   (z +
-                    materials[w.read(u + 1, v)].height +
-                    materials[w.read(u - 1, v)].height +
-                    materials[w.read(u, v + 1)].height +
-                    materials[w.read(u, v - 1)].height) /
+                    heightAt(w, u + 1, v) +
+                    heightAt(w, u - 1, v) +
+                    heightAt(w, u, v + 1) +
+                    heightAt(w, u, v - 1)) /
                     5,
                 )
               : z + (tool === "Выше" ? 12 : -12);
@@ -291,7 +394,7 @@ export class Game {
                       : 7,
             e,
           );
-        } else if (tool === "Дождь")
+        } else if (tool === "Дождь" || tool === "Гроза")
           w.write(u, v, [9, 8, 10, 20].includes(m) ? 4 : m, hAt(w, u, v), 240);
         else if (tool === "Засуха")
           w.write(u, v, m === 4 ? 20 : m, hAt(w, u, v), 20);
@@ -315,6 +418,14 @@ export class Game {
     if (!cell?.delete(i)) return;
     p.hp[i] = 0;
     t.pop--;
+    if (p.stars.includes(i))
+      this.log({ x: p.x[i], y: p.y[i] }, 6, "Умер · " + p.name(i));
+    if (!t.pop) {
+      t.soldiers = 0;
+      this.log(t, 6, "Опустел · " + t.name);
+      for (const [id, town] of this.borders)
+        if (town === p.town[i]) this.borders.delete(id);
+    }
     if (t.mayor === i || this.nations[t.nation].king === i) this.succeed(t, i);
   }
   step() {
@@ -322,7 +433,9 @@ export class Game {
     if (this.tick % 80 === 0) this.#paths.clear();
     const { p, w, tick } = this;
     if (this.hazards.length) disasters(this);
-    nature(w, this.r, tick, this.animals, this.fx);
+    weatherEvents(this);
+    if (tick % 8 === 0) fightFires(this);
+    nature(this);
     this.effects = this.effects.filter((a) => a.end > tick);
     for (let i = tick % 4; i < p.count; i += 4) {
       if (!p.hp[i]) continue;
@@ -333,16 +446,21 @@ export class Game {
         m = w.read(x, y),
         trait = p.trait[i];
       if (tick % 40 < 4) {
-        if (p.job[i] === 7) {
+        if (
+          p.age[i] >= adultAge &&
+          this.laws.foodChain &&
+          this.animals.length &&
+          p.job[i] === 7
+        ) {
           const prey = this.animals.find(
-            (a) => a.kind === "Олень" && dist(a, { x, y }) < 3,
+            (a) => a.kind === "Олень" && a.food > 0 && dist(a, { x, y }) < 3,
           );
           if (prey) {
             prey.food = 0;
             s[0] += 8;
           }
         }
-        p.age[i]++;
+        if (this.laws.aging) p.age[i]++;
         if (t.economy.smog > 65 && this.r.next() < 0.18)
           p.hp[i] = Math.max(1, p.hp[i] - 5);
         if (t.economy.health >= 40 && !p.sick[i] && p.hp[i] > 1)
@@ -354,12 +472,19 @@ export class Game {
         }
         if (p.age[i] === 120 && trait !== 7 && this.r.next() < 0.25)
           p.trait[i] = p.job[i] === 6 ? 4 : 1;
-        if (p.sick[i] && this.r.next() < 0.3 * (1 - t.economy.health / 100))
+        if (
+          this.laws.infection &&
+          p.sick[i] &&
+          this.r.next() < 0.3 * (1 - t.economy.health / 100)
+        )
           p.near(x, y, 2, (j) => (p.sick[j] = 1));
         if (p.sick[i] && this.r.next() < t.economy.health / 100) p.sick[i] = 0;
         if (p.hp[i] <= 1 || p.hunger[i] > 25 || p.sick[i])
           p.hp[i] = Math.max(0, p.hp[i] - 10);
-        if (p.age[i] > (trait === 5 ? 600 : 360) + t.economy.health)
+        if (
+          this.laws.aging &&
+          p.age[i] > (trait === 5 ? 600 : 360) + t.economy.health
+        )
           p.hp[i] = 0;
       }
       if (m === 9 || m === 11 || water(m)) p.hp[i] = Math.max(0, p.hp[i] - 12);
@@ -367,39 +492,82 @@ export class Game {
         this.death(i);
         continue;
       }
-      if (p.cargo[i] && Math.abs(x - t.x) + Math.abs(y - t.y) < 3) {
-        s[p.cargo[i] - 1] +=
-          (trait === 0 || trait >= 6 ? 5 : 3) +
-          (p.job[i] === 2 && this.nations[t.nation].knowledge >= 300 ? 2 : 0);
-        p.cargo[i] = 0;
-      }
-      if (!p.cargo[i] && x === p.targetX[i] && y === p.targetY[i]) {
-        const job = p.job[i];
-        if (m === 5 && job === 1) {
-          p.cargo[i] = 2;
-          w.write(x, y, 8);
-        } else if ((m === 12 || m === 13) && job === 2)
-          p.cargo[i] = m === 12 ? 4 : 5;
-        else if (m === 14) {
-          p.cargo[i] = 1;
-          w.write(x, y, 15);
-        } else p.cargo[i] = [1, 2, 3, 2, 4, 5, 1, 1][job];
-      }
-      if (p.cargo[i]) {
-        p.targetX[i] = t.x;
-        p.targetY[i] = t.y;
-      } else if (
-        (p.targetX[i] === t.x && p.targetY[i] === t.y) ||
-        this.r.next() < 0.06
-      ) {
-        for (let a = 0; a < 5; a++) {
-          const u = t.x + Math.floor(this.r.next() * 25) - 12,
-            v = t.y + Math.floor(this.r.next() * 25) - 12;
-          if (this.walk(u, v)) {
-            p.targetX[i] = u;
-            p.targetY[i] = v;
-            if (w.read(u, v) === [4, 5, 12][p.job[i]]) break;
-          }
+      if (p.age[i] < adultAge) raiseChild(this, t, i);
+      else {
+        if (p.cargo[i] && Math.abs(x - t.x) + Math.abs(y - t.y) < 3) {
+          s[p.cargo[i] - 1] +=
+            (trait === 0 || trait >= 6 ? 5 : 3) +
+            Math.floor(p.skill[i] / 50) +
+            (p.job[i] === 2 && this.nations[t.nation].knowledge >= 300 ? 2 : 0);
+          p.skill[i] = Math.min(100, p.skill[i] + 1);
+          p.cargo[i] = 0;
+        }
+        // Home is a delivery point only. A fresh order must send the worker
+        // outside before any goods can be picked up, even on the first tick.
+        if (
+          !p.cargo[i] &&
+          (x !== t.x || y !== t.y) &&
+          x === p.targetX[i] &&
+          y === p.targetY[i]
+        ) {
+          const job = p.job[i];
+          if ((m === 5 || m === 20) && job === 1) {
+            p.cargo[i] = 2;
+            w.write(
+              x,
+              y,
+              m === 5 ? 15 : 8,
+              heightAt(w, x, y),
+              undefined,
+              false,
+            );
+            s[1] += 3;
+          } else if ((m === 12 || m === 13) && job === 2)
+            p.cargo[i] = m === 12 ? 4 : 5;
+          else if (m === 14) {
+            p.cargo[i] = 1;
+            w.write(x, y, 15, heightAt(w, x, y), undefined, false);
+          } else if (job === 5 && has(t, 7) && s[5] > 0) {
+            // A merchant needs an actual market and a good to exchange.
+            s[5]--;
+            p.cargo[i] = 5;
+          } else p.cargo[i] = [1, 2, 3, 2, 4, 3, 1, 1][job];
+        }
+        if (p.cargo[i]) {
+          p.targetX[i] = t.x;
+          p.targetY[i] = t.y;
+        } else if (
+          (p.targetX[i] === t.x && p.targetY[i] === t.y) ||
+          !this.walk(p.targetX[i], p.targetY[i]) ||
+          this.r.next() < 0.025
+        ) {
+          const job = p.job[i];
+          const work = [2, -1, -1, 3, 6, 7, 6, -1][job];
+          const post =
+            work >= 0 && hash(i, tick, 12) % 3 === 0
+              ? t.houses.find((h) => h.kind === work && h.hp > 0)
+              : undefined;
+          if (post && this.walk(post.x, post.y)) {
+            p.targetX[i] = post.x;
+            p.targetY[i] = post.y;
+          } else
+            for (let a = 0; a < 6; a++) {
+              const u = t.x + Math.floor(this.r.next() * 25) - 12,
+                v = t.y + Math.floor(this.r.next() * 25) - 12;
+              if (
+                Math.abs(u - t.x) + Math.abs(v - t.y) >= 4 &&
+                this.walk(u, v)
+              ) {
+                p.targetX[i] = u;
+                p.targetY[i] = v;
+                const target = w.read(u, v);
+                if (
+                  target === [4, 5, 12, 16, 17, 17, 16, 14][job] ||
+                  (job === 2 && target === 13)
+                )
+                  break;
+              }
+            }
         }
       }
       const dx = Math.sign(p.targetX[i] - x),
@@ -410,7 +578,7 @@ export class Game {
         let home;
         if (p.cargo[i]) {
           let field = this.#paths.get(p.town[i]);
-          if (!field) {
+          if (!field || field.revision !== w.movementRevision) {
             field = new HomeField(t, w);
             this.#paths.set(p.town[i], field);
           }
@@ -428,52 +596,95 @@ export class Game {
       }
       if (this.walk(u, v)) {
         p.move(i, u, v);
-        if (tick % 12 < 4 && w.read(u, v) === 4) {
+        if (tick % 12 < 4 && p.age[i] >= adultAge && w.read(u, v) === 4) {
           const k = v * 10000 + u;
           if ((this.traffic[k] = (this.traffic[k] ?? 0) + 1) === 9)
-            w.write(u, v, 16);
+            w.write(u, v, 16, heightAt(w, u, v), undefined, false);
         }
       }
     }
-    if (tick % 20 === 0) advance(this);
-    if (tick % 20 === 0)
+    if (tick % 20 === 0) {
+      advance(this);
+      const families =
+        tick % 80 === 0 && this.laws.births ? parents(this) : undefined;
       this.towns.forEach((t, i) => {
-        if (t.pop) this.manage(t, i);
+        if (t.pop) this.manage(t, i, families?.[i]);
       });
+    }
     if (tick % 3 === 0) this.travel();
+    if (tick % 100 === 0) pruneLinks(this);
+    record(this);
   }
   succeed(t: Town, i: number) {
     const n = this.nations[t.nation],
       p = this.p;
-    for (let family = 1; family >= 0; family--)
-      for (let j = 0; j < p.count; j++)
-        if (
-          (!family || p.parent[j] === i) &&
-          p.hp[j] &&
-          this.towns[p.town[j]].nation === t.nation
-        ) {
-          if (n.king === i) {
-            n.king = j;
-            this.log(t, 1, "На престоле " + p.name(j));
-          }
-          if (this.towns[p.town[j]] === t && t.mayor === i) t.mayor = j;
-          if (n.king !== i && t.mayor !== i) return;
-        }
+    const who = p.serial[i];
+    let mayor = -1,
+      monarch = -1,
+      local = -1,
+      national = -1;
+    for (let j = 0; j < p.count; j++) {
+      const home = this.towns[p.town[j]];
+      if (!p.hp[j] || home.nation !== t.nation) continue;
+      const score =
+        (p.age[j] >= adultAge ? 8 : 0) +
+        (p.parent[j] === who ? 4 : 0) +
+        (home.mayor === j ? 2 : 0) +
+        (p.trait[j] === 1 ? 1 : 0);
+      if (home === t && score > local) {
+        local = score;
+        mayor = j;
+      }
+      if (score > national) {
+        national = score;
+        monarch = j;
+      }
+    }
+    if (t.mayor === i && mayor >= 0) t.mayor = mayor;
+    if (n.king === i && monarch >= 0) {
+      n.king = monarch;
+      this.log(
+        this.towns[p.town[monarch]],
+        1,
+        "На престоле " + p.name(monarch),
+      );
+    }
   }
-  manage(t: Town, i: number) {
+  // A conquest or secession can move a living ruler outside their old realm.
+  // Repair both sides, including old saved worlds with an invalid succession.
+  electIfNeeded(nation: number) {
+    const n = this.nations[nation],
+      p = this.p;
+    if (p.hp[n.king] && this.towns[p.town[n.king]].nation === nation) return;
+    const capital = this.towns.find((a) => a.pop && a.nation === nation);
+    if (capital) this.succeed(capital, n.king);
+  }
+  manage(t: Town, i: number, parent?: number) {
     const n = this.nations[t.nation],
       s = t.stock,
       k = this.p.trait[n.king],
       w = this.w;
     const level = era(n.knowledge);
+    const weather = climate(w, this.tick, this.laws, this.fronts, t.x, t.y);
     t.houses = t.houses.filter((b) => {
       if (w.read(b.x, b.y) === 9 || !this.walk(b.x, b.y)) b.hp -= 40;
       if (b.hp <= 0) return false;
-      if (b.kind === 2)
-        s[0] +=
+      if (b.kind === 2) {
+        const base =
           level === 0 ? 2 : (t.culture === 0 ? 12 : 8) + (level >= 5 ? 4 : 0);
+        const irrigation =
+          weather.wet < 95 && t.houses.some((h) => h.kind === 4) ? 2 : 0;
+        s[0] +=
+          Math.round(base * weather.yield) +
+          fieldBonus(this, b.x, b.y) +
+          irrigation;
+      }
       if (level === 0 && b.kind === 0) s[0] += 3;
       if (b.kind === 8) s[0] += t.culture === 2 ? 10 : 6;
+      if (b.kind === 20) {
+        const fields = t.houses.filter((h) => h.kind === 2 && h.hp > 0).length;
+        if (fields && weather.degrees >= 0) s[0] += Math.min(8, fields * 2);
+      }
       if (this.tick % 200 === 0) {
         b.hp -= 2;
         if (b.hp < 80 && s[1] >= 2) {
@@ -489,49 +700,49 @@ export class Game {
       }
       return true;
     });
+    if (
+      t.port &&
+      (!water(w.read(t.port.x, t.port.y)) ||
+        !t.houses.some((b) => b.kind === 8))
+    )
+      t.port = undefined;
     if (!t.houses.length && !this.walk(t.x, t.y)) return;
     const standard = t.houses.filter((h) => h.kind < 11 && h.kind !== 8);
     if (s[1] >= 4 && s[2] >= 2 && standard.length < Math.min(40, t.pop + 2)) {
-      const a = standard.length,
-        theta = a * 2.4 + this.tick * 0.003,
-        d = 3 + 2 * Math.sqrt(a);
-      let x = t.x + Math.round(Math.cos(theta) * d),
-        y = t.y + Math.round(Math.sin(theta) * d),
-        kind =
-          [0, 1, 2, 3, 4, 5, 6, 7].find(
-            (k) =>
-              !standard.some(
-                (h) => h.kind === k || (k === 1 && [9, 10].includes(h.kind)),
-              ) &&
-              (k !== 2 || level >= 1),
-          ) ?? (a % 4 === 2 && level >= 1 ? 2 : 1);
-      if (t.port && !t.houses.some((b) => b.kind === 8)) t.port = undefined;
-      if (level >= 4 && !t.port && a >= 4) {
-        for (let j = 0; j < 100; j++) {
-          const u = t.x + Math.round(Math.cos(j) * j * 0.25),
-            v = t.y + Math.round(Math.sin(j) * j * 0.25);
-          if (
-            this.walk(u, v) &&
-            w.inside(u + 1, v) &&
-            water(w.read(u + 1, v))
-          ) {
-            x = u;
-            y = v;
-            kind = 8;
-            t.port = { x: u + 1, y: v };
-            break;
-          }
+      const a = standard.length;
+      let kind =
+        [0, 1, 2, 3, 4, 5, 6, 7].find(
+          (k) =>
+            !standard.some(
+              (h) => h.kind === k || (k === 1 && [9, 10].includes(h.kind)),
+            ) &&
+            (k !== 2 || level >= 1),
+        ) ?? (a % 4 === 2 && level >= 1 ? 2 : 1);
+      if (
+        a >= 8 &&
+        level >= 3 &&
+        !t.houses.some((h) => h.kind === 20) &&
+        t.houses.some((h) => h.kind === 2)
+      )
+        kind = 20;
+      const berth =
+        level >= 4 && !t.port && a >= 4 && (a === 4 || this.tick % 200 === 0)
+          ? harbour(this, t)
+          : undefined;
+      const site = berth ?? buildSite(this, t, kind);
+      if (site) {
+        const { x, y } = site;
+        if (berth) {
+          t.port = berth.water;
+          kind = 8;
         }
-      }
-      if (this.walk(x, y) && !t.houses.some((b) => dist(b, { x, y }) < 2)) {
         s[1] -= 4;
         s[2] -= 2;
         t.houses.push({ x, y, kind, level: 1, hp: 100 });
-        line(t.x, t.y, x, y, (u, v) => {
-          if (this.walk(u, v)) w.write(u, v, level >= 6 ? 17 : 16);
-        });
+        accessRoad(this, t, site, level);
       }
     }
+    if (this.tick % 100 === 0) publicWorks(this, t, level);
     if (t.culture === 1 && this.tick % 100 === 0) s[2]++;
     if (level >= 2 && s[3] && s[1] && t.pop >= 5) {
       s[3]--;
@@ -551,20 +762,21 @@ export class Game {
       s[4]--;
       n.gold += k === 2 ? 3 : 1;
     }
+    if (this.tick % 80 === 0) storeGoods(t);
     if (
+      this.laws.births &&
       this.tick % 80 === 0 &&
       s[0] > t.pop * 2 &&
-      t.pop <
-        3 +
-          t.houses.reduce(
-            (a, b) => a + ([1, 9, 10].includes(b.kind) ? 4 * b.level : 0),
-            0,
-          ) &&
-      this.p.add(t.x, t.y, i, w.c.seed) >= 0
+      t.pop < housing(t) &&
+      (parent ??= parents(this)[i]) >= 0 &&
+      this.walk(t.x, t.y) &&
+      this.p.canAdd(1)
     ) {
-      const child = this.p.count - 1;
-      this.p.parent[child] = t.mayor;
-      if (this.r.next() < 0.4) this.p.trait[child] = this.p.trait[t.mayor];
+      const child = this.p.add(t.x, t.y, i, w.c.seed);
+      this.p.parent[child] = this.p.serial[parent];
+      if (this.r.next() < 0.4) this.p.trait[child] = this.p.trait[parent];
+      if (this.p.stars.includes(parent))
+        this.log(t, 6, this.p.name(parent) + " · " + this.p.name(child));
       t.pop++;
       s[0] -= 3;
     }
@@ -574,20 +786,11 @@ export class Game {
       this.tick % 100 === 0 &&
       !this.trips.some((a) => a.source === i && a.kind === "Рыбаки")
     ) {
-      const path: Point[] = [];
-      for (
-        let j = 1;
-        j < 30 &&
-        water(w.read(t.port.x + j, t.port.y)) &&
-        w.inside(t.port.x + j, t.port.y);
-        j++
-      )
-        path.push({ x: t.port.x + j, y: t.port.y });
       this.trips.push({
         ...t.port,
         kind: "Рыбаки",
         power: 6,
-        route: [t.port, ...path, ...path.slice().reverse()],
+        route: fishRoute(this, t.port),
         source: i,
         target: i,
       });
@@ -604,19 +807,23 @@ export class Game {
       t.loyalty -= k === 2 ? 9 : n.knowledge >= 1200 ? 2 : 4;
     if (peers.length === 1) t.loyalty = Math.max(10, t.loyalty);
     if (t.loyalty <= 0) {
+      const former = t.nation;
       t.nation = this.nations.length;
       this.nations.push({
         ...n,
         name: t.name,
         color: "hsl(" + i * 37 + " 85% 65%)",
         gold: 0,
+        star: false,
         king: t.mayor,
       });
       t.loyalty = 100;
+      this.electIfNeeded(former);
       this.log(t, 2, "Восстание · " + t.name);
       return;
     }
     if (
+      this.laws.expansion &&
       t.pop >= 24 &&
       s[0] > 70 &&
       this.tick % 500 === 0 &&
@@ -651,82 +858,7 @@ export class Game {
         route.push({ x, y });
       }
     }
-    const other = this.towns
-      .filter((b) => b !== t && b.pop)
-      .sort((a, b) => dist(a, t) - dist(b, t))[0];
-    if (!other) return;
-    const j = this.towns.indexOf(other),
-      b = this.nations[other.nation];
-    if (i < j && n !== b && this.tick % 600 === 0) {
-      const score =
-        this.r.next() +
-        (k === 3 ? 0.35 : k === 4 ? -0.22 : 0) +
-        (n.culture === b.culture ? 0.16 : 0) -
-        (dist(t, other) < 80 ? 0.12 : 0);
-      this.relation(
-        t.nation,
-        other.nation,
-        score < 0.23 ? 3 : score < 0.45 ? 0 : score < 0.82 ? 1 : 2,
-      );
-    }
-    const rel = this.relation(t.nation, other.nation),
-      war = rel === 3;
-    if (rel === 2 && n !== b && n.knowledge > b.knowledge)
-      b.knowledge += Math.min(
-        t.economy.signal ? 15 : 3,
-        n.knowledge - b.knowledge,
-        99 - (b.knowledge % 100),
-      );
-    if (
-      !rel ||
-      this.trips.some((a) => a.source === i && a.target === j) ||
-      (war && (!t.houses.some((b) => b.kind === 6) || t.soldiers < 1)) ||
-      (!war && s[0] < 12)
-    )
-      return;
-    const airport = (city: Town) =>
-      city.houses.some((h) => h.kind === 14) && city.economy.power > 0;
-    const fly =
-      !war && level >= 11 && airport(t) && airport(other) && t.economy.oil >= 2;
-    const route: Point[] = fly ? [] : findPath(w, t, other, !!t.port);
-    if (fly) line(other.x, other.y, t.x, t.y, (x, y) => route.push({ x, y }));
-    if (!route.length) return;
-    const sea = !fly && route.some((q) => water(w.read(q.x, q.y)));
-    const mode = fly
-      ? 3
-      : sea || war
-        ? 0
-        : level >= 10 && t.economy.oil
-          ? 2
-          : level >= 8 && t.economy.coal
-            ? 1
-            : 0;
-    if (mode === 3) t.economy.oil -= 2;
-    if (mode === 2) t.economy.oil--;
-    if (mode === 1) t.economy.coal--;
-    const squad = Math.min(t.soldiers, Math.ceil(t.pop / 8));
-    const freight =
-      !war && level >= 8
-        ? (["chips", "oil", "coal"] as const).find(
-            (resource) =>
-              t.economy[resource] >= 20 && other.economy[resource] < 10,
-          )
-        : undefined;
-    if (freight) t.economy[freight] -= 10;
-    else if (war) t.soldiers -= squad;
-    else s[0] -= 10;
-    this.trips.push({
-      x: t.x,
-      y: t.y,
-      source: i,
-      target: j,
-      kind: (sea ? "Флот · " : "") + (war ? "Армия" : "Караван"),
-      power: war ? squad + level : 10,
-      mode,
-      freight,
-      weapon: war ? Math.min(3, level) : undefined,
-      route,
-    });
+    dispatch(this, t, i);
   }
   travel() {
     this.trips = this.trips.filter((a) => {
@@ -734,9 +866,20 @@ export class Game {
         b = this.towns[a.target],
         boost =
           [1, 4, 6, 14][a.mode ?? 0] +
+          (a.mode === 1 && has(t, station) ? 3 : 0) +
           (a.kind.includes("Караван")
             ? +(this.nations[t.nation].knowledge >= 600) + t.economy.ai * 2
             : 0);
+      if (
+        !t.pop ||
+        (b && !b.pop) ||
+        (b &&
+          a.kind.includes("Караван") &&
+          this.relation(t.nation, b.nation) === 3)
+      ) {
+        refund(this, a);
+        return false;
+      }
       if (a.route.length) {
         for (let step = 0; step < boost && a.route.length; step++) {
           const q = a.route.pop()!;
@@ -750,15 +893,27 @@ export class Game {
                 a.kind === "Корабль" ||
                 a.kind === "Рыбаки")
             )
-          )
+          ) {
+            if (a.kind.includes("Караван")) {
+              refund(this, a);
+              this.links = this.links.filter(
+                (l) => !connects(l, a.source, a.target),
+              );
+            }
             return false;
+          }
           a.x = q.x;
           a.y = q.y;
+          pave(this, a, m);
         }
         return true;
       }
       if (!b) {
-        this.found(a.x, a.y, a.power, t.nation);
+        if (
+          this.towns.length < 250 &&
+          dist(this.towns[this.nearest(a)], a) > 35
+        )
+          this.found(a.x, a.y, a.power, t.nation);
         return false;
       }
       if (a.kind === "Рыбаки") {
@@ -770,6 +925,7 @@ export class Game {
         this.fx(a.x, a.y, 0);
         const defense =
           (this.nations[b.nation].knowledge >= 500 ? 2 : 0) +
+          (has(b, watchtower) ? 3 : 0) +
           b.soldiers +
           b.pop / 12 +
           this.nations[b.nation].knowledge / 130;
@@ -791,14 +947,14 @@ export class Game {
         }
         if (a.power + this.r.next() * 6 > defense) {
           b.soldiers = 0;
+          const former = b.nation;
           b.nation = t.nation;
+          b.loyalty = 60;
+          this.electIfNeeded(former);
           this.log(b, 2, "Захвачен " + b.name);
         } else if (b.houses.length > 1) b.houses.pop();
       } else {
-        if (a.freight) b.economy[a.freight] += a.power;
-        else b.stock[0] += a.power;
-        this.nations[t.nation].gold += a.freight ? 3 : 1;
-        this.log(b, 4, t.name + " → " + b.name);
+        deliver(this, a);
       }
       return false;
     });

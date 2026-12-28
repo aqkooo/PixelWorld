@@ -1,0 +1,111 @@
+import { hash } from "./math/rng";
+import type { Laws } from "./registry/laws";
+import { index, key, samplePixel, type ChunkStore } from "./world/world";
+
+export type Front = {
+  x: number;
+  y: number;
+  r: number;
+  kind: number;
+  start: number;
+  end: number;
+};
+export type Weather = {
+  season: number;
+  sky: number;
+  degrees: number;
+  wet: number;
+  wind: number;
+  yield: number;
+};
+export function seasonAt(tick: number, southern: boolean, enabled: boolean) {
+  return enabled ? (Math.floor(tick / 40) + (southern ? 2 : 0)) % 4 : 1;
+}
+// Local observations use the same cells as the map. Forecasts are a pure function
+// of world state, so panning and opening the inspector cannot change the weather.
+export function climate(
+  w: ChunkStore,
+  tick: number,
+  laws: Laws,
+  fronts: Front[],
+  x: number,
+  y: number,
+): Weather {
+  const a = w.chunks.get(key(x, y)),
+    i = index(x, y),
+    p = a ? undefined : samplePixel(w.c, x, y);
+  const t = a ? a.temperature[i] : p!.t,
+    h = a ? a.humidity[i] : p!.h;
+  const south = w.c.template === 6 && y >= w.c.height * 0.5;
+  const season = seasonAt(tick, south, laws.seasons);
+  const amp =
+    w.c.template === 6
+      ? Math.min(1, Math.abs((y + 0.5) / w.c.height - 0.5) * 3.1)
+      : 0.87;
+  const shift = laws.seasons
+    ? Math.cos(((tick - 60) / 160) * Math.PI * 2) * (south ? -1 : 1) * amp * 13
+    : 0;
+  const baseTemp = (t - 84) * 0.214 + shift;
+  const cell = hash(
+      Math.floor((x + tick * 0.18) / 128),
+      Math.floor(y / 128),
+      w.c.seed + Math.floor(tick / 60),
+    ),
+    wind = cell & 1 ? 1 : -1;
+  let sky = 0;
+  if (laws.weather) {
+    const chance = (cell >>> 2) % 100;
+    sky =
+      chance < 3 && h > 140
+        ? 4
+        : chance < 4 + h * 0.112
+          ? 1
+          : chance > 87 + h * 0.048
+            ? 2
+            : 0;
+  }
+  // The most recent weather brush takes precedence for its lifetime.
+  for (let k = fronts.length - 1; k >= 0; k--) {
+    const f = fronts[k];
+    if (tick < f.end && (x - f.x) ** 2 + (y - f.y) ** 2 <= f.r * f.r) {
+      sky = f.kind;
+      break;
+    }
+  }
+  if ((sky === 1 || sky === 4) && baseTemp < 1) sky = 3;
+  const degrees = Math.round(
+    baseTemp + (sky === 2 ? 6 : sky === 1 || sky === 4 ? -3 : 0),
+  );
+  const wet = sky === 2 ? Math.max(0, h - 85) : sky ? Math.min(255, h + 68) : h;
+  const growth =
+    (season === 3 ? 1 - amp * 0.78 : season === 2 ? 1 + amp * 0.46 : 1) *
+    (degrees < 0 ? 0.46 : degrees > 38 ? 0.66 : 1) *
+    (wet < 55 ? 0.46 : wet > 137 ? 1.16 : 1);
+  return { season, sky, degrees, wet, wind, yield: growth };
+}
+export function placeFront(
+  fronts: Front[],
+  x: number,
+  y: number,
+  radius: number,
+  kind: number,
+  tick: number,
+) {
+  const r = Math.max(5, radius);
+  const last = fronts.at(-1);
+  if (
+    last &&
+    last.kind === kind &&
+    last.r === r &&
+    tick - last.start < 4 &&
+    Math.hypot(x - last.x, y - last.y) < r * 0.55
+  ) {
+    last.x = x;
+    last.y = y;
+    last.start = tick;
+    last.end = tick + 80;
+    return;
+  }
+  if (fronts.length >= 32) fronts.shift();
+  fronts.push({ x, y, r, kind, start: tick, end: tick + 80 });
+}
