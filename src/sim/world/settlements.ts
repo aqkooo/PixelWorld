@@ -5,6 +5,7 @@ import { water } from "../registry/materials";
 import { hash } from "../math/rng";
 import { heightAt } from "./rivers";
 import { projectStart } from "../registry/projects";
+import { era } from "../registry/eras";
 const reserved = (t: Town, x: number, y: number) =>
   (t.project && (t.project.x - x) ** 2 + (t.project.y - y) ** 2 < 18) ||
   (t.camp && (t.camp.x - x) ** 2 + (t.camp.y - y) ** 2 < 12);
@@ -73,6 +74,66 @@ export function fishRoute(g: Game, port: Point) {
   }
   return [port, ...path, ...path.slice(0, -1).reverse()];
 }
+// The industrial era introduces planned districts. Existing villages are
+// preserved, new streets start from their old central square. Rows leave
+// more clearance than columns for the roofs visible from above.
+const plots: (Point & { d: number })[] = [];
+for (let y = -24; y <= 24; y += 6) {
+  for (let x = -25; x <= 25; x += 5) {
+    const d = Math.hypot(x, y);
+    if (d && d <= 25) plots.push({ x, y, d });
+  }
+}
+const protectedLand = (g: Game, x: number, y: number) =>
+  !g.walk(x, y) || [12, 13, 23, 24, 27].includes(g.w.read(x, y));
+function district(
+  g: Game,
+  t: Town,
+  kind: number,
+  free: (x: number, y: number) => boolean,
+) {
+  const farm = kind === 2 || kind === 20,
+    works = kind >= 11 && kind <= 19,
+    landmark = kind >= projectStart,
+    outer = farm || works || landmark,
+    side = hash(t.x, t.y, g.w.c.seed) & 1 ? 1 : -1;
+  let best = Infinity,
+    site: Point | undefined;
+  for (const { x: dx, y: dy, d } of plots) {
+    const x = t.x + dx,
+      y = t.y + dy;
+    // Leave room for the shops, clinic and homes closest to the plaza.
+    if (outer && d < 10) continue;
+    const offset = works ? -dx * side * 0.58 : farm ? dx * side * 0.61 : 0;
+    const score = d + offset + (hash(x, y, kind) % 200) * 0.011;
+    if (
+      score >= best ||
+      reserved(t, x, y) ||
+      protectedLand(g, x, y) ||
+      protectedLand(g, x, y + 1) ||
+      !free(x, y)
+    )
+      continue;
+    if (
+      t.houses.some(
+        (b) => (b.x - x) ** 2 + (b.y - y) ** 2 < (landmark ? 22 : 18),
+      )
+    )
+      continue;
+    let river = 0,
+      blocked = false;
+    line(t.x, t.y, x, y, (u, v) => {
+      if (!g.walk(u, v)) {
+        if (g.w.read(u, v) === 21) river++;
+        else blocked = true;
+      }
+    });
+    if (blocked || river > 5) continue;
+    best = score;
+    site = { x, y };
+  }
+  return site;
+}
 export function buildSite(g: Game, t: Town, kind: number) {
   const block = hash(t.x, t.y, g.w.c.seed);
   const phase = (block % 61) * 0.1;
@@ -89,6 +150,10 @@ export function buildSite(g: Game, t: Town, kind: number) {
   const landmark = kind >= projectStart;
   const inner = landmark ? 150 : 50,
     available = clearance(g, t);
+  if (era(g.nations[t.nation].knowledge) >= 8) {
+    const planned = district(g, t, kind, available);
+    if (planned) return planned;
+  }
   // Suburbs are a fallback. Keep compact towns compact, but don't block
   // later industries when earlier houses have used all central sites.
   for (let i = 0; i < inner + 96; i++) {
@@ -106,12 +171,7 @@ export function buildSite(g: Game, t: Town, kind: number) {
               : 3.5 + (i % 13);
     const x = t.x + Math.round(d * Math.cos(angle)),
       y = t.y + Math.round(d * Math.sin(angle));
-    if (
-      reserved(t, x, y) ||
-      !g.walk(x, y) ||
-      [24, 27, 12, 13, 23].includes(g.w.read(x, y))
-    )
-      continue;
+    if (reserved(t, x, y) || protectedLand(g, x, y)) continue;
     let gap = Infinity;
     for (const b of t.houses) {
       const dx = x - b.x,
@@ -136,6 +196,47 @@ export function buildSite(g: Game, t: Town, kind: number) {
   }
   return result;
 }
+function street(g: Game, t: Town, a: Point, b: Point) {
+  // Both entrances open onto the south side. Connect avenues along the
+  // side of a block, preferring pavement that is already there.
+  let best = Infinity,
+    path: Point[] | undefined;
+  for (const column of new Set([a.x - 2, a.x + 2, b.x - 2, b.x + 2])) {
+    if (a.y === b.y && column !== a.x - 2) continue;
+    const cells: Point[] = [];
+    let cost = 0,
+      span = 0;
+    const visit = (x: number, y: number) => {
+      if (
+        cells.length &&
+        cells[cells.length - 1].x === x &&
+        cells[cells.length - 1].y === y
+      )
+        return;
+      const m = g.w.read(x, y);
+      if (m === 21) span++;
+      else if (
+        !g.walk(x, y) ||
+        [12, 13, 23, 27].includes(m) ||
+        t.houses.some((h) => h.x === x && h.y === y)
+      )
+        cost = Infinity;
+      cost += m === 17 || m === 24 ? 0.3 : m === 21 ? 3 : 1;
+      cells.push({ x, y });
+    };
+    if (a.y === b.y) line(a.x, a.y + 1, b.x, b.y + 1, visit);
+    else {
+      line(a.x, a.y + 1, column, a.y + 1, visit);
+      line(column, a.y + 1, column, b.y + 1, visit);
+      line(column, b.y + 1, b.x, b.y + 1, visit);
+    }
+    if (span <= 5 && cost < best) {
+      best = cost;
+      path = cells;
+    }
+  }
+  return path;
+}
 export function accessRoad(g: Game, t: Town, site: Point, level: number) {
   let target: Point = t,
     best = Infinity;
@@ -147,12 +248,12 @@ export function accessRoad(g: Game, t: Town, site: Point, level: number) {
     }
   }
   // Short lanes join existing blocks. Only small river spans are bridgeable.
-  const cells: Point[] = [];
-  let span = 0;
-  line(site.x, site.y, target.x, target.y, (x, y) => {
-    if (g.w.read(x, y) === 21) span++;
-    cells.push({ x, y });
-  });
+  const urban =
+    level >= 8 && (site.x - t.x) % 5 === 0 && (site.y - t.y) % 6 === 0;
+  const cells: Point[] = (urban && street(g, t, site, target)) || [];
+  if (!cells.length)
+    line(site.x, site.y, target.x, target.y, (x, y) => cells.push({ x, y }));
+  const span = cells.filter(({ x, y }) => g.w.read(x, y) === 21).length;
   for (const { x, y } of cells) {
     const m = g.w.read(x, y);
     if (m === 21 && span <= 5 && level >= 4)

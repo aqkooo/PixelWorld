@@ -3,7 +3,13 @@ import { validStory } from "./story";
 import { maxCyclones, maxSurges, maxWet } from "./waterCycle";
 import { materials } from "./registry/materials";
 import { rules } from "./registry/laws";
-import { economy, lastEra, priorities, modes } from "./registry/eras";
+import {
+  economy,
+  lastEra,
+  priorities,
+  modes,
+  storageCapacity,
+} from "./registry/eras";
 import { powers } from "./registry/disasters";
 import { Game } from "./game";
 import { maxLinks, packageSize } from "./exchange";
@@ -319,9 +325,18 @@ export function restore(json: string) {
     }
     for (const t of g.towns) t.economy = economy();
   }
-  for (const t of g.towns)
+  for (const t of g.towns) {
+    const e = t.economy;
+    if (!e) invalid();
+    for (const k of ["solar", "thermal", "wind", "battery"] as const) {
+      if (e[k] === undefined) e[k] = 0;
+      if (!Number.isInteger(e[k])) invalid();
+    }
     if (
-      !t.economy ||
+      e.battery > storageCapacity ||
+      e.solar > 22 ||
+      ![0, 8].includes(e.wind) ||
+      ![0, 14].includes(e.thermal) ||
       Object.keys(economy()).some(
         (k) =>
           !Number.isFinite(t.economy[k as keyof typeof t.economy]) ||
@@ -329,6 +344,7 @@ export function restore(json: string) {
       )
     )
       invalid();
+  }
   for (const n of g.nations)
     if (
       !Number.isInteger(n.knowledge) ||

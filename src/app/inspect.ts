@@ -4,6 +4,7 @@ import { Game, dist } from "../sim/game";
 import type { Point } from "../sim/nature";
 import { index, key, samplePixel } from "../sim/world/world";
 import { latLon } from "../sim/world/atlas";
+import { solarTime } from "../sim/solar";
 import { materials } from "../sim/registry/materials";
 import { biomes } from "../sim/registry/biomes";
 import { arms } from "../sim/registry/fleet";
@@ -41,6 +42,10 @@ export function inspectAt(
   ];
   if (w.c.template === 6) {
     const { lat, lon } = latLon(w.c, x, y);
+    lines.push(
+      (english ? "Solar time " : "Солнечное время ") +
+        solarTime(w.c, g.tick, x),
+    );
     lines.push(
       Math.abs(lat).toFixed(2) +
         "° " +

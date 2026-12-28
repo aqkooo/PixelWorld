@@ -1,5 +1,11 @@
 import type { Game, Town } from "./game";
-import { era, facilities, lastEra, government } from "./registry/eras";
+import {
+  era,
+  facilities,
+  lastEra,
+  government,
+  storageCapacity,
+} from "./registry/eras";
 import { clamp } from "./world/world";
 import { buildSite, accessRoad } from "./world/settlements";
 import { has } from "./community";
@@ -7,6 +13,8 @@ import { clinic, school, park } from "./registry/services";
 import { adultAge } from "./entities/people";
 import { sites } from "./registry/projects";
 import { reservedStone, support } from "./projects";
+import { darkness } from "./solar";
+import { climate } from "./climate";
 export function develop(g: Game, t: Town) {
   const n = g.nations[t.nation],
     s = t.stock,
@@ -49,12 +57,29 @@ export function develop(g: Game, t: Town) {
   }
   const labor = Math.min(6, Math.ceil(t.pop / 10));
   const wind = has(t, sites.wind);
-  e.power = (works(7) ? (green ? 22 : 15) : 0) + (wind ? 8 : 0);
+  const solar = works(7);
+  e.solar = e.thermal = 0;
+  e.wind = wind ? 8 : 0;
+  if (solar) {
+    const sun = 1 - darkness(g.w.c, g.tick, t.x + 0.5, t.y + 0.5);
+    const sky = climate(g.w, g.tick, g.laws, g.fronts, t.x, t.y).sky;
+    const transmission = sky === 4 ? 0.24 : sky === 1 || sky === 3 ? 0.55 : 1;
+    e.solar = Math.round((green ? 22 : 15) * sun * transmission);
+  } else e.battery = 0;
+  e.power = e.solar + e.wind;
+  // The battery belongs to the solar facility. Serve local loads first,
+  // then draw the reserve and only then start the thermal plant.
+  if (e.power < 12 && e.battery) {
+    const discharge = Math.min(12 - e.power, e.battery);
+    e.battery -= discharge;
+    e.power += discharge;
+  }
   if (age >= 8) e.coal = Math.min(100, e.coal + labor + (production ? 3 : 0));
   if (works(2)) e.oil = Math.min(100, e.oil + labor);
   if (works(1) && e.power < 12 && e.coal >= 2) {
     e.coal -= 2;
-    e.power += 14;
+    e.thermal = 14;
+    e.power += e.thermal;
     e.smog += green ? 1 : 3;
   }
   if (e.coal > 0 && has(t, sites.hoist)) {
@@ -108,6 +133,11 @@ export function develop(g: Game, t: Town) {
     s[0] += labor * 2 * productivity;
   }
   support(g, t);
+  if (solar && e.solar && !e.thermal && e.power > 2) {
+    const charge = Math.min(storageCapacity - e.battery, e.power - 2);
+    e.battery += charge;
+    e.power -= charge;
+  }
   const garden = has(t, park);
   e.smog = clamp(
     e.smog - (green ? 8 : works(7) ? 5 : 1) - Number(garden) - (wind ? 3 : 0),

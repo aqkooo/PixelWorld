@@ -269,6 +269,75 @@ export function sailing(theme: number) {
     );
   });
 }
+function vessel(
+  theme: number,
+  cargo: "cargo" | "aid" | "guards" | "fishing" | "steam",
+  lit: boolean,
+) {
+  return bitmap("vessel/" + theme + cargo + Number(lit), 38, 26, (p) => {
+    const hull = "#1e314a",
+      trim = "#ffe5bb",
+      cabin = "#fbf0d6",
+      signal = lit ? "#ffe588" : "#6ac4dc";
+    const flag = ["#df613c", "#3988d2", "#bc4768"][theme];
+    // Hull, keel, bridge, radar mast and navigation lights.
+    for (let i = 0; i < 6; i++) {
+      p.box(
+        1 + Math.floor(i / 2),
+        17 + i,
+        36 - i * 2,
+        1,
+        i === 3 ? "#cf4936" : hull,
+      );
+      if (i === 1)
+        p.box(3, 17 + i, 31, 1, cargo === "aid" ? "#f4e7d5" : "#406080");
+    }
+    p.box(1, 16, 35, 1, trim);
+    p.box(4, 8, 9, 8, hull);
+    p.box(5, 9, 7, 7, cabin);
+    p.box(3, 8, 11, 3, "#2b4964");
+    for (let i = 4; i <= 12; i += 3) p.box(i, 9, 2, 1, signal);
+    p.box(2, 7, 13, 1, trim);
+    p.box(7, 1, 1, 6, hull);
+    p.box(8, 2, 5, 2, flag);
+    p.box(30, 12, 1, 5, hull);
+    p.dot(30, 12, lit ? "#4efe87" : "#3eb977");
+    if (cargo === "cargo") {
+      for (let k = 0; k < 5; k++) {
+        const x = 13 + (k % 3) * 6,
+          y = k < 3 ? 12 : 8;
+        p.box(x, y, 6, 4, hull);
+        p.box(
+          x,
+          y,
+          5,
+          3,
+          ["#db652b", "#3b94ac", "#ffcb54", "#e3b038", "#cd4844"][k],
+        );
+        p.box(x, y, 5, 1, "#ffffff59");
+      }
+    } else if (cargo === "steam") {
+      for (const x of [15, 22]) {
+        p.box(x, 4, 4, 12, hull);
+        p.box(x, 6, 4, 6, flag);
+        p.box(x + 1, 6, 1, 6, "#fff7ce");
+      }
+      p.box(13, 13, 17, 3, "#cfb797");
+    } else if (cargo === "aid") {
+      p.box(13, 11, 16, 5, cabin);
+      p.box(19, 11, 2, 5, "#1b9d6d");
+      p.box(17, 13, 6, 1, "#1b9d6d");
+    } else if (cargo === "guards") {
+      p.box(13, 13, 12, 3, "#86949c");
+      p.box(17, 11, 5, 3, "#58707f");
+      p.box(20, 11, 7, 1, hull);
+    } else {
+      p.line(17, 15, 21, 6, hull);
+      p.line(19, 7, 29, 12, "#cf8d3e");
+      p.box(23, 13, 6, 3, "#d78932");
+    }
+  });
+}
 function vehicle(mode: number) {
   return bitmap("vehicle" + mode, 32, 23, (p) => {
     if (mode === 3) {
@@ -350,6 +419,7 @@ export function drawPeople(
   time: number,
   animated: boolean,
   selected: number,
+  drawTo: (baseline: number) => void,
 ) {
   const z = c.z,
     p = g.p;
@@ -358,6 +428,13 @@ export function drawPeople(
   const size = clamp(z / 9, 0.3, 3.3);
   const stars = new Set(p.stars);
   let detail = 0;
+  const figures: {
+    i: number;
+    x: number;
+    y: number;
+    phase: number;
+    depth: number;
+  }[] = [];
   // Draw the tracked citizen on top even when the whole family is at home.
   for (let pass = 0; pass < p.count + Number(selected >= 0); pass++) {
     if (pass === selected) continue;
@@ -395,6 +472,20 @@ export function drawPeople(
     const x = q.x + ((hash(i, 1, 7) % 4) - 2) * size,
       y = q.y + 2 * size;
     const phase = isMoving ? Math.floor(time + i) % 2 : 0;
+    figures.push({
+      i,
+      x,
+      y,
+      phase,
+      depth: i === selected ? Infinity : stars.has(i) ? Number.MAX_VALUE : y,
+    });
+  }
+  // Interleave residents and buildings by the position of their feet. A
+  // roof hides a person behind it, but never hides the one being followed.
+  figures.sort((a, b) => a.depth - b.depth);
+  for (const { i, x, y, phase, depth } of figures) {
+    drawTo(depth);
+    const n = g.nations[g.towns[p.town[i]].nation];
     ctx.fillStyle = "#17243866";
     ctx.fillRect(
       Math.round(x - 4 * size),
@@ -412,7 +503,10 @@ export function drawPeople(
       phase,
       p.age[i] >= 260,
     );
-    const height = child ? size * (p.age[i] < 24 ? 0.5 : 0.72) : size;
+    const height =
+      size *
+      (child ? (p.age[i] < 24 ? 0.5 : 0.72) : 1) *
+      (n.knowledge >= 800 && i !== selected ? 0.78 : 1);
     stamp(ctx, picture, x, y, height);
     if (
       (p.hp[i] < 60 || p.hunger[i] > 15 || p.sick[i]) &&
@@ -510,6 +604,7 @@ export function drawTransport(
   c: Camera,
   a: Trip,
   time: number,
+  lit: boolean,
 ) {
   const prev = motion.get(a);
   const ratio = prev && time > 0 ? 1 - clamp((time - prev.tick) / 3, 0, 1) : 0;
@@ -553,9 +648,20 @@ export function drawTransport(
         Math.max(1, Math.round(size)),
       );
     }
+    const origin = g.towns[a.source],
+      k = g.nations[origin.nation].knowledge;
+    const cargo = a.aid
+      ? "aid"
+      : a.kind === "Рыбаки"
+        ? "fishing"
+        : a.kind.includes("Армия")
+          ? "guards"
+          : k < 1000
+            ? "steam"
+            : "cargo";
     stamp(
       ctx,
-      sailing(g.towns[a.source].culture),
+      k >= 800 ? vessel(origin.culture, cargo, lit) : sailing(origin.culture),
       x,
       y + (4 + Math.sin(time * 0.38)) * size,
       size,

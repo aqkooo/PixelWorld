@@ -9,6 +9,7 @@ import { ChunkStore } from "../sim/world/world";
 import { habitat } from "../sim/wildlife";
 import { beginStep } from "../render/life";
 import { defaultView, observe } from "../render/atmosphere";
+import { darkness, solarTime } from "../sim/solar";
 import { townAt } from "../render/labels";
 import { inspectAt, pickResident } from "./inspect";
 import { campLocation, sendRelief } from "../sim/relief";
@@ -782,6 +783,11 @@ function frame(now: number) {
         .filter((t) => t.pop > 0)
         .map((t) => [t.x, t.y, g.nations[t.nation].color]),
       weather: observe(g, c),
+      night: view.night && darkness(g.w.c, g.tick, c.x, c.y) >= 0.5,
+      sundial:
+        g.w.c.template === 6
+          ? solarTime(g.w.c, g.tick, Math.floor(c.x))
+          : undefined,
       animals: g.animals.length,
       tick: g.tick,
       pop: g.towns.reduce((s, t) => s + t.pop, 0),

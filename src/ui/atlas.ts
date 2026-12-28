@@ -5,7 +5,7 @@ import type {
   Sample,
   TownReport,
 } from "../sim/almanac";
-import { eras, modes } from "../sim/registry/eras";
+import { eras, modes, storageCapacity } from "../sim/registry/eras";
 import {
   projects,
   materialsNeeded,
@@ -604,10 +604,25 @@ export function atlas(send: Send, inspect: () => void) {
         e.coal + " · " + e.oil + " · " + e.chips,
       ),
       pair(
-        l("Энергия · связь · ИИ", "Power · network · AI"),
+        l("Остаток энергии · связь · ИИ", "Spare power · network · AI"),
         e.power + " · " + (e.signal ? "✓" : "−") + " · " + (e.ai ? "✓" : "−"),
       ),
     );
+    if (t.age >= 9) {
+      extra.append(
+        pair(
+          l("Солнце · ветер · уголь", "Solar · wind · thermal"),
+          e.solar + " · " + e.wind + " · " + e.thermal,
+        ),
+      );
+      if (t.age >= 15)
+        extra.append(
+          pair(
+            l("Заряд аккумулятора", "Battery charge"),
+            e.battery + " / " + storageCapacity,
+          ),
+        );
+    }
     body.append(extra, make("div", "roster-body"));
     send("roster", { town: t.id });
   }

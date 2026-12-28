@@ -276,6 +276,16 @@ function drawIcon(p: Pen, name: string) {
         p.box(11 - j, name === "Выше" ? j + 1 : 12 - j, j * 2 + 2, 1, pale);
       p.box(10, 5, 4, 5, pale);
       break;
+    case "Ясная ночь":
+      p.oval(11, 12, 8, 8, "#7596cc");
+      p.oval(11, 11, 7, 7, "#ffe5a5");
+      p.oval(14, 8, 6, 6, border);
+      p.box(15, 6, 3, 1, pale);
+      p.box(16, 5, 1, 3, pale);
+      p.box(18, 15, 3, 1, gold);
+      p.box(19, 14, 1, 3, gold);
+      p.dot(13, 11, pale);
+      break;
     case "Ясно":
     case "Засуха":
     case "Оттепель":

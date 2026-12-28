@@ -93,8 +93,8 @@ export const eras = [
   [
     "Энергопереход",
     "Energy transition",
-    "Солнечные станции снижают расход угля и выбросы.",
-    "Solar stations reduce coal consumption and emissions.",
+    "Солнечные станции работают днём. Аккумуляторы запасают избыток, ночью помогают ветер и уголь.",
+    "Solar plants charge batteries during the day. Stored power, wind and coal supply the night shift.",
   ],
   [
     "2026 · Эра ИИ",
@@ -122,6 +122,7 @@ export const facilities = [
   ["Дата-центр", "Data center"],
 ] as const;
 export const lastEra = eras.length - 1;
+export const storageCapacity = 36;
 export const era = (knowledge: number) =>
   Math.min(lastEra, Math.floor(knowledge / 100));
 export const economy = () => ({
@@ -130,6 +131,10 @@ export const economy = () => ({
   coal: 0,
   oil: 0,
   power: 0,
+  solar: 0,
+  thermal: 0,
+  wind: 0,
+  battery: 0,
   smog: 0,
   chips: 0,
   health: 0,

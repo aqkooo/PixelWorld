@@ -492,9 +492,16 @@ worker.onmessage = async ({ data: d }) => {
       (w.degrees > 0 ? "+" : "") +
       w.degrees +
       " °C";
-    if (lastSky !== w.sky) {
-      el("sky").replaceChildren(icon(weatherTypes[w.sky][0], 32));
-      lastSky = w.sky;
+    const iconSky = !w.sky && d.night ? weatherTypes.length : w.sky;
+    el("season").title = d.sundial
+      ? local("Солнечное время в центре карты ", "Solar time at map centre ") +
+        d.sundial
+      : "";
+    if (lastSky !== iconSky) {
+      el("sky").replaceChildren(
+        icon(weatherTypes[iconSky]?.[0] ?? "Ясная ночь", 32),
+      );
+      lastSky = iconSky;
     }
     el("coords").textContent = d.biome
       ? d.x + ", " + d.y + " · " + tr(d.biome)

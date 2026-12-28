@@ -8,6 +8,7 @@ import {
   taxes,
   government,
   governments,
+  storageCapacity,
 } from "../sim/registry/eras";
 import { english, tr } from "./language";
 import { projects } from "../sim/registry/projects";
@@ -133,6 +134,9 @@ export function chronology(send: (action: string, data: object) => void) {
         "\n" + label("Столица · Уголь", "Capital · Coal") + " " + e.coal,
         label("Нефть", "Oil") + " " + e.oil,
         label("Энергия", "Power") + " " + e.power,
+        id >= 15
+          ? label("Заряд", "Battery") + " " + e.battery + "/" + storageCapacity
+          : "",
         label("Смог", "Smog") + " " + e.smog + "%",
         label("Чипы", "Chips") + " " + e.chips,
         e.signal ? label("Сеть онлайн", "Online") : "",

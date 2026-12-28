@@ -2,6 +2,7 @@ import type { Game } from "../sim/game";
 import { climate, type Weather } from "../sim/climate";
 import { hash } from "../sim/math/rng";
 import { clamp } from "../sim/world/world";
+import { darkness, inclination, nightShade, solarAngle } from "../sim/solar";
 import type { Camera } from "./camera";
 import { bitmap, stamp, type Context } from "./pixel";
 
@@ -31,12 +32,107 @@ export function observe(g: Game, c: Camera) {
     clamp(Math.floor(c.y), 0, g.w.c.height - 1),
   );
 }
-export function twilight(t: number) {
-  // Long daylight, shorter golden hour and blue hour. One artist's light cycle
-  // represents several years of simulated time.
-  const phase = (t + 160) % 420;
-  const k = Math.min(1, Math.max(0, (Math.abs(phase - 165) - 102) / 64));
-  return k * k * (3 - 2 * k);
+// Rasterise the moving day-night boundary once per quarter tick, independently
+// of the size and zoom of the map. Only the light field is interpolated.
+let veil: OffscreenCanvas | undefined,
+  sunset: ImageData | undefined,
+  lastSun = -1;
+function globeLight(time: number) {
+  const frame = Math.floor(time * 4);
+  const cols = 224,
+    rows = 112;
+  veil ??= new OffscreenCanvas(cols, rows);
+  if (lastSun === frame) return veil;
+  const ctx = veil.getContext("2d")!;
+  sunset ??= ctx.createImageData(cols, rows);
+  const data = sunset.data,
+    tilt = inclination(frame / 4);
+  const meridians = Float64Array.from({ length: cols }, (_, x) =>
+    solarAngle(frame / 4, (x + 0.5) / cols),
+  );
+  let offset = 0;
+  for (let row = 0; row < rows; row++) {
+    const lat = Math.PI * (0.5 - (row + 0.5) / rows);
+    const a = Math.sin(lat) * Math.sin(tilt),
+      b = Math.cos(lat) * Math.cos(tilt);
+    for (let x = 0; x < cols; x++) {
+      const d = nightShade(a + b * meridians[x]),
+        glow = 4 * d * (1 - d);
+      const amber = glow * 0.22 * (1 - d * 0.55),
+        blue = 0.56 * d;
+      const alpha = amber + blue;
+      const ratio = alpha > 0 ? amber / alpha : 0;
+      data[offset++] = 15 + 238 * ratio;
+      data[offset++] = 24 + 93 * ratio;
+      data[offset++] = 76 - 31 * ratio;
+      data[offset++] = alpha * 255;
+    }
+  }
+  ctx.putImageData(sunset, 0, 0);
+  lastSun = frame;
+  return veil;
+}
+function lights(ctx: Context, g: Game, c: Camera, time: number) {
+  const { w, h, z } = c;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const town of g.towns) {
+    if (!town.pop) continue;
+    const modern = g.nations[town.nation].knowledge >= 900;
+    const lit = !modern || town.economy.power > 0;
+    const night = darkness(g.w.c, time, town.x + 0.5, town.y + 0.5);
+    if (night <= 0.31) continue;
+    const center = c.worldToScreen(town.x + 0.5, town.y + 0.5),
+      margin = 32 * z + 22;
+    if (
+      center.x < -margin ||
+      center.x > w + margin ||
+      center.y < -margin ||
+      center.y > h + margin
+    )
+      continue;
+    const glow = (x: number, y: number, r: number, power: number) => {
+      const light = ctx.createRadialGradient(x, y, 0, x, y, r);
+      light.addColorStop(0, "rgba(255,171,63," + (night - 0.31) * power + ")");
+      light.addColorStop(1, "#ffa33800");
+      ctx.fillStyle = light;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    if (z < 1.5) {
+      if (!lit) continue;
+      glow(
+        center.x,
+        center.y,
+        Math.max(4, Math.min(24, z * (modern ? 18 : 8))),
+        modern ? 0.85 : 0.44,
+      );
+    }
+    for (const b of town.houses) {
+      if (b.hp <= 0 || !lit || [2, 4, 13, 18, 20, 26].includes(b.kind))
+        continue;
+      const q = c.worldToScreen(b.x + 0.5, b.y - 0.2),
+        radius = Math.min(65, 2.34 * z);
+      if (
+        q.x < -radius ||
+        q.x > w + radius ||
+        q.y < -radius ||
+        q.y > h + radius
+      )
+        continue;
+      if (z < 1.5) {
+        if (!modern && b.kind !== 0 && b.kind !== 5) continue;
+        ctx.fillStyle = "rgba(255,209,117," + (night - 0.31) * 1.18 + ")";
+        const size = z < 0.38 ? 1 : 2;
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), size, size);
+      } else if (
+        [0, 5, 7, 10, 11, 19, 23].includes(b.kind) ||
+        (modern && [1, 9].includes(b.kind))
+      ) {
+        glow(q.x, q.y, radius, modern ? 0.51 : 0.61);
+      }
+    }
+  }
+  ctx.restore();
 }
 function cloud(n: number, shadow: boolean) {
   return bitmap("cloud" + n + Number(shadow), 83, 34, (p) => {
@@ -111,14 +207,24 @@ export function air(
   weather: Weather,
   options: ViewOptions,
 ) {
-  const dark = options.night ? twilight(time) : 0;
+  const dark = options.night ? darkness(g.w.c, time, c.x, c.y) : 0;
   const { w, h, z } = c;
   const topLeft = c.worldToScreen(0, 0);
   ctx.save();
   ctx.beginPath();
   ctx.rect(topLeft.x, topLeft.y, g.w.c.width * z, g.w.c.height * z);
   ctx.clip();
-  if (dark > 0.01) {
+  if (options.night && g.w.c.template === 6) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(
+      globeLight(time),
+      topLeft.x,
+      topLeft.y,
+      g.w.c.width * z,
+      g.w.c.height * z,
+    );
+    ctx.imageSmoothingEnabled = false;
+  } else if (dark > 0.01) {
     ctx.fillStyle = "rgba(255,134,61," + Math.sin(dark * Math.PI) * 0.2 + ")";
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = "rgba(23,32,89," + dark * 0.48 + ")";
@@ -201,38 +307,7 @@ export function air(
         );
       ctx.restore();
     }
-    if (dark > 0.35) {
-      ctx.globalCompositeOperation = "lighter";
-      for (const town of g.towns) {
-        if (!town.pop) continue;
-        for (const b of town.houses) {
-          if (![0, 5, 7, 10, 11, 19].includes(b.kind)) continue;
-          if (
-            b.kind !== 0 &&
-            !town.economy.power &&
-            g.nations[town.nation].knowledge >= 900
-          )
-            continue;
-          const q = c.worldToScreen(b.x + 0.5, b.y - 0.2),
-            radius = Math.min(65, 2.45 * z);
-          if (
-            q.x < -radius ||
-            q.x > w + radius ||
-            q.y < -radius ||
-            q.y > h + radius
-          )
-            continue;
-          const light = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, radius);
-          light.addColorStop(
-            0,
-            "rgba(255,165,49," + (dark - 0.35) * 0.57 + ")",
-          );
-          light.addColorStop(1, "#ffa33800");
-          ctx.fillStyle = light;
-          ctx.fillRect(q.x - radius, q.y - radius, radius * 2, radius * 2);
-        }
-      }
-    }
   }
+  if (options.night) lights(ctx, g, c, time);
   ctx.restore();
 }

@@ -1,4 +1,5 @@
 import { english, tr, local as l } from "./language";
+import { dwelling, dwellings } from "../sim/registry/dwellings";
 import { architecture } from "../render/architecture";
 import { villager } from "../render/life";
 import { hash } from "../sim/math/rng";
@@ -95,7 +96,10 @@ export function portrait(p: Citizen, t: TownReport, h = 36) {
 export function building(kind: number, t: TownReport) {
   if (kind >= projectStart) return projects[kind - projectStart].name[+english];
   if (kind === 0 && t.age >= 4) return tr("Фонтан");
-  if (kind === 10 && t.age >= 9) return tr("Жилой дом");
+  const home = dwelling(kind, t.age);
+  if (home) return dwellings[home][+english];
+  if (t.age >= 9 && kind === 4) return l("Водонапорная башня", "Water tower");
+  if (t.age >= 9 && kind === 8) return l("Грузовой порт", "Cargo port");
   if (kind < buildings.length) return tr(buildings[kind]);
   if (kind === 20) return tr("Мельница");
   return kind >= serviceStart

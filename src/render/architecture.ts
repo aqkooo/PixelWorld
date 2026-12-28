@@ -1,4 +1,6 @@
 import { bitmap, Pen, stamp, type Context } from "./pixel";
+import { residences, roundhouse, utilities } from "./city";
+import { dwelling } from "../sim/registry/dwellings";
 import { landmark } from "./landmarks";
 import { projectStart } from "../sim/registry/projects";
 import type { Town, House } from "../sim/game";
@@ -247,7 +249,7 @@ function dock(p: Pen, theme: number) {
 function tower(p: Pen, kind: number, lit: boolean, variant: number) {
   const light = lit ? "#ffe471" : "#86cdd2",
     main = kind === 19 ? "#364467" : variant % 2 ? "#718499" : "#a1b2b3";
-  const height = kind === 19 ? 24 : kind === 10 ? 20 + variant * 2 : 15;
+  const height = kind === 19 ? 24 : 15;
   const y = 29 - height;
   p.box(4, y, 22, height + 1, "#283147");
   p.box(5, y, 14, height, main);
@@ -332,8 +334,7 @@ function industry(p: Pen, kind: number, lit: boolean, variant: number) {
     p.dot(21, 2, red);
     p.box(1, 29, 29, 3, steel);
     for (let x = 2; x < 29; x += 5) p.box(x, 30, 3, 1, white);
-  } else if (kind === 16 || kind === 19 || kind === 10)
-    tower(p, kind, lit, variant);
+  } else if (kind === 16 || kind === 19) tower(p, kind, lit, variant);
   else {
     for (const x of [17, 23]) {
       p.box(x, 4, 5, 20, steel);
@@ -532,12 +533,19 @@ export function architecture(
   season: number,
 ) {
   if (kind >= projectStart) return landmark(kind, lit, season);
-  const towerBlock = kind === 10 && age >= 9;
-  const style = kind === 2 || kind === park ? season : 0;
+  const home = dwelling(kind, age);
+  if (home === "brick" || home === "apartments" || home === "highrise")
+    return residences(kind, home, theme, variant, lit, season);
+  const urban = age >= 9 && [3, 4, 5, 6, 7, 8].includes(kind);
+  const style =
+    kind === 2 || kind === park || (urban && (kind === 5 || kind === 7))
+      ? season
+      : 0;
   return bitmap(
     [
       "building",
-      towerBlock ? "tower" : kind,
+      kind,
+      home ?? (urban ? "city" : "village"),
       theme,
       variant,
       Number(lit),
@@ -548,13 +556,15 @@ export function architecture(
     (p) => {
       if (kind === 0) fountain(p, lit);
       else if (kind >= 21 && kind <= 26) civic(p, kind, lit, season, theme);
-      else if (kind === 1) tent(p, tiles[theme]);
+      else if (home === "tent") tent(p, tiles[theme]);
+      else if (home === "hut") roundhouse(p, kind, variant, lit);
+      else if (urban) utilities(p, kind, lit, theme, season);
       else if (kind === 2) crops(p, season, variant);
       else if (kind === 4) well(p, tiles[theme]);
       else if (kind === 7) market(p, tiles[theme]);
       else if (kind === 8) dock(p, theme);
       else if (kind === 20) mill(p);
-      else if (kind >= 11 || towerBlock) industry(p, kind, lit, variant);
+      else if (kind >= 11) industry(p, kind, lit, variant);
       else cottage(p, kind, variant, theme, lit);
     },
   );
@@ -610,7 +620,8 @@ export function building(
               : kind >= 11
                 ? 1.04
                 : 1;
-  const scale = s * f;
+  const scale =
+    s * (age >= 8 && kind === 5 ? 1.08 : age >= 8 && kind === 1 ? 1 : f);
   const base = y + 4 * scale;
   const rect = (
     dx: number,
@@ -659,7 +670,7 @@ export function building(
   }
   if (kind === firehouse && tick % 16 < 5) rect(-6, -10, 2, 1, "#95ebff");
   if (kind === 5 || kind === 6 || kind === watchtower) {
-    const h = kind === 5 ? -37 : -30;
+    const h = kind === 5 ? -37 : kind === 6 && age >= 9 ? -28 : -30;
     rect(0, h, 1, 10, ink);
     rect(1, h, 8, 5, ink);
     rect(1, h, 7, 4, color);
@@ -670,7 +681,7 @@ export function building(
   if (kind === 17 && tick % 16 < 8) rect(-1, -30, 2, 2, "#ff5155");
   if (
     ((kind === 11 || kind === 12) && t.economy.smog > 0) ||
-    ((kind === 9 || kind === 10) && age < 9 && variant !== 2)
+    ((kind === 9 || kind === 10) && age >= 4 && age < 9 && variant !== 2)
   ) {
     for (let i = 0; i < 3; i++) {
       const step = (tick * 0.65 + i * 7 + b.x) % 22;

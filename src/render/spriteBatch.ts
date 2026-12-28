@@ -4,8 +4,10 @@ import { drawWeatherEvents } from "./weatherEvents";
 import { atlasFrame } from "./chart";
 import { names } from "./labels";
 import { corridors } from "./corridors";
-import { air, observe, twilight, type ViewOptions } from "./atmosphere";
+import { air, observe, type ViewOptions } from "./atmosphere";
+import { darkness } from "../sim/solar";
 import { building } from "./architecture";
+import { streets } from "./streets";
 import { scaffold } from "./landmarks";
 import { drawCritters, drawPeople, drawTransport } from "./life";
 import { seasonAt } from "../sim/climate";
@@ -39,8 +41,11 @@ export function sprites(
   ctx.clearRect(0, 0, w, h);
   ctx.imageSmoothingEnabled = false;
   const weather = observe(g, c);
-  const phase = options.motion ? time : 0,
-    lit = options.night && twilight(time) > 0.3;
+  const phase = options.motion ? time : 0;
+  const lampAt = (x: number, y: number) =>
+    layer === 0 &&
+    options.night &&
+    darkness(g.w.c, time, x + 0.5, y + 0.5) > 0.3;
   const rect = (x: number, y: number, a: number, b: number, color: string) => {
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(a), Math.ceil(b));
@@ -76,9 +81,11 @@ export function sprites(
     }
   if (layer === 0 || layer === 8) corridors(ctx, g, c, layer === 8, phase);
   const s = clamp(z / 3, 1, 7);
+  const skyline: { y: number; draw: () => void }[] = [];
   for (const t of g.towns) {
     if (!t.pop) continue;
     const n = g.nations[t.nation],
+      lit = lampAt(t.x, t.y),
       q = c.worldToScreen(t.x, t.y);
     if (t.camp && (layer < 4 || layer === 8))
       drawCamp(ctx, c, t.camp, phase, lit);
@@ -91,44 +98,47 @@ export function sprites(
       ctx.fill();
     }
     if (z < 1.5 || (layer >= 4 && layer !== 8)) continue;
+    const age = era(n.knowledge);
+    if (layer === 0 && options.detail) streets(ctx, g, c, t, lit, age);
     const season = seasonAt(
       tick,
       g.w.c.template === 6 && t.y > g.w.c.height * 0.5,
       g.laws.seasons,
     );
-    const ordered = t.project ? [...t.houses, t.project] : [...t.houses];
-    ordered.sort((a, b) => a.y - b.y);
+    const ordered = t.project ? [...t.houses, t.project] : t.houses;
     for (const b of ordered) {
       const { x, y } = c.worldToScreen(b.x + 0.5, b.y + 0.5);
       if ("work" in b) {
-        scaffold(ctx, b, x, y, z, phase, season);
+        skyline.push({
+          y,
+          draw: () => scaffold(ctx, b, x, y, z, phase, season),
+        });
         continue;
       }
-      if (x < -90 || x > w + 90 || y < -25 || y > h + 180 || b.hp <= 0)
+      if (x < -90 || x > w + 90 || y < -25 || y > h + 232 || b.hp <= 0)
         continue;
-      building(
-        ctx,
-        t,
-        b,
-        era(n.knowledge),
-        n.color,
-        x,
+      skyline.push({
         y,
-        z,
-        phase,
-        lit,
-        season,
-      );
+        draw: () =>
+          building(ctx, t, b, age, n.color, x, y, z, phase, lit, season),
+      });
     }
   }
   if (layer < 4 || layer === 8) {
-    drawPeople(ctx, g, c, time, options.motion, person);
+    skyline.sort((a, b) => a.y - b.y);
+    let index = 0;
+    const drawTo = (baseline: number) => {
+      while (index < skyline.length && skyline[index].y <= baseline)
+        skyline[index++].draw();
+    };
     if (layer === 0) drawCritters(ctx, g, c, phase);
+    drawPeople(ctx, g, c, time, options.motion, person, drawTo);
+    drawTo(Infinity);
   }
   for (const a of g.trips) {
     const { x, y } = c.worldToScreen(a.x + 0.5, a.y + 0.5);
     if (x < -90 || x > w + 90 || y < -90 || y > h + 90) continue;
-    if (z >= 1.25) drawTransport(ctx, g, c, a, phase);
+    if (z >= 1.25) drawTransport(ctx, g, c, a, phase, lampAt(a.x, a.y));
     else if (layer === 8) rect(x - 2, y - 2, 4, 4, "#ffd46b");
     if (a.aid) aidMarker(ctx, x, y, clamp(z / 8, 0.32, 3.2));
     if (z >= 0.8 && a.kind.includes("Армия")) {
