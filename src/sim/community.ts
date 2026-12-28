@@ -84,12 +84,14 @@ export function fightFires(g: Game) {
 
 /** One deterministic pass per birth cycle. Selection does not depend on how
  * many cells of the world have been visited or the order of the spatial grid. */
-export function parents(g: Game) {
+export function parents(g: Game, due: number[]) {
   const p = g.p;
   const result = new Int32Array(g.towns.length).fill(-1);
-  const best = new Uint32Array(g.towns.length).fill(0xffffffff);
+  const best = new Uint32Array(g.towns.length);
+  for (const i of due) best[i] = 0xffffffff;
   for (let i = 0; i < p.count; i++) {
     if (
+      !best[p.town[i]] ||
       !p.hp[i] ||
       p.sick[i] ||
       p.hunger[i] ||

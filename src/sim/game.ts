@@ -96,10 +96,23 @@ export type Trip = Point & {
   aid?: boolean;
   freight?: "chips" | "oil" | "coal";
 };
+const solid = Uint8Array.from(materials, (m) => +m.walk);
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+// Towns and realms keep house on their own days. The offsets are fixed by the
+// number of the town, so replays and saves agree, and a large world never does
+// all of its bookkeeping inside a single tick.
+export const phase = (i: number) => (i * 83) % 600;
 export const territory = (x: number, y: number) => (y >> 3) * 2048 + (x >> 3);
 export class Game {
   #paths = new Map<number, HomeField>();
+  #turn = 0;
+  // Local calendar of the town or realm being managed right now.
+  get turn() {
+    return this.#turn;
+  }
+  at(id: number) {
+    return (this.#turn = this.tick + phase(id));
+  }
   w: ChunkStore;
   r: Random;
   p = new People();
@@ -136,7 +149,7 @@ export class Game {
       this.effects.push({ x, y, id, end: this.tick + 10 });
   };
   walk(x: number, y: number) {
-    return materials[this.w.read(x, y)].walk;
+    return solid[this.w.read(x, y)] === 1;
   }
   nearest(q: Point) {
     let d = Infinity,
@@ -657,13 +670,19 @@ export class Game {
         }
       }
     }
-    if (tick % 20 === 0) {
-      advance(this);
-      const families =
-        tick % 80 === 0 && this.laws.births ? parents(this) : undefined;
-      this.towns.forEach((t, i) => {
-        if (t.pop) this.manage(t, i, families?.[i]);
-      });
+    advance(this);
+    const due: number[] = [];
+    let brood = false;
+    for (let i = 0; i < this.towns.length; i++)
+      if (this.towns[i].pop && this.at(i) % 20 === 0) {
+        due.push(i);
+        brood ||= this.turn % 80 === 0;
+      }
+    const families =
+      brood && this.laws.births ? parents(this, due) : undefined;
+    for (const i of due) {
+      const t = this.towns[i];
+      if (t.pop) this.manage(t, i, families?.[i]);
     }
     if (tick % 3 === 0) this.travel();
     if (tick % 100 === 0) pruneLinks(this);
@@ -716,6 +735,7 @@ export class Game {
     if (capital) this.succeed(capital, n.king);
   }
   manage(t: Town, i: number, parent?: number) {
+    this.at(i);
     const n = this.nations[t.nation],
       s = t.stock,
       k = this.p.trait[n.king],
@@ -751,7 +771,7 @@ export class Game {
         const fields = t.houses.filter((h) => h.kind === 2 && h.hp > 0).length;
         if (fields && weather.degrees >= 0) s[0] += Math.min(8, fields * 2);
       }
-      if (this.tick % 200 === 0) {
+      if (this.turn % 200 === 0) {
         b.hp -= 2;
         if (b.hp < 80 && s[1] >= repair) {
           b.hp = 100;
@@ -801,7 +821,7 @@ export class Game {
       )
         kind = 20;
       const berth =
-        level >= 4 && !t.port && a >= 4 && (a === 4 || this.tick % 200 === 0)
+        level >= 4 && !t.port && a >= 4 && (a === 4 || this.turn % 200 === 0)
           ? harbour(this, t)
           : undefined;
       const site = berth ?? buildSite(this, t, kind);
@@ -817,7 +837,7 @@ export class Game {
         accessRoad(this, t, site, level);
       }
     }
-    if (this.tick % 100 === 0) publicWorks(this, t, level);
+    if (this.turn % 100 === 0) publicWorks(this, t, level);
     if (has(t, sites.quarry)) s[2] += 2;
     if (s[0] < t.pop * 2 && has(t, sites.smokehouse) && this.laws.foodChain) {
       let hunters = 0;
@@ -831,7 +851,7 @@ export class Game {
       });
       s[0] += Math.min(6, hunters * 2);
     }
-    if (t.culture === 1 && this.tick % 100 === 0) s[2]++;
+    if (t.culture === 1 && this.turn % 100 === 0) s[2]++;
     if (level >= 2 && s[3] && s[1] && t.pop >= 5) {
       s[3]--;
       s[1]--;
@@ -851,13 +871,13 @@ export class Game {
       s[4]--;
       n.gold += k === 2 ? 3 : 1;
     }
-    if (this.tick % 80 === 0) storeGoods(t);
+    if (this.turn % 80 === 0) storeGoods(t);
     if (
       this.laws.births &&
-      this.tick % 80 === 0 &&
+      this.turn % 80 === 0 &&
       s[0] > t.pop * 2 &&
       t.pop < housing(t) &&
-      (parent ??= parents(this)[i]) >= 0 &&
+      (parent ??= parents(this, [i])[i]) >= 0 &&
       this.walk(t.x, t.y) &&
       this.p.canAdd(1)
     ) {
@@ -869,10 +889,10 @@ export class Game {
       t.pop++;
       s[0] -= 3;
     }
-    this.claim(t, i);
+    if (this.turn % 200 === 0) this.claim(t, i);
     if (
       t.port &&
-      this.tick % 100 === 0 &&
+      this.turn % 100 === 0 &&
       !this.trips.some((a) => a.source === i && a.kind === "Рыбаки")
     ) {
       this.trips.push({
@@ -886,11 +906,11 @@ export class Game {
     }
     if (
       t.culture !== n.culture &&
-      this.tick % 600 === 0 &&
+      this.turn % 600 === 0 &&
       this.r.next() < 0.35
     )
       t.culture = n.culture;
-    if (this.tick % 100) return;
+    if (this.turn % 100) return;
     const peers = this.towns.filter((a) => a.nation === t.nation && a.pop);
     if (peers.length > 4 && peers[0] !== t)
       t.loyalty -= k === 2 ? 9 : n.knowledge >= 1200 ? 2 : 4;
@@ -916,7 +936,7 @@ export class Game {
       this.laws.expansion &&
       t.pop >= 24 &&
       s[0] > 70 &&
-      this.tick % 500 === 0 &&
+      this.turn % 500 === 0 &&
       this.towns.length < 250
     ) {
       const a = this.r.next() * 6.28,

@@ -83,6 +83,7 @@ worker.postMessage(
     english,
     view: prefs.view,
     stress: location.hash === "#stress",
+    perf: location.hash === "#perf",
     base,
     overlay,
     config,
@@ -484,6 +485,18 @@ watch.onclick=()=>send("siege");
 nextTitan.onclick=()=>send("nextTitan");
 let lastSky = -1;
 worker.onmessage = async ({ data: d }) => {
+  if (d.perf) {
+    let out = document.getElementById("perf");
+    if (!out) {
+      out = document.createElement("pre");
+      out.id = "perf";
+      out.style.cssText =
+        "position:fixed;inset:0;z-index:99;margin:0;padding:16px;background:#1d1a17;color:#f3e6c8;font:14px/1.6 monospace;white-space:pre-wrap";
+      document.body.append(out);
+    }
+    out.textContent += d.perf + "\n";
+    return;
+  }
   if(d.siege){
     const {available,watching,total,subject:a}=d.siege;
     el("siegeBar").hidden=!available;

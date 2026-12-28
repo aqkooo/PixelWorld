@@ -1,9 +1,11 @@
 import { Chunk } from "../sim/world/world";
-import { pixels, region } from "./surface";
+import { pixels, regions } from "./surface";
 import { WorldRenderer } from "./canvas2dRenderer";
 export class GLRenderer implements WorldRenderer {
   pool = new Map<Chunk, { tex: WebGLTexture; layer: number }>();
   program: WebGLProgram;
+  private rect: WebGLUniformLocation | null;
+  private size: WebGLUniformLocation | null;
   constructor(public gl: WebGL2RenderingContext) {
     const p = (this.program = gl.createProgram()!);
     for (const [type, src] of [
@@ -30,6 +32,8 @@ void main(){vec3 c=texture(tile,uv).rgb;color=vec4(c,1.);}`,
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error("WebGL");
     gl.useProgram(p);
+    this.rect = gl.getUniformLocation(p, "rect");
+    this.size = gl.getUniformLocation(p, "size");
   }
   start() {
     const g = this.gl;
@@ -57,7 +61,7 @@ void main(){vec3 c=texture(tile,uv).rgb;color=vec4(c,1.);}`,
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST);
-      const rect = region(a, entry.layer !== layer);
+      for (const rect of regions(a, entry.layer !== layer))
       if (entry.layer < 0)
         g.texImage2D(
           g.TEXTURE_2D,
@@ -86,14 +90,14 @@ void main(){vec3 c=texture(tile,uv).rgb;color=vec4(c,1.);}`,
       a.rendered();
     }
     g.uniform4f(
-      g.getUniformLocation(this.program, "rect"),
+      this.rect,
       x / g.canvas.width,
       y / g.canvas.height,
       w / g.canvas.width,
       h / g.canvas.height,
     );
     g.uniform2f(
-      g.getUniformLocation(this.program, "size"),
+      this.size,
       a.width / 256,
       a.height / 256,
     );

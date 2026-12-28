@@ -43,6 +43,7 @@ import {
 import { GLRenderer } from "../render/webgl2Renderer";
 import { sprites } from "../render/spriteBatch";
 import { Clock } from "./clock";
+import { perf } from "./bench";
 let g: Game,
   c: Camera,
   r: WorldRenderer,
@@ -112,10 +113,23 @@ let lastMap = -1,
   lastBounds = "",
   lastMapTime = -1000,
   lastCamera = -100;
+// The small map is repainted only where its blocks have changed.
+let sheet: { a: object; buf: Uint8ClampedArray; seen: Uint32Array } | undefined;
 function overview(w: ChunkStore) {
   const a = w.overview;
+  if (sheet?.a !== a) sheet = { a, buf: pixels(a, 0), seen: a.blocks.slice() };
+  else
+    for (let i = 0; i < 64; i++) {
+      if (sheet.seen[i] === a.blocks[i]) continue;
+      sheet.seen[i] = a.blocks[i];
+      const x = (i & 7) * 32,
+        y = (i >> 3) * 32,
+        part = pixels(a, 0, { x, y, width: 32, height: 32 });
+      for (let j = 0; j < 32; j++)
+        sheet.buf.set(part.subarray(j * 128, j * 128 + 128), ((y + j) * 256 + x) * 4);
+    }
   return {
-    buf: pixels(a, 0),
+    buf: sheet.buf,
     cols: a.width,
     rows: a.height,
     w: w.c.width,
@@ -125,7 +139,7 @@ function overview(w: ChunkStore) {
 function sendCamera(now: number) {
   if (
     lastMap < 0 ||
-    (g.w.overview.revision !== lastMap && now - lastMapTime > 900)
+    (g.w.overview.revision !== lastMap && now - lastMapTime > 1500)
   ) {
     lastMap = g.w.overview.revision;
     lastMapTime = now;
@@ -405,6 +419,7 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
   }
 }
 self.onmessage = ({ data: d }) => {
+  touched = true;
   try {
     if(siege.active && ["pan","zoom","fit","focusRisk","town","cycle","person","centre","jump","follow","paint"].includes(d.action)) siege.stop(c);
     switch (d.action) {
@@ -429,6 +444,10 @@ self.onmessage = ({ data: d }) => {
           ? new GLRenderer(gl)
           : new CanvasRenderer(base.getContext("2d")!);
         reset(d.config);
+        if (d.perf) {
+          void perf((line) => send({ perf: line }));
+          break;
+        }
         if (d.stress) {
           bench = true;
           const test = stress();
@@ -834,7 +853,23 @@ self.onmessage = ({ data: d }) => {
     send({ error: String(e) });
   }
 };
+let still = 0,
+  touched = true;
 function frame(now: number) {
+  // A 120 Hz screen gains nothing from pixel art drawn twice as often. A
+  // paused world that nobody touches is redrawn a few times a second.
+  if (last && now - last < 10.5) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  still = speed || touched || zoom !== 1 || photo || siege.active ? 0 : still + 1;
+  touched = false;
+  if (still > 20 && still % 8) {
+    last = now;
+    frames++;
+    requestAnimationFrame(frame);
+    return;
+  }
   const ms = last ? now - last : 0;
   last = now;
   const steps = clock.advance(ms, speed);

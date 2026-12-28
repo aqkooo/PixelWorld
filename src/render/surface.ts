@@ -89,14 +89,21 @@ const grass = (m: number) =>
   m === 4 || m === 5 || m === 14 || m === 25 || m === 15 || m === 20;
 const resources = [6, 12, 13, 14, 18, 25];
 export const fullTile = { x: 0, y: 0, width: 256, height: 256 };
-export function region(a: Chunk, all: boolean) {
-  if (all || a.right < a.left) return fullTile;
-  return {
-    x: a.left,
-    y: a.top,
-    width: a.right - a.left + 1,
-    height: a.bottom - a.top + 1,
-  };
+type Area = typeof fullTile;
+// Changed blocks, joined into strips. Two people working at opposite ends of
+// a chunk no longer cost a redraw of everything between them.
+export function regions(a: Chunk, all: boolean) {
+  if (all) return [fullTile];
+  const out: Area[] = [];
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++) {
+      if (!a.dirtyBlocks[y * 8 + x]) continue;
+      const last = out[out.length - 1];
+      if (last && last.y === y * 32 && last.x + last.width === x * 32)
+        last.width += 32;
+      else out.push({ x: x * 32, y: y * 32, width: 32, height: 32 });
+    }
+  return out;
 }
 export function pixels(a: Chunk, layer: number, area = fullTile) {
   const buf = new Uint8ClampedArray(area.width * area.height * 4),

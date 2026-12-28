@@ -2,6 +2,19 @@ import { ChunkStore } from "./world";
 import { materials, water } from "../registry/materials";
 import type { Point } from "../nature";
 import { line } from "../registry/tools";
+// Reusable open-addressed table for the short searches below. A new search only
+// raises the stamp, so nothing has to be cleared or collected.
+const slots = 65536,
+  keys = new Int32Array(slots),
+  from = new Int32Array(slots),
+  stamps = new Int32Array(slots),
+  frontier = new Int32Array(slots);
+let stamp = 0;
+function slot(k: number) {
+  let i = Math.imul(k, 0x9e3779b1) >>> 16;
+  while (stamps[i] === stamp && keys[i] !== k) i = (i + 1) & (slots - 1);
+  return i;
+}
 // Use a straight path when possible, then bounded local breadth-first search.
 export function route(
   w: ChunkStore,
@@ -24,25 +37,31 @@ export function route(
   if (ok) return direct.reverse();
   const origin = start.y * 10000 + start.x,
     goal = end.y * 10000 + end.x;
-  const queue = [origin],
-    parents = new Map([[origin, -1]]);
-  for (let i = 0; i < queue.length && i < budget; i++) {
-    const pos = queue[i],
+  stamp++;
+  const put = (k: number, parent: number, i: number) => {
+    stamps[i] = stamp;
+    keys[i] = k;
+    from[i] = parent;
+  };
+  put(origin, -1, slot(origin));
+  frontier[0] = origin;
+  const limit = Math.min(budget, 15000);
+  for (let i = 0, end = 1; i < end && i < limit; i++) {
+    const pos = frontier[i],
       x = pos % 10000,
       y = Math.floor(pos / 10000);
-    for (const [u, v] of [
-      [x + 1, y],
-      [x, y + 1],
-      [x - 1, y],
-      [x, y - 1],
-    ]) {
-      const k = v * 10000 + u;
-      if (parents.has(k) || !pass(u, v)) continue;
-      parents.set(k, pos);
-      queue.push(k);
+    for (let d = 0; d < 4; d++) {
+      const u = d === 0 ? x + 1 : d === 2 ? x - 1 : x,
+        v = d === 1 ? y + 1 : d === 3 ? y - 1 : y,
+        k = v * 10000 + u;
+      if (!pass(u, v)) continue;
+      const at = slot(k);
+      if (stamps[at] === stamp) continue;
+      put(k, pos, at);
+      frontier[end++] = k;
       if (k === goal) {
         const path: Point[] = [];
-        for (let j = k; j !== origin; j = parents.get(j)!)
+        for (let j = k; j !== origin; j = from[slot(j)])
           path.push({ x: j % 10000, y: Math.floor(j / 10000) });
         return path;
       }

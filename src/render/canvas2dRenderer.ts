@@ -1,5 +1,5 @@
 import { Chunk, ChunkStore } from "../sim/world/world";
-import { pixels, region } from "./surface";
+import { pixels, regions } from "./surface";
 import { Camera } from "./camera";
 export interface WorldRenderer {
   start(time: number): void;
@@ -24,12 +24,12 @@ export class CanvasRenderer implements WorldRenderer {
     let entry = this.cache.get(a);
     if (!entry || entry.layer !== layer || a.dirtyRender) {
       const c = entry?.c ?? new OffscreenCanvas(256, 256);
-      const rect = region(a, !entry || entry.layer !== layer);
-      c.getContext("2d")!.putImageData(
-        new ImageData(pixels(a, layer, rect), rect.width),
-        rect.x,
-        rect.y,
-      );
+      for (const rect of regions(a, !entry || entry.layer !== layer))
+        c.getContext("2d")!.putImageData(
+          new ImageData(pixels(a, layer, rect), rect.width),
+          rect.x,
+          rect.y,
+        );
       entry = { c, layer };
       this.cache.set(a, entry);
       a.rendered();
@@ -60,7 +60,6 @@ export function terrain(
       layer,
     );
   };
-  draw(w.overview, w.step);
   const [l, h] = c.bounds();
   let stride = 1;
   while (
@@ -68,10 +67,16 @@ export function terrain(
     (c.w * c.h) / (c.z * c.z * stride * stride) > 256 * 256 * 30
   )
     stride *= 2;
+  // The overview only shows where the detailed ground is not ready yet.
+  let ready = stride === 1 || stride < w.step;
+  const size = stride * 256;
+  for (let y = Math.max(0, Math.floor(l.y / size)); ready && y * size <= Math.min(w.c.height - 1, h.y); y++)
+    for (let x = Math.max(0, Math.floor(l.x / size)); ready && x * size <= Math.min(w.c.width - 1, h.x); x++)
+      ready = stride > 1 ? w.lod.has(w.lodKey(x * size, y * size, stride)) : w.chunks.has(y * 40 + x);
+  if (!ready) draw(w.overview, w.step);
   if (stride >= w.step && stride > 1) return;
   if (stride > 1) {
-    let count = 2;
-    const size = stride * 256;
+    let count = 1;
     for (
       let y = Math.max(0, Math.floor(l.y / size) * size);
       y < Math.min(w.c.height, h.y);
@@ -82,12 +87,12 @@ export function terrain(
         x < Math.min(w.c.width, h.x);
         x += size
       ) {
-        if (!w.lod.has([x, y, stride].join("/")) && count-- <= 0) continue;
+        if (!w.lod.has(w.lodKey(x, y, stride)) && count-- <= 0) continue;
         draw(w.detail(x, y, stride), stride);
       }
     return;
   }
-  let budget = 2;
+  let budget = 1;
   for (
     let y = Math.max(0, l.y >> 8);
     y <= Math.min((w.c.height - 1) >> 8, h.y >> 8);

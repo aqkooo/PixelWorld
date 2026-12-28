@@ -75,7 +75,7 @@ export function cancelProject(g: Game, t: Town) {
 function choose(g: Game, t: Town, age: number) {
   if (
     !g.laws.projects ||
-    g.tick % 160 ||
+    g.turn % 160 ||
     (t.nextProject ?? 0) > g.tick ||
     t.pop < 10 ||
     t.houses.length < 7 ||
@@ -160,7 +160,7 @@ export function support(g: Game, t: Town) {
       e.power--;
     }
   }
-  if (e.oil && has(t, sites.airlift) && g.tick % 40 === 0) {
+  if (e.oil && has(t, sites.airlift) && g.turn % 40 === 0) {
     let left = 4;
     g.p.near(t.x, t.y, 38, (i) => {
       if (!left || g.towns[g.p.town[i]] !== t || g.p.hp[i] >= 80) return;

@@ -21,7 +21,6 @@ type Patch = {
   season: number;
   sparkles: number[];
 };
-const limit = 208;
 const cache = new Map<number, Patch>();
 let current: ChunkStore | undefined;
 function stampTree(
@@ -298,15 +297,28 @@ function paintPatch(
     }
   return { sheet, rev, season, sparkles };
 }
+const reach = [
+  [0, 0],
+  [-1, 0],
+  [1, 0],
+  [0, 1],
+  [0, -1],
+  [-1, 1],
+  [1, 1],
+  [-1, -1],
+  [1, -1],
+];
 function revision(w: ChunkStore, x: number, y: number) {
   let rev = 0;
-  for (let i = -1; i <= 1; i++)
-    for (let j = -1; j <= 1; j++) {
-      const u = x + i * SIDE,
-        v = y + j * SIDE;
-      const a = w.chunks.get(key(u, v));
-      if (a) rev += a.detailRevisions[((v & 255) >> 5) * 8 + ((u & 255) >> 5)];
-    }
+  // Which counter of which neighbour can reach into this patch.
+  for (let k = 0; k < 9; k++) {
+    const u = x + reach[k][0] * SIDE,
+      v = y + reach[k][1] * SIDE;
+    if (u < 0 || v < 0) continue;
+    const a = w.chunks.get(key(u, v));
+    if (a)
+      rev += a.detailRevisions[(((v & 255) >> 5) * 8 + ((u & 255) >> 5)) * 9 + k];
+  }
   return rev;
 }
 export function landscape(ctx: Context, g: Game, c: Camera, animated: boolean) {
@@ -321,9 +333,16 @@ export function landscape(ctx: Context, g: Game, c: Camera, animated: boolean) {
   const x0 = Math.max(0, Math.floor(lo.x / SIDE) * SIDE),
     y0 = Math.max(0, Math.floor(lo.y / SIDE) * SIDE);
   ctx.fillStyle = "#e0fff8bd";
+  // Painting a patch takes milliseconds. Spread the work over several frames:
+  // places without a drawing first, then those where something has changed.
+  const start = performance.now();
+  let fresh = 0,
+    visible = 0;
+  const late = () => performance.now() - start > 5;
   for (let y = y0; y < Math.min(hi.y, w.c.height); y += SIDE)
     for (let x = x0; x < Math.min(hi.x, w.c.width); x += SIDE) {
       if (!w.chunks.has(key(x, y))) continue;
+      visible++;
       const id = y * 10000 + x,
         rev = revision(w, x, y),
         season = seasonAt(
@@ -333,10 +352,16 @@ export function landscape(ctx: Context, g: Game, c: Camera, animated: boolean) {
         );
       let tile = cache.get(id);
       cache.delete(id);
-      if (!tile || tile.rev !== rev || tile.season !== season)
+      if (
+        tile
+          ? (tile.rev !== rev || tile.season !== season) && !fresh
+          : !fresh || !late()
+      ) {
         tile = paintPatch(w, x, y, season, rev, tile);
+        fresh++;
+      }
+      if (!tile) continue;
       cache.set(id, tile);
-      if (cache.size > limit) cache.delete(cache.keys().next().value!);
       const q = c.worldToScreen(x, y),
         u = Math.round(q.x),
         v = Math.round(q.y);
@@ -365,4 +390,7 @@ export function landscape(ctx: Context, g: Game, c: Camera, animated: boolean) {
         if (cycle === 4 && r % 3 === 1) ctx.fillRect(px + 1, py - 1, 1, 3);
       }
     }
+  // Keep what is on screen and one ring around it, no more.
+  const limit = Math.max(48, Math.ceil(visible * 1.6));
+  while (cache.size > limit) cache.delete(cache.keys().next().value!);
 }

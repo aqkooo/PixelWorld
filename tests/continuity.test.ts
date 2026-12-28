@@ -30,7 +30,8 @@ test("revolution and conquest each leave a living domestic leader", () => {
   const [home, province, other] = g.towns;
   g.nations[0].king = province.mayor;
   province.loyalty = -1;
-  g.tick = 100;
+  // The second town keeps its books 83 ticks ahead of the first.
+  g.tick = 117;
   g.manage(province, 1);
   expect(province.nation).not.toBe(0);
   expect(g.p.town[g.nations[0].king]).toBe(0);

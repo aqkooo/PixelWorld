@@ -44,7 +44,7 @@ export function bitmap(
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingEnabled = false;
   paint(new Pen(ctx));
-  if (cache.size >= 720) cache.delete(cache.keys().next().value!);
+  if (cache.size >= 2400) cache.delete(cache.keys().next().value!);
   cache.set(id, canvas);
   return canvas;
 }

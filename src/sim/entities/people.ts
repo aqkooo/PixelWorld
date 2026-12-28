@@ -61,11 +61,23 @@ export class People {
   move(i: number, x: number, y: number) {
     const k = cell(x, y),
       prev = cell(this.x[i], this.y[i]);
-    if (prev !== k) this.grid.get(prev)?.delete(i);
-    if (!this.grid.has(k)) this.grid.set(k, new Set());
-    this.grid.get(k)!.add(i);
     this.x[i] = x;
     this.y[i] = y;
+    if (prev === k) return;
+    this.grid.get(prev)?.delete(i);
+    this.enter(i, k);
+  }
+  private enter(i: number, k: number) {
+    let set = this.grid.get(k);
+    if (!set) this.grid.set(k, (set = new Set()));
+    set.add(i);
+  }
+  // A new or restored resident is not in the grid yet, whatever its slot holds.
+  settle(i: number, x: number, y: number) {
+    this.grid.get(cell(this.x[i], this.y[i]))?.delete(i);
+    this.x[i] = x;
+    this.y[i] = y;
+    this.enter(i, cell(x, y));
   }
   add(x: number, y: number, t: number, s: number) {
     let i: number;
@@ -86,7 +98,7 @@ export class People {
       this.skill[i] =
       this.age[i] =
         0;
-    this.move(i, x, y);
+    this.settle(i, x, y);
     this.town[i] = t;
     this.hp[i] = 100;
     this.job[i] = id % 8;

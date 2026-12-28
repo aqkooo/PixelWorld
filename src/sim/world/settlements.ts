@@ -158,7 +158,7 @@ export function buildSite(g: Game, t: Town, kind: number) {
   // later industries when earlier houses have used all central sites.
   for (let i = 0; i < inner + 96; i++) {
     if (i === inner && result) break;
-    const angle = phase + 2.39996 * (i + g.tick / 20);
+    const angle = phase + 2.39996 * (i + g.turn / 20);
     const d =
       i >= inner
         ? 18 + (i % 8)

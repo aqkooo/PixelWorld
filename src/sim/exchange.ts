@@ -197,7 +197,7 @@ function choose(g: Game, t: Town, i: number) {
     .map((b, id) => ({ b, id, d: distance(t, b) }))
     .filter(({ b }) => b !== t && b.pop)
     .sort((a, b) => a.d - b.d);
-  if (g.laws.diplomacy && g.tick % 600 === 0) {
+  if (g.laws.diplomacy && g.turn % 600 === 0) {
     const near = others.find(({ b }) => t.nation !== b.nation);
     if (near && i < near.id) {
       const other = g.nations[near.b.nation];
@@ -227,7 +227,7 @@ function choose(g: Game, t: Town, i: number) {
     ({ b }) => g.relation(t.nation, b.nation) !== 3,
   );
   const canFight = has(t, 6) && t.soldiers > 0 && combat.length;
-  if (canFight && (g.tick % 300 !== 0 || !commercial.length)) return combat[0];
+  if (canFight && (g.turn % 300 !== 0 || !commercial.length)) return combat[0];
   if (active.length >= 3 || !commercial.length) return;
   // Rotate partners, favouring a hungry neighbour or a poorly supplied ally.
   const aid = commercial.find(
@@ -235,7 +235,7 @@ function choose(g: Game, t: Town, i: number) {
   );
   return (
     aid ??
-    commercial[(Math.floor(g.tick / 100) + i) % Math.min(4, commercial.length)]
+    commercial[(Math.floor(g.turn / 100) + i) % Math.min(4, commercial.length)]
   );
 }
 export function dispatch(g: Game, t: Town, i: number) {

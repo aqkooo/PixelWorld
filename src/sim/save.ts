@@ -443,7 +443,7 @@ export function restore(json: string) {
   for (let i = 0; i < p.count; i++) {
     if (!g.towns[p.town[i]] || !w.inside(p.x[i], p.y[i])) throw Error("Житель");
     if (p.hp[i]) {
-      p.move(i, p.x[i], p.y[i]);
+      p.settle(i, p.x[i], p.y[i]);
       populations[p.town[i]]++;
     }
   }

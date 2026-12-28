@@ -137,26 +137,48 @@ export class Chunk {
   temperature = new Uint8Array(65536);
   dirtyRender = true;
   revision = 0;
-  detailRevisions = new Uint32Array(64);
-  left = 256;
-  right = -1;
-  top = 256;
-  bottom = -1;
+  // Nine counters for every 32 × 32 block: any change, then a change close to
+  // each of its sides and corners that a neighbouring drawing overlaps.
+  detailRevisions = new Uint32Array(64 * 9);
+  // Blocks waiting to be uploaded again.
+  dirtyBlocks = new Uint8Array(64);
+  // How many times each block has changed.
+  blocks = new Uint32Array(64);
   invalidate(i: number) {
     this.dirtyRender = true;
     this.revision++;
-    this.detailRevisions[((i >> 13) << 3) + ((i & 255) >> 5)]++;
     const x = i & 255,
-      y = i >> 8;
-    this.left = Math.min(this.left, Math.max(0, x - 1));
-    this.right = Math.max(this.right, Math.min(this.width - 1, x + 1));
-    this.top = Math.min(this.top, Math.max(0, y - 1));
-    this.bottom = Math.max(this.bottom, Math.min(this.height - 1, y + 1));
+      y = i >> 8,
+      d = this.dirtyBlocks;
+    // Slopes and shorelines also shade the four cells around the change.
+    const block = ((y >> 5) << 3) + (x >> 5);
+    d[block] = 1;
+    this.blocks[block]++;
+    if ((x & 31) === 0 && x) d[block - 1] = 1;
+    if ((x & 31) === 31 && x < 255) d[block + 1] = 1;
+    if ((y & 31) === 0 && y) d[block - 8] = 1;
+    if ((y & 31) === 31 && y < 255) d[block + 8] = 1;
+  }
+  // Only a change of material alters the detailed drawing. Trees and shadows
+  // reach three cells sideways, one down and five up.
+  repaint(i: number) {
+    const u = i & 31,
+      v = (i >> 8) & 31,
+      b = (((i >> 13) << 3) + ((i & 255) >> 5)) * 9,
+      a = this.detailRevisions;
+    const sx = u >= 29 ? 1 : u < 3 ? -1 : 0,
+      up = v < 5,
+      down = v === 31;
+    a[b]++;
+    if (sx) a[b + (sx > 0 ? 1 : 2)]++;
+    if (up) a[b + 3]++;
+    if (down) a[b + 4]++;
+    if (sx && up) a[b + (sx > 0 ? 5 : 6)]++;
+    if (sx && down) a[b + (sx > 0 ? 7 : 8)]++;
   }
   rendered() {
     this.dirtyRender = false;
-    this.left = this.top = 256;
-    this.right = this.bottom = -1;
+    this.dirtyBlocks.fill(0);
   }
   dirtySim = false;
   modifiedByPlayer = false;
@@ -177,12 +199,21 @@ export class ChunkStore {
   active = new Set<number>();
   fires = new Set<number>();
   overview: Chunk;
+  // Direct access for the simulation, always in step with the chunk map.
+  private table: (Chunk | undefined)[] = new Array(1600).fill(undefined);
+  // Ground of places that have never been touched is recomputed from the seed.
+  // Wanderers ask for the same few cells over and over, so remember some.
+  private memoAt = new Int32Array(32768).fill(-1);
+  private memo = new Uint8Array(32768);
   movementRevision = 0;
   step: number;
   // Sparse intermediate zoom levels share the terrain cache budget.
-  lod = new Map<string, Chunk>();
+  lod = new Map<number, Chunk>();
+  lodKey(x: number, y: number, stride: number) {
+    return (y * 10000 + x) * 64 + stride;
+  }
   detail(x: number, y: number, stride: number) {
-    const id = [x, y, stride].join("/");
+    const id = this.lodKey(x, y, stride);
     let tile = this.lod.get(id);
     if (!tile) {
       tile = this.generate(x, y, stride);
@@ -254,6 +285,7 @@ export class ChunkStore {
       a = this.chunks.get(id) ?? this.generate(cx * 256, cy * 256);
     const cached = this.chunks.delete(id);
     this.chunks.set(id, a);
+    this.table[id] = a;
     if (cached) return a;
     if (
       this.chunks.size > this.limit &&
@@ -264,17 +296,29 @@ export class ChunkStore {
       for (const [k, v] of this.chunks) {
         if (v !== a && !v.modifiedByPlayer && !v.hasEntities && !v.dirtySim) {
           this.chunks.delete(k);
+          this.table[k] = undefined;
           break;
         }
       }
     return a;
   }
   read(x: number, y: number) {
-    if (!this.inside(x, y)) return 0;
-    return (
-      this.chunks.get(key(x, y))?.material[index(x, y)] ??
-      samplePixel(this.c, x, y).m
-    );
+    // Whole numbers inside the map only, without a call for every condition.
+    if (
+      !(x >= 0 && y >= 0 && x < this.c.width && y < this.c.height) ||
+      (x | 0) !== x ||
+      (y | 0) !== y
+    )
+      return 0;
+    const a = this.table[(y >> 8) * 40 + (x >> 8)];
+    if (a) return a.material[(y & 255) * 256 + (x & 255)];
+    const id = y * 10000 + x,
+      slot = (x ^ (y << 7) ^ (y >> 8)) & 32767;
+    if (this.memoAt[slot] !== id) {
+      this.memoAt[slot] = id;
+      this.memo[slot] = samplePixel(this.c, x, y).m;
+    }
+    return this.memo[slot];
   }
   write(
     x: number,
@@ -291,12 +335,13 @@ export class ChunkStore {
       p = y * 10000 + x;
     const z = clamp(e ?? materials[m].height) | 0,
       w = clamp(h ?? a.humidity[n]) | 0;
+    if (a.material[n] !== m) a.repaint(n);
     const b = biome(m, a.temperature[n], w);
     if (materials[a.material[n]].walk !== materials[m].walk)
       this.movementRevision++;
-    for (let stride = 2; stride < this.step; stride *= 2) {
+    if (this.lod.size) for (let stride = 2; stride < this.step; stride *= 2) {
       const size = 256 * stride,
-        v = this.lod.get([x - (x % size), y - (y % size), stride].join("/"));
+        v = this.lod.get(this.lodKey(x - (x % size), y - (y % size), stride));
       if (v) {
         const i =
           Math.floor((y - v.y) / stride) * 256 + Math.floor((x - v.x) / stride);

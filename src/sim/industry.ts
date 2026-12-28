@@ -162,7 +162,7 @@ export function develop(g: Game, t: Town) {
     (care ? 20 : 0) +
     e.ai * 18 + e.signal * 8 * tech("telehealth");
   e.health = Math.min(100, e.health);
-  if (g.tick % 100 === 0) {
+  if (g.turn % 100 === 0) {
     if (age >= 4) {
       const taxable = Math.min(s[5], n.tax + 1);
       s[5] -= taxable;
@@ -243,7 +243,7 @@ export function develop(g: Game, t: Town) {
 }
 function electionDue(g: Game, t: Town) {
   return (
-    g.tick % 600 === 0 && government(era(g.nations[t.nation].knowledge)) >= 2
+    g.turn % 600 === 0 && government(era(g.nations[t.nation].knowledge)) >= 2
   );
 }
 export function advance(g: Game) {
@@ -252,7 +252,7 @@ export function advance(g: Game) {
     { town: Town; points: number; count: number }
   >();
   for (const t of g.towns)
-    if (t.pop) {
+    if (t.pop && g.at(t.nation) % 20 === 0) {
       const points = develop(g, t),
         a = research.get(t.nation);
       if (!a) research.set(t.nation, { town: t, points, count: 1 });

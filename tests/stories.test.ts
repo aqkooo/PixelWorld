@@ -24,7 +24,7 @@ it("both hunter camps farm, grow and preserve food over the first generations", 
   const g = beginStory("hearths");
   expect(storyReport(g)?.values).toEqual([24, 0, 0]);
   expect(g.nations.map((n) => era(n.knowledge))).toEqual([0, 0]);
-  verify(g, 1440);
+  verify(g, 1800);
 });
 it("six medieval ports count unloading, not the dispatch or the preview", () => {
   const g = beginStory("sails");

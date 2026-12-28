@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { Game } from "../src/sim/game";
 import { save, restore } from "../src/sim/save";
-import { pixels, region } from "../src/render/surface";
+import { pixels, regions } from "../src/render/surface";
 import { layers } from "../src/sim/registry/tools";
 import { materials } from "../src/sim/registry/materials";
 import { seasonAt } from "../src/sim/climate";
@@ -61,14 +61,18 @@ test("local texture updates match a complete redraw, including both edges", () =
     ]) {
       a.rendered();
       w.write(x, y, w.read(x, y) === 21 ? 6 : 21);
-      const rect = region(a, false);
-      expect(rect.width * rect.height).toBeLessThanOrEqual(9);
-      const patch = pixels(a, layer, rect);
-      for (let j = 0; j < rect.height; j++)
-        baseline.set(
-          patch.subarray(j * rect.width * 4, (j + 1) * rect.width * 4),
-          ((rect.y + j) * 256 + rect.x) * 4,
-        );
+      const areas = regions(a, false);
+      expect(
+        areas.reduce((n, r) => n + r.width * r.height, 0),
+      ).toBeLessThanOrEqual(3 * 1024);
+      for (const rect of areas) {
+        const patch = pixels(a, layer, rect);
+        for (let j = 0; j < rect.height; j++)
+          baseline.set(
+            patch.subarray(j * rect.width * 4, (j + 1) * rect.width * 4),
+            ((rect.y + j) * 256 + rect.x) * 4,
+          );
+      }
       const expected = pixels(a, layer);
       expect(baseline.every((v, i) => v === expected[i])).toBe(true);
     }
