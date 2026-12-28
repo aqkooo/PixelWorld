@@ -41,10 +41,10 @@ const relicNames = [
 export const relicName = (kind: number, seed: number, lang = 0) =>
   relicKinds[kind].name[lang] + " " + relicNames[(seed >>> 3) % relicNames.length][lang];
 export const passages = [
-  ["Создана", "Made by"],
-  ["Унаследована", "Inherited by"],
-  ["В сокровищнице", "Kept in"],
-  ["Захвачена", "Seized by"],
-  ["Найдена", "Found by"],
-  ["Утеряна", "Lost near"],
+  ["Создатель", "Made by"],
+  ["Наследник", "Inherited by"],
+  ["Сокровищница", "Kept in"],
+  ["Трофей", "Seized by"],
+  ["Находка", "Found by"],
+  ["Пропажа", "Lost near"],
 ] as const;

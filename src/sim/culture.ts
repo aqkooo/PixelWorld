@@ -3,7 +3,7 @@ import { has } from "./community";
 import { faithOf, creedOf } from "./faith";
 import { adultAge } from "./entities/people";
 import { hash } from "./math/rng";
-import { library, monument, passages, relicKinds, tongueName, topics } from "./registry/culture";
+import { library, monument, passages, relicKinds, relicName, tongueName, topics } from "./registry/culture";
 import { reservedStone } from "./projects";
 import { accessRoad, buildSite } from "./world/settlements";
 import { lastEra } from "./registry/eras";
@@ -177,10 +177,14 @@ export function culture(g: Game, t: Town, i: number, level: number) {
 export function forge(g: Game, kind: number, slot: number) {
   if (g.relics.length >= maxRelics) return;
   const { p } = g;
+  // Every relic of the world has a name of its own.
+  const taken = new Set(g.relics.map((r) => relicName(r.kind, r.seed)));
+  let seed = hash(p.serial[slot], g.tick, 91);
+  for (let k = 0; k < 60 && taken.has(relicName(kind, seed)); k++) seed = hash(seed, k, 7);
   const relic: Relic = {
     id: g.nextWork++,
     kind,
-    seed: hash(p.serial[slot], g.tick, 91),
+    seed,
     holder: p.serial[slot],
     town: -1,
     x: p.x[slot],

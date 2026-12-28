@@ -840,6 +840,8 @@ button.metric {
   box-shadow: 0 0 0 2px #1a1c18;
 }
 .genes { margin: 4px 0; }
-.genes summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.genes summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; justify-content: space-between; }
+.genes summary::after { content: "▾"; }
+.genes[open] summary::after { content: "▴"; }
 .genes label { display: flex; gap: 8px; align-items: center; min-height: 36px; }
 .genes small { display: block; opacity: 0.75; }
