@@ -1,5 +1,5 @@
 #story #alarm {
-  background: linear-gradient(#653439, #412734);
+  background: #8e2f28;
   border-color: #e49376;
   color: #ffe2bd;
 }
@@ -16,11 +16,11 @@
   margin: 6px 0;
 }
 #riskList article {
-  border-radius: 12px;
-  background: #0e2035;
+  border-radius: 0;
+  background: #282a21;
   padding: 13px 15px;
   margin: 12px 0;
-  border: 1px solid #405974;
+  border: 1px solid #5f6252;
 }
 #riskList h3 {
   font-size: 16px;
@@ -36,7 +36,7 @@
   background: #51333a;
   color: #ffcc9e;
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: 0;
 }
 #riskList p:first-of-type {
   font-weight: bold;

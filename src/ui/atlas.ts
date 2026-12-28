@@ -204,10 +204,7 @@ function historyPlot(series: Sample[], index: number) {
     for (let j = 0; j < series.length; j++) ctx.lineTo(x(j), y(j));
     ctx.lineTo(x(last), h);
     ctx.closePath();
-    const fade = ctx.createLinearGradient(0, 0, 0, h);
-    fade.addColorStop(0, color + "77");
-    fade.addColorStop(1, color + "08");
-    ctx.fillStyle = fade;
+    ctx.fillStyle = color + "33";
     ctx.fill();
     ctx.strokeStyle = color;
     ctx.lineWidth = 4;

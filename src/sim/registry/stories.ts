@@ -146,7 +146,7 @@ export const stories = [
   },
   {
     id: "spark",
-    icon: "Мирок",
+    icon: "Благословение",
     title: ["Искра разума", "Spark of mind"],
     intro: ["От костра до ИИ. Академия выбирает путь сама. В окне «Эпохи» можно изменить её решения.", "From fire to AI. Your academy chooses a path. Open Eras to steer its decisions."],
     config: { width: 512, height: 512, seed: 91, template: 4, startEra: 0 },

@@ -1,0 +1,534 @@
+/* Stone HUD. One flat olive surface, dark slots and a single red accent.
+   Every frame is built from 2 px steps, so it sits on the icon grid. */
+:root {
+  --stone: #4b4e41;
+  --stone-light: #696d5a;
+  --stone-dark: #33362c;
+  --slot: #22272a;
+  --slot-rim: #6e674f;
+  --accent: #d8432f;
+  --dock: 112px;
+  --tabs: 34px;
+  --size: 44px;
+}
+canvas.mark,
+canvas.art,
+canvas.portrait {
+  image-rendering: pixelated;
+  flex: none;
+  pointer-events: none;
+}
+canvas.mark {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+canvas.art {
+  filter: none;
+}
+body :is(#primary, #sky, #logo, #quick) canvas.art {
+  --icon: 32px !important;
+}
+
+/* Panels and dialogs */
+body :is(.panel, dialog) {
+  background: var(--stone);
+  border: 2px solid var(--stone-dark);
+  border-top-color: var(--stone-light);
+  border-radius: 0 !important;
+  box-shadow:
+    0 -2px 0 #17191a,
+    0 2px 0 #17191a,
+    -2px 0 0 #17191a,
+    2px 0 0 #17191a;
+  color: #fbf6e4;
+}
+dialog::backdrop {
+  background: #0d0f0fa8;
+  backdrop-filter: none;
+}
+
+/* Buttons: a dark well with a notched rim */
+body :is(button, select, input[type="number"], input[type="text"], input[type="search"]) {
+  background-color: var(--slot);
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  box-shadow:
+    inset 0 2px 0 #181c1e,
+    inset 0 -2px 0 #2f3638,
+    0 0 0 2px #1a1c18;
+  outline-offset: 2px;
+  color: #f4eed8;
+}
+body button:not(:disabled):hover,
+body select:hover {
+  background-color: #39423f;
+}
+body button:not(:disabled):active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 0 #121516,
+    0 0 0 2px #1a1c18;
+}
+body :is(button.on, button[aria-pressed="true"], button[aria-pressed="true"]:hover) {
+  background-color: #a5301f;
+  box-shadow:
+    inset 0 2px 0 var(--accent),
+    inset 0 -2px 0 #741f15,
+    0 0 0 2px #1a1c18;
+  color: #fff8e2;
+}
+body :is(button.highlight, button.highlight:hover) {
+  background-color: #dba53a;
+  box-shadow:
+    inset 0 2px 0 #ffd873,
+    inset 0 -2px 0 #9c6a1e,
+    0 0 0 2px #1a1c18;
+  color: #2c2110;
+}
+body button.highlight:hover {
+  background-color: #ebb84d;
+}
+body :is(button, select, input):focus-visible {
+  outline: 2px solid #ffd15c;
+}
+
+/* Header */
+#identity,
+#clock,
+#primary {
+  min-height: 52px;
+}
+#identity:is(:hover, :focus-visible) {
+  border-color: var(--stone-light);
+  background: #565a4a;
+}
+#season {
+  border-right: 2px solid var(--stone-dark);
+}
+#primary {
+  gap: 8px;
+  padding: 6px 8px;
+}
+body #primary button {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+}
+#time {
+  gap: 6px;
+}
+#time button {
+  min-width: 34px;
+  height: 34px;
+}
+#primary button span,
+#story #timeline {
+  display: none;
+}
+#story {
+  width: max-content;
+  gap: 11px;
+}
+#story button.panel {
+  min-height: 36px;
+  padding: 4px 10px 4px 8px;
+  background: #22272ae6;
+  color: #f4eed8;
+}
+#story button.panel:hover {
+  background: #39423f;
+}
+#history {
+  max-width: min(300px, 32vw);
+}
+#zoom {
+  gap: 7px;
+}
+#mapHeading {
+  position: relative;
+  gap: 7px;
+}
+#mapHeading #layer {
+  min-width: 0;
+  padding-left: 28px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+#mapHeading > canvas {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+#miniFrame,
+#previewFrame {
+  border-radius: 0;
+  box-shadow: 0 0 0 2px #1a1c18;
+}
+aside {
+  bottom: calc(var(--dock) + 12px);
+}
+#atlasTabs {
+  gap: 6px;
+  padding: 2px;
+}
+#card {
+  max-height: calc(100dvh - var(--dock) - 156px);
+}
+
+/* Bottom bar */
+footer {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 2;
+  pointer-events: none;
+}
+footer > * {
+  pointer-events: auto;
+}
+#rail {
+  position: relative;
+  height: var(--tabs);
+  pointer-events: none;
+}
+#rail > * {
+  pointer-events: auto;
+}
+#groups {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  width: max-content;
+  margin: 0 auto;
+}
+/* A stepped tab. The outline is a second, darker copy of the same shape. */
+body #groups button {
+  --step: polygon(
+    8px 0, calc(100% - 8px) 0, calc(100% - 8px) 2px, calc(100% - 6px) 2px,
+    calc(100% - 6px) 8px, calc(100% - 4px) 8px, calc(100% - 4px) 16px,
+    calc(100% - 2px) 16px, calc(100% - 2px) 24px, 100% 24px, 100% 100%, 0 100%,
+    0 24px, 2px 24px, 2px 16px, 4px 16px, 4px 8px, 6px 8px, 6px 2px, 8px 2px
+  );
+  position: relative;
+  width: 68px;
+  height: var(--tabs);
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #17191a;
+  box-shadow: none;
+  clip-path: var(--step);
+}
+body #groups button::before {
+  content: "";
+  position: absolute;
+  inset: 2px 2px 0;
+  background: var(--stone);
+  box-shadow: inset 0 2px 0 var(--stone-light);
+  clip-path: var(--step);
+}
+body #groups button:hover::before {
+  background: #5d614f;
+}
+body #groups button[aria-pressed="true"]::before {
+  background: #c73a29;
+  box-shadow: inset 0 2px 0 #f0705a;
+}
+body #groups button:active {
+  transform: none;
+}
+body #groups button:focus-visible::before {
+  box-shadow: inset 0 3px 0 #ffd15c;
+}
+#groups .art {
+  position: relative;
+  margin-top: 4px;
+}
+#dock {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: calc(var(--dock) + env(safe-area-inset-bottom));
+  padding: 0 0 env(safe-area-inset-bottom);
+  background: var(--stone);
+  box-shadow:
+    inset 0 2px 0 var(--stone-light),
+    inset 0 4px 0 #40433a,
+    0 -2px 0 #17191a;
+}
+#tools {
+  flex: 1;
+  display: flex;
+  justify-content: safe center;
+  min-width: 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  scroll-padding: 0 16px;
+}
+#tools::-webkit-scrollbar {
+  display: none;
+}
+.bank {
+  flex: none;
+  display: grid;
+  grid-template-rows: repeat(2, var(--size));
+  grid-auto-flow: column;
+  grid-auto-columns: var(--size);
+  align-content: center;
+  gap: 8px;
+  padding: 4px 10px 0;
+  box-shadow:
+    inset 2px 0 0 #5a5e4d,
+    inset -2px 0 0 var(--stone-dark);
+}
+.bank:first-child {
+  box-shadow: inset -2px 0 0 var(--stone-dark);
+}
+.bank:last-child {
+  box-shadow: inset 2px 0 0 #5a5e4d;
+}
+.bank:only-child {
+  box-shadow: none;
+}
+/* The slot is two crossed rectangles, which leaves 2 px notches. */
+body #tools button {
+  position: relative;
+  width: calc(var(--size) - 4px);
+  height: calc(var(--size) - 4px);
+  min-height: 0;
+  margin: 2px;
+  padding: 0;
+  background: var(--slot);
+  box-shadow:
+    0 -2px 0 #837b60,
+    0 2px 0 #57523f,
+    -2px 0 0 var(--slot-rim),
+    2px 0 0 var(--slot-rim),
+    inset 0 2px 0 #1a1e20;
+}
+body #tools button:hover {
+  background: #343c3e;
+  box-shadow:
+    0 -2px 0 #c9bd90,
+    0 2px 0 #978d69,
+    -2px 0 0 #b0a57d,
+    2px 0 0 #b0a57d;
+}
+body #tools button[aria-pressed="true"] {
+  background: #475052;
+  box-shadow:
+    0 -2px 0 #f2644d,
+    0 2px 0 #a92f20,
+    -2px 0 0 var(--accent),
+    2px 0 0 var(--accent);
+}
+body #tools button:focus-visible {
+  outline-offset: 3px;
+}
+body #dock > button {
+  flex: none;
+  width: 30px;
+  padding: 0;
+  background: #3d4036;
+  box-shadow:
+    inset 0 2px 0 var(--stone-light),
+    0 0 0 2px var(--stone-dark);
+}
+body #dock > button:not(:disabled):hover {
+  background: #575b4b;
+}
+#control,
+#quick {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% - var(--tabs) + 8px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#control {
+  right: 206px;
+}
+#activeTool {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 8px;
+  background: #17191acc;
+}
+#radius {
+  min-height: 32px;
+  padding: 4px 6px;
+}
+body :is(#quick button, #shape) {
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+}
+#control #shape {
+  width: 32px;
+  height: 32px;
+}
+#tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  translate: -50%;
+  width: max-content;
+  max-width: min(420px, 92vw);
+  padding: 8px 12px;
+  pointer-events: none;
+  font-size: 13px;
+}
+#tip strong {
+  display: block;
+  color: #ffd15c;
+  font-size: 14px;
+}
+#tip span {
+  color: #e2dfcf;
+}
+#restoreHUD {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
+#siegeBar:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: min(215px, 46vw);
+}
+#story #siegeBar button {
+  justify-content: center;
+  min-width: 38px;
+  padding: 3px 6px;
+}
+#siegeReadout {
+  color: #ffe39a;
+  background: #17191ad9;
+  padding: 5px 7px;
+  font: bold 11px system-ui;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #tools button[aria-pressed="true"] .art {
+    animation: strike 0.2s steps(3);
+  }
+  @keyframes strike {
+    from {
+      transform: translateY(3px);
+    }
+    60% {
+      transform: translateY(-2px);
+    }
+  }
+}
+
+@media (max-width: 1240px) {
+  #activeTool {
+    max-width: 120px;
+  }
+}
+@media (max-width: 1100px) {
+  #control {
+    bottom: calc(100% + 10px);
+    right: 10px;
+  }
+}
+@media (max-width: 900px) {
+  aside {
+    bottom: auto;
+  }
+  #control,
+  #quick {
+    bottom: calc(100% + 10px);
+  }
+  #control {
+    right: auto;
+    left: 10px;
+  }
+}
+@media (max-width: 720px) {
+  :root {
+    --tabs: 32px;
+    --size: 42px;
+    --dock: 106px;
+  }
+  #groups {
+    width: 100%;
+    gap: 2px;
+    padding: 0 4px;
+  }
+  body #groups button {
+    flex: 1;
+    width: 0;
+  }
+  .bank {
+    padding: 4px 8px 0;
+    gap: 6px;
+  }
+  body #dock > button {
+    width: 22px;
+  }
+  body #primary button {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+  #identity,
+  #clock,
+  #primary {
+    min-height: 46px;
+  }
+  #card {
+    max-height: calc(100dvh - var(--dock) - 215px);
+  }
+  #story .art {
+    --icon: 32px !important;
+  }
+}
+/* Phones on their side keep one row, so the map stays visible. */
+@media (max-height: 500px) {
+  :root {
+    --tabs: 28px;
+    --size: 42px;
+    --dock: 54px;
+  }
+  .bank {
+    grid-template-rows: var(--size);
+  }
+  #groups .art {
+    margin-top: 0;
+  }
+  #control,
+  #quick {
+    bottom: calc(100% + 8px);
+  }
+  body #primary button,
+  body #time button {
+    height: 32px;
+    min-height: 32px;
+  }
+  #story:has(#siegeBar:not([hidden])) {
+    display: flex;
+    top: 60px;
+    gap: 6px;
+  }
+  #story:has(#siegeBar:not([hidden])) :is(#timeline, #history) {
+    display: none;
+  }
+}

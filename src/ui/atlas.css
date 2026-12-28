@@ -13,7 +13,7 @@
 }
 #profile:not(:empty) ~ #lines {
   margin-top: 11px;
-  border-top: 1px solid #85bdd436;
+  border-top: 1px solid #b6bc9d36;
   padding-top: 8px;
   color: var(--quiet);
   font-size: 12px;
@@ -23,8 +23,8 @@
   top: -14px;
   padding: 5px 0;
   z-index: 1;
-  background: #213952;
-  box-shadow: 0 -8px 0 #213952;
+  background: #454938;
+  box-shadow: 0 -8px 0 #454938;
 }
 #cardLinks,
 .person-summary,
@@ -93,8 +93,8 @@
 .house-info {
   margin: 4px 0 6px;
   gap: 7px;
-  background: #11233aab;
-  border-radius: 7px;
+  background: #2d2f25ab;
+  border-radius: 0;
   padding: 5px 7px;
 }
 .house-info .report-heading strong {
@@ -108,7 +108,7 @@
 }
 .portrait {
   flex-shrink: 0;
-  filter: drop-shadow(0 2px 0 #0a192c99);
+  filter: drop-shadow(0 2px 0 #21221a99);
 }
 .person-summary .report-heading,
 .atlas-banner .report-heading,
@@ -146,8 +146,8 @@
 .health {
   height: 5px;
   width: 100%;
-  background: #132339;
-  border-radius: 2px;
+  background: #2e3025;
+  border-radius: 0;
   overflow: hidden;
   margin-top: 3px;
 }
@@ -199,11 +199,11 @@
 }
 #naming input,
 .atlas-search {
-  border: 1px solid #4d6982;
-  background: #0b1b30b8;
+  border: 1px solid #6d705f;
+  background: #24251db8;
   font-size: 14px;
   min-height: 36px;
-  border-radius: 7px;
+  border-radius: 0;
   padding: 5px 9px;
   font-weight: 400;
   flex: 1;
@@ -251,12 +251,7 @@
 }
 #atlasTabs button[aria-pressed="true"],
 button.metric[aria-pressed="true"] {
-  background: #214a52;
-  border-color: #80e7bf;
-  color: #abffd7;
-  box-shadow:
-    inset 0 1px 0 #88f3bc33,
-    0 2px 0 #091522;
+  color: #fff8e2;
 }
 #atlasBody {
   overflow-y: auto;
@@ -277,13 +272,13 @@ button.metric[aria-pressed="true"] {
 .metric,
 .service-item {
   padding: 10px 12px;
-  background: #0f223799;
-  border: 1px solid #54819f55;
-  border-radius: 8px;
+  background: #2a2c2299;
+  border: 1px solid #82886a55;
+  border-radius: 0;
   justify-content: flex-start;
 }
 button.metric {
-  background: #243d57;
+  background: #4a4e3c;
   white-space: normal;
 }
 .metric .report-heading strong {
@@ -295,9 +290,9 @@ button.metric {
 }
 .history-plot {
   margin: 12px 0;
-  border: 1px solid #52718a77;
-  background: #0d1e32cc;
-  border-radius: 8px;
+  border: 1px solid #73776577;
+  background: #26281fcc;
+  border-radius: 0;
   padding: 12px 14px 6px;
 }
 .history-plot figcaption {
@@ -322,7 +317,7 @@ button.metric {
 }
 .age-bar {
   display: flex;
-  border-radius: 3px;
+  border-radius: 0;
   overflow: hidden;
   height: 7px;
   margin-bottom: 7px;
@@ -338,9 +333,9 @@ button.metric {
   flex-shrink: 0;
   white-space: normal;
   padding: 8px 12px;
-  background: #1d354d;
-  border: 1px solid #415e75;
-  border-radius: 7px;
+  background: #404334;
+  border: 1px solid #606353;
+  border-radius: 0;
   justify-content: flex-start;
 }
 .atlas-row b {
@@ -353,21 +348,21 @@ button.metric {
   font-size: 15px;
 }
 .camp-info {
-  background: #143844;
+  background: #35382b;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 8px 10px;
   border: 1px solid #5bd2a466;
-  border-radius: 11px;
+  border-radius: 0;
   margin-bottom: 9px;
 }
 .camp-info .atlas-row {
-  background: #20515b;
-  border: 1px solid #4a7f80;
+  background: #4a4e3c;
+  border: 1px solid #6a6e5c;
 }
 .camp-info .atlas-row:hover {
-  background: #2d696d;
+  background: #5d614b;
 }
 .camp-info small {
   color: #bbe3d9;
@@ -434,9 +429,9 @@ button.metric {
 }
 .atlas-more {
   margin: 9px 0;
-  background: #132b43;
+  background: #34362a;
   padding: 5px 10px 6px;
-  border-radius: 7px;
+  border-radius: 0;
 }
 .atlas-more summary {
   color: #a3deee;
@@ -643,9 +638,9 @@ button.metric {
 .project-stocks {
   justify-content: space-between;
   flex-wrap: wrap;
-  background: #102338;
+  background: #2b2e23;
   padding: 6px 12px;
-  border-radius: 7px;
+  border-radius: 0;
 }
 .project-filters {
   gap: 4px;
@@ -658,16 +653,16 @@ button.metric {
   padding-inline: 6px;
 }
 .project-filters button[aria-pressed="true"] {
-  background: #24545a;
+  background: #4c503d;
   color: #96ffd4;
   border-color: var(--mint);
   text-shadow: none;
 }
 .project-active {
-  background: #1c4251;
+  background: #424535;
   padding: 8px 12px;
-  border: 1px solid #669598;
-  border-radius: 8px;
+  border: 1px solid #858975;
+  border-radius: 0;
   margin-bottom: 8px;
 }
 .project-active .atlas-banner {
@@ -692,9 +687,9 @@ button.metric {
 }
 .project-row {
   padding: 10px 12px;
-  border-radius: 9px;
-  background: #1d354d;
-  border: 1px solid #465e76;
+  border-radius: 0;
+  background: #404334;
+  border: 1px solid #636656;
 }
 .project-row .report-heading {
   flex: 1;
@@ -704,7 +699,7 @@ button.metric {
   font-size: 13px;
   margin: 0 auto 0 0;
   line-height: 1.35;
-  color: #dbe8ef;
+  color: #e7e9e1;
 }
 .project-row .report-heading > span {
   color: var(--gold);

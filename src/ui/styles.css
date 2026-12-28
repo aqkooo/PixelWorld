@@ -1,15 +1,15 @@
 :root {
   color-scheme: dark;
-  --night: #0e1b2b;
-  --ocean: #152b42;
-  --rim: #54728a;
-  --ink: #091522;
+  --night: #22241c;
+  --ocean: #35372a;
+  --rim: #747866;
+  --ink: #1a1b15;
   --paper: #fff7da;
-  --quiet: #bfd4da;
+  --quiet: #d0d2c7;
   --gold: #ffcd69;
   --mint: #8be3bc;
-  --panel: linear-gradient(164deg, #243c55fa 0%, #162d44fa 50%, #14263afa 100%);
-  --shadow: 0 0 0 2px #091525, 0 4px 0 2px #091524be, 0 9px 17px #10172845;
+  --panel: #4a4d40;
+  --shadow: 0 0 0 2px #1c1d16, 0 4px 0 2px #1b1c16be, 0 9px 17px #22231b45;
   --gap: 17px;
   font:
     14px/1.35 "Segoe UI",
@@ -68,7 +68,7 @@ canvas.art {
   height: var(--icon);
   pointer-events: none;
   flex-shrink: 0;
-  filter: drop-shadow(0 1px 0 #10162b88);
+  filter: drop-shadow(0 1px 0 #24251d88);
 }
 button,
 input,
@@ -82,12 +82,12 @@ select {
 button,
 select,
 input[type="number"] {
-  border-radius: 7px;
-  border: 1px solid #52718a;
-  background: linear-gradient(#344e67, #253c54);
+  border-radius: 0;
+  border: 1px solid #737765;
+  background: #2a2f31;
   box-shadow:
     inset 0 1px 0 #bfd9ed1f,
-    0 2px 0 #0a192a;
+    0 2px 0 #1f2119;
   min-height: 34px;
   line-height: 1.25;
   padding: 7px 11px;
@@ -106,12 +106,12 @@ button {
 }
 button:not(:disabled):hover,
 select:hover {
-  border-color: #9fbfd2;
-  background: #42657f;
+  border-color: #bfc3ae;
+  background: #666a57;
 }
 button:not(:disabled):active {
   transform: translateY(2px);
-  box-shadow: inset 0 2px 0 #13233888;
+  box-shadow: inset 0 2px 0 #2d2f2588;
 }
 button:disabled {
   opacity: 0.38;
@@ -126,7 +126,7 @@ input:focus-visible,
 }
 select,
 input[type="number"] {
-  background: #0d2136;
+  background: #282a21;
   color: var(--paper);
   font-size: 13px;
 }
@@ -136,7 +136,7 @@ select {
 }
 option {
   color: var(--paper);
-  background: #152c44;
+  background: #36382b;
 }
 input {
   accent-color: var(--gold);
@@ -152,7 +152,7 @@ button[aria-pressed="true"],
 button[aria-pressed="true"]:hover,
 button.highlight:hover {
   color: #38260d;
-  background: linear-gradient(#ffe197, #ffbc54);
+  background: #e2a93c;
   border-color: #fff0b2;
   box-shadow:
     inset 0 -2px 0 #e2983f,
@@ -167,7 +167,7 @@ dialog {
   background: var(--panel);
   box-shadow: var(--shadow);
   border: 1px solid var(--rim);
-  border-radius: 13px;
+  border-radius: 0;
   color: var(--paper);
 }
 header {
@@ -196,7 +196,7 @@ header > * {
     monospace;
   letter-spacing: -1px;
   color: #fff6d6;
-  text-shadow: 0 2px 0 #142039;
+  text-shadow: 0 2px 0 #2e3126;
 }
 #identity b span {
   color: var(--gold);
@@ -229,7 +229,7 @@ header > * {
   align-items: center;
   gap: 9px;
   padding: 0 12px 0 5px;
-  border-right: 1px solid #557087;
+  border-right: 1px solid #737666;
   white-space: nowrap;
 }
 #sky {
@@ -245,7 +245,7 @@ header > * {
 }
 #weather {
   font-size: 12px;
-  color: #d4e5e7;
+  color: #e0e1da;
 }
 #time {
   display: flex;
@@ -284,7 +284,7 @@ header > * {
   display: flex;
   justify-content: flex-start;
   padding: 6px 11px 6px 8px;
-  border-radius: 9px;
+  border-radius: 0;
   max-width: 100%;
   font-size: 13px;
   gap: 8px;
@@ -299,7 +299,7 @@ header > * {
 }
 #history {
   font-size: 12px !important;
-  color: #d3e5e7;
+  color: #dfe1d9;
   max-width: min(290px, 34vw);
 }
 #timeline {
@@ -335,12 +335,12 @@ aside {
 }
 #miniFrame,
 #previewFrame {
-  background: #10263c;
+  background: #2e3025;
   box-shadow:
-    0 0 0 1px #62849a,
-    inset 0 0 0 2px #0a192c;
+    0 0 0 1px #858973,
+    inset 0 0 0 2px #21221a;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 0;
 }
 #miniFrame {
   margin: 8px 1px 4px;
@@ -395,7 +395,7 @@ aside {
   display: inline-block;
   width: 9px;
   height: 9px;
-  border-radius: 2px;
+  border-radius: 0;
 }
 #card {
   position: fixed;
@@ -418,7 +418,7 @@ aside {
   white-space: pre-line;
   font-size: 13px;
   line-height: 1.65;
-  color: #dfeaf1;
+  color: #eaece4;
   overflow-wrap: anywhere;
   user-select: text;
 }
@@ -440,41 +440,6 @@ aside {
   width: 100%;
   margin-top: 7px;
 }
-footer {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(var(--gap) + 4px);
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  width: clamp(585px, calc(100vw - 492px), 790px);
-  gap: 9px;
-  pointer-events: none;
-  z-index: 2;
-}
-footer > * {
-  pointer-events: auto;
-}
-#dock {
-  width: 100%;
-  padding: 8px 9px 10px;
-}
-#quick {
-  position: fixed;
-  bottom: 0;
-  left: calc(50% + 50vw - 19px);
-  transform: translateX(-100%);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-}
-#quick button {
-  font-size: 13px;
-  min-height: 38px;
-}
-#quick #clean,
 #restoreHUD {
   font-size: 23px;
   min-width: 41px;
@@ -490,116 +455,6 @@ footer > * {
 #restoreHUD:hover {
   opacity: 1;
 }
-#groups {
-  display: flex;
-  gap: 5px;
-  margin-bottom: 8px;
-}
-#groups button {
-  flex: 1;
-  height: 41px;
-  padding: 4px 8px;
-  font-size: 14px;
-}
-#groups button:last-child {
-  flex: 1.3;
-}
-#belt {
-  display: flex;
-  align-items: stretch;
-  gap: 5px;
-  position: relative;
-  padding: 6px 6px 5px;
-  background: #0b1e32;
-  border: 1px solid #344b62;
-  border-radius: 9px;
-}
-#tools {
-  flex: 1;
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scrollbar-color: #657c86 #112034;
-  scrollbar-width: thin;
-  padding: 0 1px 4px;
-  overscroll-behavior: contain;
-}
-#tools button {
-  min-width: 81px;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  justify-content: center;
-  border-radius: 7px;
-  padding: 5px;
-  min-height: 66px;
-  scroll-snap-align: start;
-  font-size: 12px;
-}
-#tools button span {
-  white-space: normal;
-  display: block;
-  line-height: 1.1;
-}
-#tools button[aria-pressed="false"] {
-  background: linear-gradient(#1c344c, #162b42);
-  border-color: #36536a;
-}
-#tools button[aria-pressed="false"]:hover {
-  background: #324e65;
-}
-#tools button[aria-pressed="true"] {
-  background: linear-gradient(#54442e, #392f27);
-  border-color: var(--gold);
-  box-shadow:
-    inset 0 0 0 1px #b98538,
-    0 2px 0 #7c4927;
-  color: var(--gold);
-}
-#tools .art {
-  filter: drop-shadow(0 2px #0f1833a6);
-}
-#tools .shortcut {
-  background: #253e56;
-  border: 1px solid #42637b;
-}
-#prevTools,
-#nextTools {
-  width: 27px;
-  padding: 0 2px;
-  flex-shrink: 0;
-  font-size: 24px;
-  margin-bottom: 4px;
-}
-#control {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 7px;
-}
-#control label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--quiet);
-  font-size: 12px;
-}
-#activeTool {
-  flex: 1;
-  color: #dfeddf;
-  font-size: 12px;
-  padding-left: 6px;
-}
-#shape,
-#radius {
-  min-height: 30px;
-  padding: 4px 8px;
-  font-size: 12px;
-}
 output {
   position: fixed;
   top: calc(var(--gap) + 79px);
@@ -611,7 +466,7 @@ output {
   font-weight: 650;
   border: 2px solid var(--gold);
   background: var(--night);
-  border-radius: 11px;
+  border-radius: 0;
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -624,15 +479,15 @@ dialog {
   max-height: 92dvh;
   overflow: auto;
   padding: 21px;
-  scrollbar-color: #788da4 #142437;
+  scrollbar-color: #939785 #2d2f25;
 }
 dialog::backdrop {
-  background: #0917259c;
+  background: #1c1d169c;
   backdrop-filter: blur(3px);
 }
 dialog p {
   margin: 0.8em 0 1.15em;
-  color: #cadce1;
+  color: #d8dad1;
   line-height: 1.5;
 }
 dialog h2,
@@ -713,7 +568,7 @@ dialog button {
 #mapNote {
   font-size: 12px;
   line-height: 1.35;
-  color: #bbd1db;
+  color: #cfd1c5;
   min-height: 33px;
 }
 #presets .art {
@@ -748,7 +603,7 @@ dialog button {
   max-width: 40px;
 }
 #form .result {
-  border-top: 1px solid #415f75;
+  border-top: 1px solid #606353;
   padding-top: 15px;
 }
 #form .result p {
@@ -789,7 +644,7 @@ progress {
 .switches {
   overflow: auto;
   position: relative;
-  scrollbar-color: #718fa3 #102138;
+  scrollbar-color: #909480 #2b2e23;
 }
 #road {
   max-height: 43dvh;
@@ -797,15 +652,15 @@ progress {
 }
 .academy:not([hidden]), .paths {display:flex; gap:6px; margin-top:7px; flex-wrap:wrap}
 #road .paths button {flex:1 1 165px; white-space:normal; text-align:left; height:auto; padding:8px; line-height:1.3; min-width:0}
-.paths small {display:block; margin-top:4px; color:#c9dae7; font-size:12px}
+.paths small {display:block; margin-top:4px; color:#dcded2; font-size:12px}
 #road .paths .learned, .academy [aria-pressed=true] {opacity:1; color:#9bf2bf; border-color:#55b991; background:#163834}
 #road .paths .studying {opacity:1; color:#ffdc87; border-color:#f1b954; background:#49351c}
 #road > div {
   padding: 10px 12px;
   margin: 5px 0;
-  background: #0f2237;
-  border-left: 3px solid #49647c;
-  border-radius: 6px;
+  background: #2a2c22;
+  border-left: 3px solid #676b5a;
+  border-radius: 0;
 }
 #road > div.now {
   border-color: var(--gold);
@@ -823,7 +678,7 @@ progress {
 }
 #road span {
   font-size: 13px;
-  color: #cadde2;
+  color: #d9dbd1;
   margin-top: 3px;
 }
 #journalEntries {
@@ -848,10 +703,10 @@ progress {
   min-height: 46px;
   cursor: pointer;
   padding: 9px 6px;
-  border-bottom: 1px solid #385068;
+  border-bottom: 1px solid #5f6251;
 }
 .switches label:hover {
-  background: #203a50;
+  background: #444737;
 }
 .switches small {
   display: block;
@@ -866,9 +721,9 @@ progress {
   width: 36px;
   flex: 0 0 36px;
   height: 21px;
-  background: #0c1d2e;
-  border: 1px solid #61768c;
-  border-radius: 12px;
+  background: #23251c;
+  border: 1px solid #7c7f6e;
+  border-radius: 0;
   padding: 3px;
 }
 .switches input:checked {
@@ -880,8 +735,8 @@ progress {
   display: block;
   width: 13px;
   height: 13px;
-  border-radius: 7px;
-  background: #a4bfcc;
+  border-radius: 0;
+  background: #bdc0b0;
   transition: transform 0.12s;
 }
 .switches input:checked:before {
@@ -910,26 +765,11 @@ progress {
   #primary #rules span {
     display: none;
   }
-  #groups button {
-    gap: 5px;
-    font-size: 13px;
-  }
   #time button {
     min-width: 31px;
   }
   #mapPanel {
     width: 170px;
-  }
-  footer {
-    width: calc(100vw - 360px);
-    min-width: min(530px, calc(100% - 24px));
-    left: calc(50% + 32px);
-  }
-  #quick {
-    left: calc(50% + 50vw - 46px);
-  }
-  #tools button {
-    min-width: 75px;
   }
   #identity {
     padding-right: 10px;
@@ -980,19 +820,6 @@ progress {
     min-width: 28px;
     font-size: 12px;
   }
-  footer {
-    left: 50%;
-    width: calc(100vw - 48px);
-    min-width: 0;
-    max-width: 650px;
-  }
-  #quick {
-    left: auto;
-    right: 0;
-    bottom: calc(100% + 10px);
-    flex-direction: row;
-    transform: none;
-  }
   #mapPanel {
     bottom: auto;
     left: auto;
@@ -1019,7 +846,7 @@ progress {
   #primary,
   #clock {
     min-height: 44px;
-    border-radius: 10px;
+    border-radius: 0;
   }
   #clock {
     order: 3;
@@ -1101,66 +928,6 @@ progress {
   #lines {
     font-size: 12px;
   }
-  footer {
-    width: calc(100% - 18px);
-    bottom: calc(10px + env(safe-area-inset-bottom));
-  }
-  #dock {
-    padding: 5px 5px 6px;
-  }
-  #groups {
-    gap: 3px;
-    margin-bottom: 5px;
-  }
-  #groups button {
-    flex: 1;
-    font-size: 11px;
-    min-width: 0;
-    padding: 3px 2px;
-    height: 49px;
-    flex-direction: column;
-    gap: 3px;
-  }
-  #groups button .art {
-    --icon: 16px !important;
-  }
-  #belt {
-    padding: 4px 3px;
-    gap: 3px;
-  }
-  #tools {
-    gap: 4px;
-    padding-bottom: 3px;
-  }
-  #tools button {
-    min-width: 69px;
-    min-height: 59px;
-    font-size: 11px;
-    padding: 3px;
-  }
-  #tools .art {
-    --icon: 32px !important;
-  }
-  #prevTools,
-  #nextTools {
-    width: 22px;
-  }
-  #activeTool {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  #control {
-    gap: 5px;
-    margin-top: 5px;
-  }
-  #quick #clean {
-    font-size: 19px;
-    min-width: 36px;
-  }
-  #quick button {
-    min-height: 34px;
-  }
   #worldBody {
     display: block;
   }
@@ -1203,9 +970,6 @@ progress {
   }
   #primary .art {
     --icon: 16px !important;
-  }
-  #groups button {
-    font-size: 10px;
   }
   #clock {
     width: 100%;
@@ -1287,59 +1051,6 @@ progress {
     padding: 0;
     width: 28px;
   }
-  footer {
-    left: 9px;
-    bottom: 11px;
-    transform: none;
-    min-width: 0;
-    width: calc(100% - 176px);
-    max-width: 650px;
-  }
-  #dock {
-    padding: 4px;
-  }
-  #groups {
-    margin-bottom: 4px;
-    gap: 4px;
-  }
-  #groups button {
-    font-size: 11px;
-    flex-direction: row;
-    height: 30px;
-    min-height: 30px;
-    padding: 0 3px;
-  }
-  #groups .art {
-    --icon: 16px !important;
-  }
-  #tools button {
-    font-size: 10px;
-    min-height: 44px;
-    min-width: 66px;
-    padding: 2px;
-  }
-  #tools .art {
-    --icon: 16px !important;
-  }
-  #belt {
-    padding: 2px;
-  }
-  #control {
-    margin-top: 4px;
-  }
-  #quick {
-    left: calc(100% + 11px);
-    right: auto;
-    bottom: 0;
-    transform: none;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
-  #quick button {
-    min-height: 29px;
-    font-size: 11px !important;
-  }
   #card {
     top: 58px;
     right: 9px;
@@ -1366,9 +1077,6 @@ progress {
 }
 
 @media (max-width: 900px) {
-  footer {
-    min-width: 0;
-  }
   #story button {
     max-width: 100%;
   }
@@ -1395,12 +1103,6 @@ progress {
   #logo .art {
     --icon: 32px !important;
   }
-  #groups button:nth-child(4) {
-    flex: 1.45;
-  }
-  #groups button:last-child {
-    flex: 1;
-  }
   #clock {
     width: 100%;
     justify-content: space-between;
@@ -1420,18 +1122,12 @@ progress {
   #time {
     flex-shrink: 0;
   }
-  #tools {
-    scrollbar-width: none;
-  }
   #form .row#presets {
     flex-wrap: nowrap;
   }
   #presets button {
     font-size: 12px;
     padding: 5px;
-  }
-  #activeTool {
-    font-size: 11px;
   }
 }
 @media (max-width: 360px) {
@@ -1451,9 +1147,6 @@ progress {
   }
   #time {
     gap: 2px;
-  }
-  #groups button {
-    font-size: 9px;
   }
   #story {
     max-width: 45vw;
@@ -1483,20 +1176,10 @@ progress {
   #year {
     font-size: 11px;
   }
-  #groups button {
-    font-size: 10px;
-  }
-  #groups button .art {
-    --icon: 16px !important;
-  }
 }
 @media (max-width: 625px) and (orientation: landscape) and (max-height: 590px) {
-  #identity,
-  #groups button .art {
+  #identity{
     display: none;
-  }
-  #groups button {
-    font-size: 9px;
   }
 }
 @media (min-width: 901px) and (max-width: 960px) {
@@ -1514,12 +1197,6 @@ progress {
   #identity #logo {
     display: none;
   }
-  #groups button:nth-child(4) {
-    flex: 1.25;
-  }
-  #groups button:last-child {
-    flex: 1;
-  }
 }
 @media (min-width: 721px) and (max-width: 780px) {
   #season #sky {
@@ -1529,3 +1206,4 @@ progress {
     gap: 3px;
   }
 }
+

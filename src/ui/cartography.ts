@@ -101,7 +101,7 @@ export function minimap(send: Send) {
   const fold = () => {
     byId("miniFrame").hidden = byId("coords").hidden = folded;
     byId("mapPanel").classList.toggle("folded", folded);
-    mark(toggle, folded ? "plus" : "minus");
+    mark(toggle, folded ? "down" : "up");
     toggle.setAttribute("aria-expanded", String(!folded));
     draw();
   };

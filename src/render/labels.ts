@@ -67,7 +67,7 @@ export function names(
     }
     for (let i = pins.length - 1; i >= 0; i--) {
       const { id, x, y } = pins[i];
-      ctx.fillStyle = id === selected ? "#ffd977" : "#122537";
+      ctx.fillStyle = id === selected ? "#ffd15c" : "#22272a";
       ctx.fillRect(x - 1, y - 1, 11, 11);
       ctx.fillStyle = g.nations[g.towns[id].nation].color;
       ctx.fillRect(x + 1, y + 1, 7, 7);
@@ -114,18 +114,13 @@ export function names(
     });
     if (y === undefined) continue;
     plates.push({ x, y, w, h, id });
-    ctx.fillStyle = "#10203763";
-    ctx.beginPath();
-    ctx.roundRect(x, y + 3, w, h, 6);
-    ctx.fill();
-    ctx.fillStyle = active ? "#162238" : "#16283bea";
-    ctx.strokeStyle = active ? "#f9da7b" : "#f5edce99";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#222334";
+    // The same notched plate as the interface slots, on whole pixels.
+    ctx.fillStyle = active ? "#ffd15c" : "#837b60";
+    ctx.fillRect(x + 2, y, w - 4, h);
+    ctx.fillRect(x, y + 2, w, h - 4);
+    ctx.fillStyle = "#22272a";
+    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    ctx.fillStyle = "#15171a";
     ctx.fillRect(x + 6, y + h / 2 - 7, 12, 13);
     ctx.fillStyle = n.color;
     ctx.fillRect(x + 7, y + h / 2 - 6, 10, 10);

@@ -11,6 +11,7 @@ import { icon } from "./ui/icons";
 import { minimap, worlds } from "./ui/cartography";
 import { preferences, diplomacy } from "./ui/governance";
 import { seasons, weatherTypes } from "./sim/registry/laws";
+import { banks } from "./ui/banks";
 import { brushInfo } from "./sim/registry/brushes";
 import { workshop } from "./ui/workshop";
 import { hints } from "./ui/toolNotes";
@@ -169,7 +170,7 @@ options(
 );
 options(
   "radius",
-  radii.map((r) => r ? "◌ " + r : "· 1"),
+  radii.map((r) => r ? "R " + r : "1 px"),
 );
 options("slot", ["Мир I", "Мир II", "Мир III"]);
 options("filter", ["Все", ...events]);
@@ -192,11 +193,11 @@ function sync() {
       String(b.dataset.tool === tool || b.dataset.speed === String(speed)),
     );
   }
-  el("control").hidden = single;
+  el("radius").hidden = single;
   mark(el("shape"), square ? "square" : "circle");
   el("shape").title = tr(square ? "Квадрат" : "Круг");
   el("shape").setAttribute("aria-label", el("shape").title);
-  el("shape").hidden = !shape;
+  el("shape").hidden = single || !shape;
   el("activeTool").textContent =
     tr(tool) +
     (tool === "Поселенцы"
@@ -210,19 +211,10 @@ function sync() {
   if (speed > 0) prevSpeed = speed;
 }
 function showArrows() {
-  const a = el("prevTools") as HTMLButtonElement,
-    b = el("nextTools") as HTMLButtonElement;
-  a.hidden = b.hidden = true;
-  // Measure the unpaged strip first. Share spare pixels between whole buttons.
-  const count = palette.childElementCount;
-  const min = matchMedia("(max-height:500px)").matches ? 34 : 40;
-  const need = count * (min+2) - 2 > palette.clientWidth;
-  a.hidden = b.hidden = !need;
-  if (need) {
-    const slots = Math.max(1,Math.floor((palette.clientWidth+2)/(min+2)));
-    palette.style.setProperty("--slot", (palette.clientWidth+2)/slots-2+"px");
-    arrowState();
-  } else palette.style.removeProperty("--slot");
+  const strip = palette.scrollWidth > palette.clientWidth + 1;
+  (el("prevTools") as HTMLButtonElement).hidden =
+    (el("nextTools") as HTMLButtonElement).hidden = !strip;
+  if (strip) arrowState();
 }
 function arrowState() {
   (el("prevTools") as HTMLButtonElement).disabled = palette.scrollLeft < 1;
@@ -246,42 +238,59 @@ for (const id of ["prevTools", "nextTools"])
         (id === "nextTools" ? 1 : -1) * Math.max(85, palette.clientWidth - 78),
       behavior: prefs.view.motion ? "smooth" : "instant",
     });
-function artButton(id: string, name: string, click: () => void, size: number) {
-  const b = btn(id, name, click);
-  b.title = tr(name);
-  b.setAttribute("aria-label", b.title);
-  b.replaceChildren(icon(id==="groups" && name==="Земля" ? "@Земля" : name, size));
+const tip = el("tip");
+let shown = "";
+function hint(name = "", text = "") {
+  shown = name;
+  tip.hidden = !name;
+  tip.firstElementChild!.textContent = tr(name);
+  tip.lastElementChild!.textContent = text;
+}
+function artButton(home: Element, name: string, art: string, click: () => void) {
+  const b = document.createElement("button");
+  b.setAttribute("aria-label", tr(name));
+  b.append(icon(art));
+  b.onclick = click;
+  const text = hints[name]?.[+english] ?? "";
+  b.onpointerenter = (e) => e.pointerType === "mouse" && hint(name, text);
+  b.onpointerleave = () => shown === name && hint();
+  b.onfocus = () => b.matches(":focus-visible") && hint(name, text);
+  b.onblur = () => shown === name && hint();
+  home.append(b);
   return b;
 }
 function group(k: keyof typeof tools) {
+  hint();
   palette.replaceChildren();
-  for (const name of tools[k]) {
-    const b = artButton(
-      "tools",
-      name,
-      () => {
+  const bank = () => {
+    const box = document.createElement("div");
+    box.className = "bank";
+    palette.append(box);
+    return box;
+  };
+  const reveal = (b: HTMLElement) =>
+    b.scrollIntoView({ block: "nearest", inline: "nearest" });
+  for (const names of banks[k]) {
+    const box = bank();
+    for (const name of names) {
+      const b = artButton(box, name, name, () => {
         tool = name;
         sync();
-        b.scrollIntoView({ block: "nearest", inline: "nearest" });
-      },
-      32,
-    );
-    b.dataset.tool = name;
-    b.title = tr(name) + " · " + hints[name][+english];
-    if (name === tool)
-      requestAnimationFrame(() =>
-        b.scrollIntoView({ block: "nearest", inline: "nearest" }),
-      );
+        reveal(b);
+      });
+      b.dataset.tool = name;
+      if (name === tool) requestAnimationFrame(() => reveal(b));
+    }
   }
   if (k === "Обзор") {
+    const box = bank();
     for (const [name, click] of [
       ["Атлас", () => reports.open()],
       ["Дипломатия", pacts.open],
       ["Эпохи", () => el("timeline").click()],
       ["Летопись", () => el("history").click()],
-    ] as const) {
-      artButton("tools", name, click, 32).className = "shortcut";
-    }
+    ] as const)
+      artButton(box, name, name, click);
   }
   for (const b of el("groups").children)
     b.setAttribute(
@@ -293,16 +302,11 @@ function group(k: keyof typeof tools) {
   sync();
 }
 for (const k of Object.keys(tools) as (keyof typeof tools)[]) {
-  artButton(
-    "groups",
-    k,
-    () => {
-      tool = tools[k][0];
-      group(k);
-      if (k !== "Обзор" && !el("card").hidden) el("close").click();
-    },
-    25,
-  ).dataset.group = k;
+  artButton(el("groups"), k, "@" + k, () => {
+    tool = tools[k][0];
+    group(k);
+    if (k !== "Обзор" && !el("card").hidden) el("close").click();
+  }).dataset.group = k;
 }
 for (const n of [0, 1, 2, 5, 10])
   btn("time", n ? n + "×" : "Ⅱ", () => {
@@ -411,6 +415,7 @@ mark(el("prevTools"),"left");
 mark(el("nextTools"),"right");
 mark(el("nextTitan"),"right");
 mark(el("restoreHUD"),"restore");
+mark(el("locate"),"locate");
 mark(el("time").firstElementChild!,"pause");
 el("timeline").setAttribute("aria-label", tr("Эпохи"));
 el("timeline").title = tr("Эпохи");
@@ -814,4 +819,4 @@ function move() {
 }
 move();
 
-import "./ui/compact.css";
+import "./ui/hud.css";

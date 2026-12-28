@@ -129,32 +129,25 @@
       </form>
     </dialog>
     <footer>
-      <div id="quick">
-        <button class="panel" hidden id="undo" aria-label="Отменить">↶</button>
-        <button class="panel" hidden id="redo" aria-label="Повторить">↷</button>
-        <button
-          class="panel"
-          id="findTool"
-          aria-label="Найти инструмент"
-        ></button>
-        <button class="panel" id="clean" aria-label="Скрыть интерфейс">
-          ⛶
-        </button>
-      </div>
-      <div class="panel" id="dock" role="toolbar" aria-label="Инструменты">
+      <div id="tip" class="panel" hidden><strong></strong><span></span></div>
+      <div id="rail">
         <nav id="groups"></nav>
-        <div id="belt">
-          <button id="prevTools" aria-label="Предыдущие инструменты">‹</button>
-          <div id="tools"></div>
-          <button id="nextTools" aria-label="Следующие инструменты">›</button>
-        </div>
-        <div id="control" hidden>
+        <div id="control">
           <span id="activeTool"></span>
-          <label
-            ><select id="radius" aria-label="Радиус кисти"></select
-          ></label>
+          <select id="radius" aria-label="Радиус кисти"></select>
           <button id="shape">Круг</button>
         </div>
+        <div id="quick">
+          <button hidden id="undo" aria-label="Отменить">↶</button>
+          <button hidden id="redo" aria-label="Повторить">↷</button>
+          <button id="findTool" aria-label="Найти инструмент"></button>
+          <button id="clean" aria-label="Скрыть интерфейс">⛶</button>
+        </div>
+      </div>
+      <div id="dock" role="toolbar" aria-label="Инструменты">
+        <button id="prevTools" aria-label="Предыдущие инструменты">‹</button>
+        <div id="tools"></div>
+        <button id="nextTools" aria-label="Следующие инструменты">›</button>
       </div>
     </footer>
     <button hidden id="restoreHUD" aria-label="Вернуть интерфейс">◈</button>

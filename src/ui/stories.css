@@ -1,6 +1,6 @@
 #starts {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 7px;
   margin: 5px 0 20px;
 }
@@ -48,32 +48,32 @@
   width: 22px;
   line-height: 22px;
   color: var(--mint);
-  background: #102234;
-  border: 1px solid #39556a;
+  background: #292b21;
+  border: 1px solid #616452;
   text-align: center;
   font: bold 13px/21px monospace;
-  border-radius: 5px;
+  border-radius: 0;
 }
 #form .result {
   position: sticky;
   bottom: -21px;
   margin-bottom: -21px;
-  background: #14273d;
+  background: var(--stone);
   padding-bottom: 19px;
   z-index: 1;
 }
 #story #goalButton {
   color: var(--mint);
   border-color: #539384;
-  background: linear-gradient(#1a4c53, #173849);
+  background: #3a3d2f;
 }
 #story #goalButton:hover {
-  background: #2c5f66;
+  background: #585c47;
 }
 #goalButton b {
   font-size: 12px;
-  border-radius: 4px;
-  background: #091c2d;
+  border-radius: 0;
+  background: #21221a;
   padding: 3px 6px;
   color: #b8f3d9;
 }
@@ -99,9 +99,9 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 7px;
   padding: 12px;
-  border: 1px solid #466680;
-  background: #10273c;
-  border-radius: 8px;
+  border: 1px solid #696c5a;
+  background: #2e3025;
+  border-radius: 0;
 }
 #goalList b {
   font-size: 13px;
@@ -120,12 +120,12 @@
   border: 0;
 }
 #goalList progress::-webkit-progress-bar {
-  background: #3a5667;
-  border-radius: 2px;
+  background: #5f6252;
+  border-radius: 0;
 }
 #goalList progress::-webkit-progress-value {
   background: #f6b85d;
-  border-radius: 2px;
+  border-radius: 0;
 }
 #goalList article.completed {
   border-color: #397b6a;

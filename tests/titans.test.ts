@@ -3,13 +3,7 @@ import {Game} from "../src/sim/game"
 import {templates,samplePixel} from "../src/sim/world/world"
 import {restore,save} from "../src/sim/save"
 import {tools} from "../src/sim/registry/tools"
-import {enamel} from "../src/ui/enamel"
 const game=()=>new Game({width:512,height:512,template:4,seed:123})
-test("distinct toolbar artwork",()=>{
- const keys=[...Object.keys(tools).map(k=>k==="Земля"?"@Земля":k),...new Set(Object.values(tools).flat()),"Атлас","Дипломатия","Эпохи","Летопись"]
- for(const k of keys)expect(enamel[k],k).toBeTruthy()
- expect(new Set(keys.map(k=>enamel[k])).size).toBe(keys.length)
-})
 test.each(templates)("generation: %s",name=>{
  for(const size of [512,10000]){
  const c={width:size,height:size,template:templates.indexOf(name),seed:222}

@@ -513,7 +513,7 @@ self.onmessage = ({ data: d }) => {
         c.y = d.y + 0.5;
         const size = Math.max(26, 2 * d.range + 9);
         const top = c.h < 590 ? 60 : c.w < 720 ? 136 : 95;
-        const bottom = c.h < 590 ? 123 : c.w < 720 ? 167 : 176;
+        const bottom = c.h <= 500 ? 92 : c.w < 720 ? 190 : 156;
         c.z = Math.max(
           c.min,
           Math.min(

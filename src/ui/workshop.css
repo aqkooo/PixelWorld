@@ -70,7 +70,7 @@
 #toolMatches {
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-color: var(--rim) #0d2235;
+  scrollbar-color: var(--rim) #282a20;
   scrollbar-width: thin;
   margin: 0 -4px;
   padding: 2px 5px 6px;
@@ -90,13 +90,13 @@
   padding: 11px 12px 12px;
   white-space: normal;
   text-align: left;
-  background: #19324b;
-  border: 1px solid #395a75;
+  background: #3c3f31;
+  border: 1px solid #686c57;
   box-shadow: none;
 }
 #toolMatches .current,
 #toolMatches .use-tool:hover {
-  background: #26475b;
+  background: #4e523f;
   border-color: var(--mint);
 }
 #toolMatches .use-tool .art {
@@ -111,7 +111,7 @@
 #toolMatches span {
   grid-column: 2/4;
   font-size: 13px;
-  color: #cfdee5;
+  color: #ddded6;
   font-weight: 400;
 }
 #toolMatches small {
@@ -119,11 +119,11 @@
   font-size: 12px;
 }
 #toolMatches .pin {
-  color: #9aafc3;
+  color: #b3b7a6;
   padding: 6px;
   width: 42px;
   font-size: 22px;
-  background: #132d45;
+  background: #35382b;
   box-shadow: none;
 }
 #toolMatches .pin[aria-pressed="true"] {
@@ -141,8 +141,8 @@
   max-width: min(84vw, 1140px);
   max-height: 62dvh;
   margin: auto;
-  border: 1px solid #42627e;
-  border-radius: 6px;
+  border: 1px solid #666a56;
+  border-radius: 0;
 }
 .photo-bar {
   display: flex;
@@ -158,10 +158,10 @@
   font-size: 13px;
 }
 #photoSave {
-  background: linear-gradient(#ffe498, #ffc061);
+  background: #e2a93c;
   color: #392813;
   border: 1px solid #fff1ad;
-  border-radius: 7px;
+  border-radius: 0;
   box-shadow: 0 2px #8a5326;
   padding: 9px 14px;
   text-decoration: none;
