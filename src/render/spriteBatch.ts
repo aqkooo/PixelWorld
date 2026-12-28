@@ -1,4 +1,5 @@
 import { footprint } from "./footprint";
+import { drawForecast } from "./forecast";
 import { drawCamp, aidMarker } from "./relief";
 import { drawWeatherEvents } from "./weatherEvents";
 import { atlasFrame } from "./chart";
@@ -35,6 +36,8 @@ export function sprites(
   person: number,
   time: number,
   cursor: boolean,
+  forecast = false,
+  timers = true,
 ) {
   const { z, w, h } = c,
     { tick } = g;
@@ -183,10 +186,12 @@ export function sprites(
     }
   }
   if (layer === 0) air(ctx, g, c, time, weather, options);
+  if (forecast)
+    drawForecast(ctx, g, c, cursor ? mx : -1, cursor ? my : -1, english);
   atlasFrame(ctx, c, options.grid);
   names(ctx, g, c, layer, selected, english, options.labels);
   drawWeatherEvents(ctx, g, c, time, options.motion);
-  drawHazards(ctx, g, c, time, options.motion);
+  drawHazards(ctx, g, c, time, options.motion, timers, english);
   for (const a of g.effects) {
     const q = c.worldToScreen(a.x, a.y),
       t = 11 - a.end + tick;

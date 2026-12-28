@@ -61,10 +61,20 @@ function pop(heap: Node[]) {
 }
 const directions = [...sides, [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 export function channel(w: ChunkStore, from: Point, to: Point, budget = 5400) {
-  const origin = cell(from.x, from.y),
-    goal = cell(to.x, to.y);
   const pass = (x: number, y: number) =>
     w.inside(x, y) && navigable(w.read(x, y));
+  return detour(from, to, pass, budget);
+}
+// A directed, bounded search for both sea lanes and emergency overland
+// detours. Callers supply which terrain and predicted threats are passable.
+export function detour(
+  from: Point,
+  to: Point,
+  pass: (x: number, y: number) => boolean,
+  budget: number,
+) {
+  const origin = cell(from.x, from.y),
+    goal = cell(to.x, to.y);
   if (!pass(from.x, from.y) || !pass(to.x, to.y)) return [];
   const seen = new Map([[origin, -1]]);
   const heap: Node[] = [{ id: origin, score: 0, steps: 0 }];
@@ -82,8 +92,7 @@ export function channel(w: ChunkStore, from: Point, to: Point, budget = 5400) {
         v = y + dy,
         k = cell(u, v);
       if (seen.has(k) || !pass(u, v)) continue;
-      // Do not teleport diagonally between two touching land tiles.
-      if (!openCorner(w, x, y, u, v)) continue;
+      if (dx && dy && !pass(x, v) && !pass(u, y)) continue;
       seen.set(k, id);
       const a = Math.abs(to.x - u),
         b = Math.abs(to.y - v);

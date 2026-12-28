@@ -1,6 +1,8 @@
 import "./ui/styles.css";
 import "./ui/atlas.css";
 import "./ui/stories.css";
+import "./ui/emergency.css";
+import { emergency } from "./ui/emergency";
 import { missions } from "./ui/stories";
 import { atlas } from "./ui/atlas";
 import { inspector } from "./ui/reports";
@@ -138,6 +140,7 @@ for (const [id, name] of Object.entries({
   el(id).setAttribute("aria-label", tr(name));
 }
 const clean = (active: boolean) => {
+  send("clean", { active });
   document.body.classList.toggle("clean", active);
   el("restoreHUD").hidden = el("cleanShot").hidden = !active;
   send("leave");
@@ -348,6 +351,23 @@ function prepareWorld(pause: boolean) {
   group("Обзор");
 }
 const studio = workshop(send, useTool);
+const response = emergency(send, (name) => {
+  if (speed) prevSpeed = speed;
+  speed = 0;
+  input("radius").value = "0";
+  changeLayer(0);
+  useTool(
+    name === "Инспектор" ? "Обзор" : name === "Дамба" ? "Земля" : "Жизнь",
+    name,
+  );
+  if (name !== "Инспектор")
+    note(
+      local(
+        "Выберите место на карте · Пауза",
+        "Choose a spot on the map · Paused",
+      ),
+    );
+});
 const goals = missions({
   town: (id) => {
     useTool("Обзор", "Инспектор");
@@ -428,6 +448,32 @@ el("follow").onclick = () => send("follow");
 let lastSky = -1;
 worker.onmessage = async ({ data: d }) => {
   map(d);
+  if (typeof d.alarm === "boolean") el("alarm").hidden = !d.alarm;
+  if (d.warnings) response(d.warnings);
+  if (d.disasterPause) {
+    if (speed) prevSpeed = speed;
+    speed = 0;
+    sync();
+    note(
+      local(
+        "Пауза · V открывает карту угроз",
+        "Paused · Press V for the hazard map",
+      ),
+    );
+  }
+  if (typeof d.convoy === "boolean")
+    note(
+      d.convoy
+        ? local(
+            "Караван помощи отправлен · Включите время",
+            "Relief dispatched · Resume time",
+          )
+        : tr("Нет свободного союзника с запасами и путём до лагеря"),
+    );
+  if (d.campReady) {
+    goals(d.story);
+    note(local("Лагерь развёрнут · ", "Camp deployed · ") + d.campReady);
+  }
   if (d.laws) prefs.sync(d.laws);
   if (d.ties) pacts.sync(d);
   if (d.preview) preview(d.preview, d.token);
@@ -653,6 +699,12 @@ window.onkeydown = (e) => {
       return;
     }
     if (e.code === "KeyB") reports.open();
+    if (
+      e.code === "KeyV" &&
+      !el("alarm").hidden &&
+      !document.body.classList.contains("clean")
+    )
+      el("alarm").click();
     if (e.code === "KeyG" && !el("goalButton").hidden) el("goalButton").click();
     const previous = e.code === "BracketLeft" || e.key === "[";
     const next = e.code === "BracketRight" || e.key === "]";

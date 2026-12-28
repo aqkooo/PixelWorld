@@ -96,11 +96,17 @@ export function surge(
   g.log({ x, y }, 3, tsunami ? "Цунами" : "Наводнение");
   return true;
 }
-function flood(g: Game, f: Surge) {
-  const { w, tick } = g;
+// The live simulation and the predictive overlay use the very same front.
+// Only the owner of the queue can advance it. Visiting a dry cell does not
+// itself alter the terrain, which keeps the preview independent of the RNG.
+function advance(
+  w: ChunkStore,
+  f: Surge,
+  seen: Set<number>,
+  inundate: (x: number, y: number, id: number, m: number, e: number) => void,
+) {
   // Record only dry cells. Natural rivers, docks and bridges stay connected.
   if (f.head < f.queue.length && f.depth <= f.r) {
-    const seen = new Set(f.queue);
     const height = f.level - Math.floor((f.depth / f.r) * (f.tsunami ? 28 : 5));
     const tail = f.queue.length;
     for (; f.head < tail; f.head++) {
@@ -112,15 +118,7 @@ function flood(g: Game, f: Surge) {
       if (!water(m) && m !== 24) {
         const e = heightAt(w, x, y);
         if (e > height) continue;
-        const a = w.chunks.get(key(x, y));
-        const h = a ? a.humidity[index(x, y)] : samplePixel(w.c, x, y).h;
-        const ground = m === 9 ? 10 : m === 11 ? 19 : m;
-        f.wet.push([
-          id,
-          ground + 256 * e + 65536 * h,
-          tick + (f.tsunami ? 29 : 41),
-        ]);
-        w.write(x, y, floodwater, e, 255, false);
+        inundate(x, y, id, m, e);
       }
       if (f.depth === f.r) continue;
       for (const [dx, dy] of directions) {
@@ -136,6 +134,32 @@ function flood(g: Game, f: Surge) {
     }
     f.depth++;
   }
+}
+export function floodForecast(w: ChunkStore, source: Surge) {
+  const f = { ...source, queue: source.queue.slice() },
+    seen = new Set(f.queue),
+    arrival = new Map<number, number>();
+  for (const [id] of source.wet)
+    if (w.read(id % 10000, Math.floor(id / 10000)) === floodwater)
+      arrival.set(id, 0);
+  for (let dt = 1; f.head < f.queue.length && f.depth <= f.r; dt++)
+    advance(w, f, seen, (_x, _y, id) => arrival.set(id, dt));
+  return arrival;
+}
+function flood(g: Game, f: Surge) {
+  const { w, tick } = g;
+  if (f.head < f.queue.length)
+    advance(w, f, new Set(f.queue), (x, y, id, m, e) => {
+      const a = w.chunks.get(key(x, y));
+      const h = a ? a.humidity[index(x, y)] : samplePixel(w.c, x, y).h;
+      const ground = m === 9 ? 10 : m === 11 ? 19 : m;
+      f.wet.push([
+        id,
+        ground + 256 * e + 65536 * h,
+        tick + (f.tsunami ? 29 : 41),
+      ]);
+      w.write(x, y, floodwater, e, 255, false);
+    });
   let n = 0;
   for (const [id, packed, end] of f.wet) {
     if (end > tick) break;
@@ -169,9 +193,7 @@ export function cyclone(g: Game, x: number, y: number, r: number) {
   g.log({ x, y }, 3, "Вихрь");
   return true;
 }
-function spin(g: Game, c: Cyclone) {
-  const { tick, w, p } = g;
-  if (tick >= c.end) return false;
+function steer(w: ChunkStore, c: Cyclone, tick: number) {
   if ((tick - c.start) % 2 === 0) {
     const bend = hash(c.x, c.y, tick) % 7;
     if (bend === 0) c.dy = Math.min(1, c.dy + 1);
@@ -181,6 +203,22 @@ function spin(g: Game, c: Cyclone) {
     c.x += c.dx;
     c.y += c.dy;
   }
+}
+export function windForecast(w: ChunkStore, source: Cyclone, tick: number) {
+  const c = { ...source };
+  const track = [];
+  for (let t = tick + 1; t < c.end; t++) {
+    const { x, y } = c;
+    steer(w, c, t);
+    if (t === tick + 1 || c.x !== x || c.y !== y)
+      track.push({ x: c.x, y: c.y, dt: t - tick });
+  }
+  return track;
+}
+function spin(g: Game, c: Cyclone) {
+  const { tick, w, p } = g;
+  if (tick >= c.end) return false;
+  steer(w, c, tick);
   const { x, y, r } = c;
   p.near(x, y, r, (i) => {
     if ((i + tick) % 3) return;

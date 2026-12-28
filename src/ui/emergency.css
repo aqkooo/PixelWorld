@@ -1,0 +1,95 @@
+#story #alarm {
+  background: linear-gradient(#653439, #412734);
+  border-color: #e49376;
+  color: #ffe2bd;
+}
+#story #alarm:hover {
+  border-color: #ffe8af;
+}
+#forecast {
+  width: min(530px, 94vw);
+}
+#forecast p {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--quiet);
+  margin: 6px 0;
+}
+#riskList article {
+  border-radius: 12px;
+  background: #0e2035;
+  padding: 13px 15px;
+  margin: 12px 0;
+  border: 1px solid #405974;
+}
+#riskList h3 {
+  font-size: 16px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 0 0 9px;
+  flex-wrap: wrap;
+}
+#riskList b {
+  font-size: 12px;
+  margin-left: auto;
+  background: #51333a;
+  color: #ffcc9e;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+#riskList p:first-of-type {
+  font-weight: bold;
+  color: var(--paper);
+}
+#riskList button {
+  font-size: 12px;
+  min-height: 36px;
+  gap: 6px;
+  padding: 5px 8px;
+}
+#riskList .deploy {
+  flex: 1 0 100%;
+  color: var(--mint);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#riskList button:first-child {
+  color: var(--gold);
+}
+#riskLegend:empty {
+  display: none;
+}
+@media (max-width: 540px) {
+  #riskList article {
+    padding: 10px;
+  }
+  #riskList h3 {
+    font-size: 14px;
+    gap: 6px;
+  }
+  #riskList .row button {
+    flex: 1 1 43%;
+  }
+  #riskList h3 b {
+    font-size: 11px;
+  }
+  #riskList .row .deploy {
+    flex-basis: 100%;
+  }
+  #story:has(#alarm:not([hidden])) #timeline {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 590px) {
+  #story:has(#alarm:not([hidden])) {
+    display: flex;
+    top: 62px;
+    gap: 6px;
+  }
+  #story #alarm {
+    min-height: 30px;
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+}

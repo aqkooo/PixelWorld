@@ -25,3 +25,21 @@ export type Hazard = {
   end: number;
   ring: number;
 };
+
+// Successive fragments of a single shower have increasing impact times.
+// A second cast while paused starts its own sequence.
+export function groupsOf(hazards: Hazard[]) {
+  const groups: Hazard[][] = [];
+  for (const h of hazards) {
+    const prev = groups.at(-1)?.at(-1);
+    if (
+      h.id === 5 &&
+      prev?.id === 5 &&
+      h.start === prev.start &&
+      h.hit === prev.hit + 4
+    )
+      groups[groups.length - 1].push(h);
+    else groups.push([h]);
+  }
+  return groups;
+}

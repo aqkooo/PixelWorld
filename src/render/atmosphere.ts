@@ -12,6 +12,7 @@ export type ViewOptions = {
   labels: boolean;
   clouds: boolean;
   detail: boolean;
+  pauseHazards: boolean;
   grid: boolean;
 };
 export const defaultView: ViewOptions = {
@@ -20,6 +21,7 @@ export const defaultView: ViewOptions = {
   labels: true,
   clouds: true,
   detail: true,
+  pauseHazards: false,
   grid: false,
 };
 export function observe(g: Game, c: Camera) {

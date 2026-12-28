@@ -43,6 +43,11 @@ export function preferences(send: Send) {
     ["clouds", "Облака и осадки", "Clouds and precipitation"],
     ["labels", "Названия городов", "Town labels"],
     ["grid", "Координатная сетка", "Coordinate grid"],
+    [
+      "pauseHazards",
+      "Пауза при запуске катастрофы",
+      "Pause when starting a disaster",
+    ],
   ];
   // A player can block browser storage without losing access to the game.
   try {
@@ -101,6 +106,12 @@ export function preferences(send: Send) {
       "Water and levees",
       "Выберите реку или море для наводнения. Волна затопит соседние низины и спадёт, оставив влажную почву. Замкнутая дамба защищает город. При падении метеорита в воду возникает цунами.",
       "Start a flood on a river or sea. Water spreads into connected lowlands and recedes, leaving moist soil. Surround a town with levees to protect it. A meteor landing in water creates a tsunami.",
+    ],
+    [
+      "Карта угроз",
+      "Hazard map",
+      "Во время бедствия нажмите V. Карта покажет, кому грозит опасность. На паузе видны границы разлива и путь вихря. Дамбу можно провести вручную. Кнопка лагеря установит палатки на сухом месте. Откройте карту угроз снова, чтобы позвать союзников. В настройках можно включить паузу при запуске катастрофы.",
+      "Press V during a disaster to check who is exposed. Pausing reveals flood boundaries and cyclone tracks. Draw a levee or use the camp button to deploy tents on dry ground. Open the hazard map again to request allied aid. Settings can pause the game when you start a disaster.",
     ],
     [
       "Сценарии",

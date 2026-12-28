@@ -70,6 +70,7 @@
         aria-haspopup="dialog"
         hidden
       ></button>
+      <button class="panel" id="alarm" aria-haspopup="dialog" hidden></button>
       <button class="panel" id="timeline">Эпохи</button>
       <button class="panel" id="history">
         <span id="event">Летопись</span>
@@ -246,6 +247,15 @@
       <div id="metrics"></div>
       <progress id="science" max="100"></progress>
       <div id="road"></div>
+    </dialog>
+    <dialog id="forecast" aria-labelledby="riskTitle">
+      <div class="title">
+        <h2 id="riskTitle"></h2>
+        <button data-close>×</button>
+      </div>
+      <p id="riskIntro"></p>
+      <div id="riskList" aria-live="polite"></div>
+      <p id="riskLegend"></p>
     </dialog>
     <dialog id="goals" aria-labelledby="goalTitle">
       <div class="title">

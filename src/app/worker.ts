@@ -12,7 +12,8 @@ import { defaultView, observe } from "../render/atmosphere";
 import { darkness, solarTime } from "../sim/solar";
 import { townAt } from "../render/labels";
 import { inspectAt, pickResident } from "./inspect";
-import { campLocation, sendRelief } from "../sim/relief";
+import { campLocation, sendRelief, selectSite, campLife } from "../sim/relief";
+import { active, threats, exposure, threatened } from "../sim/forecast";
 import { almanac, lookup, roster } from "../sim/almanac";
 import { adultAge } from "../sim/entities/people";
 import { rules } from "../sim/registry/laws";
@@ -46,6 +47,8 @@ let g: Game,
   base: OffscreenCanvas;
 const view = { ...defaultView };
 let hover = false;
+let alarms = -1,
+  cleanView = false;
 let bench = false,
   english = false;
 let mx = 0,
@@ -138,6 +141,7 @@ function snapshot(label = tool, apply?: () => boolean) {
   });
 }
 function reset(config: WorldConfig, existing?: Game, keepHistory = false) {
+  alarms = -1;
   lastMap = -1;
   lastBounds = "";
   hover = false;
@@ -220,6 +224,12 @@ function focusPerson(id: number) {
   zoom = 1;
   send({ card: inspect() });
 }
+function disasterPause() {
+  if (view.pauseHazards && speed) {
+    speed = 0;
+    send({ disasterPause: true });
+  } else if (!speed) send({ error: "Включите время" });
+}
 function paint(x: number, y: number, old?: { x: number; y: number }) {
   const q = c.screenToWorld(x, y),
     u = Math.floor(q.x),
@@ -278,7 +288,8 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     }
     snapshot();
     g.brush(tool, u, v, radius);
-    if (!speed) send({ error: "Включите время" });
+    if (power < 6) disasterPause();
+    else if (!speed) send({ error: "Включите время" });
     return;
   }
   if (tool === "Полевой лагерь") {
@@ -310,7 +321,7 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     }
     snapshot();
     g.brush(tool, u, v, radius);
-    if (!speed) send({ error: "Включите время" });
+    disasterPause();
     return;
   }
   if (!old) {
@@ -432,6 +443,76 @@ self.onmessage = ({ data: d }) => {
       case "view":
         Object.assign(view, d.view);
         break;
+      case "clean":
+        cleanView = d.active;
+        break;
+      case "forecast": {
+        speed = 0;
+        const warnings = threats(g)
+          .map((a) => exposure(g, a))
+          .sort(
+            (l, r) =>
+              r.people - l.people || r.houses - l.houses || l.delay - r.delay,
+          );
+        const suggested = new Set<number>();
+        for (const entry of warnings) {
+          if (entry.town < 0 || suggested.has(entry.town)) continue;
+          suggested.add(entry.town);
+          const t = g.towns[entry.town],
+            camp = t.camp;
+          if (camp) {
+            entry.deployed = { x: camp.x, y: camp.y };
+            entry.relief = g.trips.some((a) => a.aid && a.target === entry.town)
+              ? "sent"
+              : g.laws.relief &&
+                  camp.received < 2 &&
+                  g.tick - camp.start < campLife - 60
+                ? "ready"
+                : "unavailable";
+          } else entry.camp = selectSite(g, t, true);
+        }
+        send({ warnings });
+        break;
+      }
+      case "focusRisk": {
+        following = false;
+        zoom = 1;
+        c.x = d.x + 0.5;
+        c.y = d.y + 0.5;
+        const size = Math.max(26, 2 * d.range + 9);
+        const top = c.h < 590 ? 60 : c.w < 720 ? 136 : 95;
+        const bottom = c.h < 590 ? 123 : c.w < 720 ? 167 : 176;
+        c.z = Math.max(
+          c.min,
+          Math.min(
+            17,
+            (c.w * 0.9) / size,
+            Math.max(c.h * 0.38, c.h - top - bottom) / size,
+          ),
+        );
+        c.y += (bottom - top) / 2 / c.z;
+        c.pan(0, 0);
+        if (d.camp) {
+          const result = campLocation(g, d.x, d.y);
+          if (
+            typeof result === "string" ||
+            g.towns[d.town] !== result ||
+            threatened(threats(g), d)
+          ) {
+            send({
+              error:
+                typeof result === "string"
+                  ? result
+                  : "Нужен свободный участок на суше",
+            });
+            break;
+          }
+          snapshot("Полевой лагерь");
+          g.brush("Полевой лагерь", d.x, d.y, 0);
+          send({ campReady: result.name, story: storyReport(g) });
+        }
+        break;
+      }
       case "photo":
         photo = true;
         break;
@@ -548,6 +629,10 @@ self.onmessage = ({ data: d }) => {
         if (!t?.camp) break;
         let sent = false;
         snapshot("Помощь", () => (sent = !!sendRelief(g, d.town)));
+        if (d.emergency) {
+          send({ convoy: sent });
+          break;
+        }
         send({
           almanac: almanac(g),
           selectedTown: d.town,
@@ -735,6 +820,15 @@ function frame(now: number) {
   }
   sendCamera(now);
   terrain(r, g.w, c, now, layer);
+  const count = active(g)
+    ? g.surges.length +
+      g.cyclones.length +
+      g.hazards.filter((h) => h.id < 6 && h.ring < h.r).length
+    : 0;
+  if (count !== alarms) {
+    alarms = count;
+    send({ alarm: count > 0 });
+  }
   sprites(
     ctx,
     g,
@@ -751,6 +845,8 @@ function frame(now: number) {
     person,
     g.tick + clock.debt / 100,
     !photo && hover && tool !== "Рука",
+    !photo && !cleanView && !speed && count > 0,
+    !photo && !cleanView,
   );
   if (photo) capturePhoto();
   frames++;

@@ -4,10 +4,11 @@ import type { Point } from "./nature";
 import { has } from "./community";
 import { cancelProject } from "./projects";
 import { line } from "./registry/tools";
-import { journey, type Journey } from "./world/navigation";
+import { detour, journey, type Journey } from "./world/navigation";
 import { heightAt } from "./world/rivers";
 import { key } from "./world/world";
 import { floodwater } from "./waterCycle";
+import { active, threatened, threats } from "./forecast";
 import { refund, packageSize, arrival } from "./exchange";
 
 export type Camp = Point & {
@@ -62,8 +63,10 @@ export function placeCamp(g: Game, x: number, y: number) {
   if (typeof t === "string") return t;
   deploy(g, t, { x, y }, true);
 }
-function selectSite(g: Game, t: Town) {
+export function selectSite(g: Game, t: Town, manual = false) {
   // Prefer higher dry ground at the edge of the damaged neighbourhood.
+  if (!t.pop || t.camp) return;
+  const risks = active(g) ? threats(g) : [];
   let best: Point | undefined,
     score = -Infinity;
   for (let ring = 0; ring < 3; ring++) {
@@ -74,7 +77,9 @@ function selectSite(g: Game, t: Town) {
         x: t.x + Math.round(Math.cos(a) * r),
         y: t.y + Math.round(Math.sin(a) * r),
       };
-      if (!dry(g, q.x, q.y) || !clear(g, q)) continue;
+      if (!dry(g, q.x, q.y) || !clear(g, q) || threatened(risks, q)) continue;
+      if (manual && (distance(q, t) > 40 || g.towns[g.nearest(q)] !== t))
+        continue;
       if (
         g.hazards.some(
           (h) => h.id < 6 && h.ring < h.r && distance(q, h) <= h.r + 1,
@@ -129,9 +134,24 @@ export function sendRelief(g: Game, id: number) {
   for (const { t, i, d } of donors.slice(0, 4)) {
     const air = has(t, 14) && t.economy.power >= 1 && t.economy.oil >= 2;
     if (d > 135 && !air) continue;
-    const { path, seaLeg }: Journey = air
+    let { path, seaLeg }: Journey = air
       ? { path: [] }
       : journey(g.w, t, camp, true, 3500);
+    if (!air) {
+      const risks = active(g) ? threats(g) : [];
+      if (
+        !path.length ||
+        (!seaLeg && risks.length && path.some((p) => threatened(risks, p)))
+      ) {
+        const alternative = detour(
+          t,
+          camp,
+          (x, y) => g.walk(x, y) && !threatened(risks, { x, y }),
+          3500,
+        );
+        if (alternative.length) path = alternative;
+      }
+    }
     if (air) line(camp.x, camp.y, t.x, t.y, (x, y) => path.push({ x, y }));
     if (!path.length) continue;
     const sea = !!seaLeg;

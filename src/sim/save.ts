@@ -273,6 +273,7 @@ export function restore(json: string) {
         f.queue.length > maxWet ||
         f.head < 0 ||
         f.head > f.queue.length ||
+        (f.depth > f.r && f.head !== f.queue.length) ||
         !f.queue.every(cell) ||
         new Set(f.queue).size !== f.queue.length ||
         !Array.isArray(f.wet) ||

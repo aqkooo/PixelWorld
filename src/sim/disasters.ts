@@ -1,4 +1,6 @@
 import { surge } from "./waterCycle";
+import { escapePlan } from "./escape";
+import { threatened, threats } from "./forecast";
 import { has } from "./community";
 import { sites } from "./registry/projects";
 import type { Game } from "./game";
@@ -36,6 +38,13 @@ function move(g: Game, h: Hazard, i: number, toward: boolean) {
   for (const offset of [0, 0.8, -0.8, 1.45, -1.45]) {
     const u = x + s * Math.round(Math.cos(a + offset)),
       v = y + s * Math.round(Math.sin(a + offset));
+    if (
+      g.surges.length &&
+      h.id === 7 &&
+      threatened(threats(g), { x: u, y: v }) &&
+      !threatened(threats(g), { x, y })
+    )
+      continue;
     if (g.walk(u, v)) {
       p.move(i, u, v);
       p.targetX[i] = u;
@@ -44,7 +53,12 @@ function move(g: Game, h: Hazard, i: number, toward: boolean) {
     }
   }
 }
-function warning(g: Game, h: Hazard) {
+function warning(
+  g: Game,
+  h: Hazard,
+  escape: () => Map<number, number>,
+  evacuated: Set<number>,
+) {
   const { id, r, x, y } = h,
     p = g.p;
   const rescue = id === 6,
@@ -59,6 +73,23 @@ function warning(g: Game, h: Hazard) {
     // A warned resident won't go straight back to work inside a blast ring.
     // Gravity pulls even those who have been ordered to take cover.
     if (!gravity) p.safeUntil[i] = Math.max(p.safeUntil[i], h.end + 8);
+    if (id === 7) {
+      if (evacuated.has(i)) return;
+      evacuated.add(i);
+    }
+    if (id === 7 && g.surges.length) {
+      const safe = escape().get(p.y[i] * 10000 + p.x[i]);
+      if (safe !== undefined) {
+        const u = safe % 10000,
+          v = Math.floor(safe / 10000);
+        if (g.walk(u, v)) {
+          p.move(i, u, v);
+          p.targetX[i] = u;
+          p.targetY[i] = v;
+          return;
+        }
+      }
+    }
     if (
       id === 7 ||
       gravity ||
@@ -161,9 +192,12 @@ function impact(g: Game, h: Hazard, inner: number, outer: number) {
 }
 export function disasters(g: Game) {
   let budget = 4800;
+  let plan: Map<number, number> | undefined;
+  const escape = () => (plan ??= escapePlan(g));
+  const evacuated = new Set<number>();
   for (const h of g.hazards) {
     if (g.tick < h.hit) {
-      warning(g, h);
+      warning(g, h, escape, evacuated);
       continue;
     }
     if (h.id >= 6 || h.ring >= h.r) continue;
