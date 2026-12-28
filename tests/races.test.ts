@@ -71,6 +71,16 @@ test("a resident obeys the player, works, survives a reload and is let go", () =
   expect(save(copy)).toBe(save(g));
   expect(g.p.cargo[3]).toBe(0);
   expect(g.towns[0].stock[1]).not.toBe(wood);
+  const x = g.p.x[3],
+    y = g.p.y[3];
+  g.towns[0].houses.push({ ...g.towns[0].houses[0], x: x + 1, y, kind: 2, hp: 100 });
+  g.p.hp[3] = 100;
+  g.p.sick[3] = 0;
+  expect(deedAt(g)).toBe(9);
+  g.avatar!.ready = 0;
+  g.avatar!.act = true;
+  g.step();
+  expect(g.p.cargo[3]).toBe(1);
   expect(rally(g)).toBe(true);
   expect(rally(g)).toBe(false);
   g.death(3);

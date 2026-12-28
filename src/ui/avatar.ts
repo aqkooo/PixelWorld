@@ -7,7 +7,7 @@ import { icon } from "./icons";
 import { mark } from "./controls";
 import { english, local as l, tr } from "./language";
 
-const art = ["Инспектор", "Кара", "Дождь", "Лес", "Скалы", "Ягоды", "Тропа", "Лекарство", "Исцеление"];
+const art = ["Инспектор", "Кара", "Дождь", "Лес", "Скалы", "Ягоды", "Тропа", "Лекарство", "Исцеление", "Плодородие"];
 type Send = (action: string, data?: object) => void;
 // The panel that replaces the toolbar while the player lives as a resident.
 export function body(send: Send, note: (text: string) => void, wake: () => void) {

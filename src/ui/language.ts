@@ -34,6 +34,7 @@ const dictionary: Record<string, string> = {
   "Рубить дерево":"Chop wood",
   "Добыть камень":"Mine",
   "Собрать ягоды":"Pick berries",
+  "Собрать урожай":"Harvest the field",
   "Нести домой":"Carry home",
   "Лечить соседа":"Treat neighbour",
   "Перевязать раны":"Dress wounds",

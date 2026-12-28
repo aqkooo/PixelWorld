@@ -1,4 +1,5 @@
-import type { Game } from "./game";
+import type { Game, Town } from "./game";
+import { climate } from "./climate";
 import type { Point } from "./nature";
 import { adultAge } from "./entities/people";
 import { heightAt } from "./world/rivers";
@@ -33,6 +34,7 @@ export const deeds = [
   "Нести домой",
   "Лечить соседа",
   "Перевязать раны",
+  "Собрать урожай",
 ] as const;
 export const callTime = 300,
   callPause = 900;
@@ -128,6 +130,10 @@ function patient(g: Game, x: number, y: number) {
   });
   return found;
 }
+// Fields feed whoever comes to work on them, except in frost.
+const ripe = (g: Game, t: Town, x: number, y: number) =>
+  t.houses.some((h) => h.kind === 2 && h.hp > 0 && near(h, x, y, 3)) &&
+  climate(g.w, g.tick, g.laws, g.fronts, t.x, t.y).degrees >= 0;
 // What the action button would do here and now.
 export function deedAt(g: Game): number {
   const a = g.avatar;
@@ -142,6 +148,7 @@ export function deedAt(g: Game): number {
   if (p.cargo[a.slot]) return 6;
   if (patient(g, x, y) >= 0) return 7;
   if (ground(g, x, y, berries)) return 5;
+  if (ripe(g, t, x, y)) return 9;
   if (ground(g, x, y, rock)) return 4;
   if (ground(g, x, y, tree)) return 3;
   return 0;
@@ -222,7 +229,12 @@ function perform(g: Game, a: Avatar) {
       m = w.read(q.x, q.y);
     take(q, m === 12 ? 4 : m === 13 ? 5 : 3, 6);
   } else if (deed === 5) take(ground(g, x, y, berries), 1, 15);
-  else if (deed === 7) {
+  else if (deed === 9) {
+    p.cargo[i] = 1;
+    p.skill[i] = Math.min(100, p.skill[i] + 1);
+    a.ready = tick + 20;
+    g.fx(x, y, 4);
+  } else if (deed === 7) {
     const j = patient(g, x, y);
     p.hp[j] = Math.min(100, p.hp[j] + 25);
     p.sick[j] = 0;
