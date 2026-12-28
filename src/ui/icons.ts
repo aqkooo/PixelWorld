@@ -1,4 +1,5 @@
 import { bitmap, type Pen } from "../render/pixel";
+import { tent } from "../render/relief";
 import { oak, pine, rock, undergrowth } from "../render/flora";
 import { beast, sailing } from "../render/life";
 import { fauna } from "../sim/registry/fleet";
@@ -427,6 +428,10 @@ function drawIcon(p: Pen, name: string) {
     case "Благословение":
       star(p, 9, 10, gold);
       star(p, 16, 16, pale);
+      break;
+    case "Полевой лагерь":
+    case "Помощь":
+      p.c.drawImage(tent(), 0, 0, 24, 23);
       break;
     case "Эвакуация":
       person(p, 7, 11, red);

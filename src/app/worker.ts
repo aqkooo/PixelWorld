@@ -11,6 +11,7 @@ import { beginStep } from "../render/life";
 import { defaultView, observe } from "../render/atmosphere";
 import { townAt } from "../render/labels";
 import { inspectAt, pickResident } from "./inspect";
+import { campLocation, sendRelief } from "../sim/relief";
 import { almanac, lookup, roster } from "../sim/almanac";
 import { adultAge } from "../sim/entities/people";
 import { rules } from "../sim/registry/laws";
@@ -164,12 +165,14 @@ function focusTown(id: number, site?: number) {
   person = serial = -1;
   following = false;
   const target =
-    site === undefined
-      ? t
-      : t.project?.id === site
-        ? t.project
-        : (t.houses.find((b) => b.kind === projectStart + site && b.hp > 0) ??
-          t);
+    site === -1 && t.camp
+      ? t.camp
+      : site === undefined
+        ? t
+        : t.project?.id === site
+          ? t.project
+          : (t.houses.find((b) => b.kind === projectStart + site && b.hp > 0) ??
+            t);
   spot = { x: target.x, y: target.y };
   c.x = spot.x + 0.5;
   c.y = spot.y + 0.5;
@@ -223,6 +226,16 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     person = pickResident(g, q.x, q.y, c.z);
     serial = person >= 0 ? g.p.serial[person] : -1;
     selected = person >= 0 ? g.p.town[person] : g.nearest(spot);
+    if (person < 0) {
+      const tent = g.towns.findIndex(
+        (t) => t.camp && dist(t.camp, spot!) <= 2.5,
+      );
+      if (tent >= 0) {
+        selected = tent;
+        send({ card: inspect() });
+        return;
+      }
+    }
     if (
       person < 0 &&
       selected >= 0 &&
@@ -242,6 +255,18 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
     if (old || !g.w.inside(u, v)) return;
     if (g.hazards.length + (power === 5 ? 9 : 1) > 48) {
       send({ error: "Слишком много событий" });
+      return;
+    }
+    snapshot();
+    g.brush(tool, u, v, radius);
+    if (!speed) send({ error: "Включите время" });
+    return;
+  }
+  if (tool === "Полевой лагерь") {
+    if (old) return;
+    const result = campLocation(g, u, v);
+    if (typeof result === "string") {
+      send({ error: result });
       return;
     }
     snapshot();
@@ -492,6 +517,23 @@ self.onmessage = ({ data: d }) => {
             result && result !== "ready"
               ? projectReason[result][+english]
               : undefined,
+        });
+        break;
+      }
+      case "convoy": {
+        const t = g.towns[d.town];
+        if (!t?.camp) break;
+        let sent = false;
+        snapshot("Помощь", () => (sent = !!sendRelief(g, d.town)));
+        send({
+          almanac: almanac(g),
+          selectedTown: d.town,
+          card: inspect(),
+          projectNotice: sent
+            ? undefined
+            : english
+              ? "No available ally has supplies and a route to the camp"
+              : "Нет свободного союзника с запасами и путём до лагеря",
         });
         break;
       }

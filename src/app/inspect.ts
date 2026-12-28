@@ -60,10 +60,14 @@ export function inspectAt(
   for (const a of g.trips)
     if (dist(a, here) < 6 && lines.length < 8)
       lines.push(
-        (a.mode ? modes[a.mode][+english] : a.kind) +
-          " · сила " +
-          a.power +
-          (a.weapon !== undefined ? " · " + arms[a.weapon] : ""),
+        a.aid
+          ? english
+            ? "Relief · 16 food, 4 wood, 2 stone"
+            : "Помощь · 16 еды, 4 дерева, 2 камня"
+          : (a.mode ? modes[a.mode][+english] : a.kind) +
+              " · сила " +
+              a.power +
+              (a.weapon !== undefined ? " · " + arms[a.weapon] : ""),
       );
   const stuck = alive && p.x[i] === p.targetX[i] && p.y[i] === p.targetY[i];
   const school =
@@ -84,6 +88,13 @@ export function inspectAt(
     star: i >= 0 ? p.stars.includes(i) : town && g.nations[town.nation].star,
     resident: i >= 0 ? citizen(g, i) : undefined,
     related: i >= 0 ? family(g, i) : undefined,
+    sheltering: alive && p.safeUntil[i] > g.tick,
+    seekingCare:
+      alive &&
+      town.camp &&
+      town.camp.x === p.targetX[i] &&
+      town.camp.y === p.targetY[i] &&
+      (p.hp[i] < 80 || p.sick[i] > 0 || !g.walk(town.x, town.y)),
     atSchool: school,
     stuck,
     place: town ? townReport(g, selected) : undefined,

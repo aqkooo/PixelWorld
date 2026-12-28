@@ -103,6 +103,14 @@ pairs(
 );
 pairs("Проекты", "Projects");
 pairs(
+  "Полевой лагерь|Лагерь|Переселение|Припасы|Помощь|Закрытие|Потеря",
+  "Field camp|Camp|Relocation|Supplies|Relief|Camp closed|Camp lost",
+);
+pairs(
+  "Выберите место рядом с городом|У города уже есть лагерь|Нужен свободный участок на суше|Нет свободного союзника с запасами и путём до лагеря",
+  "Pick a place near a town|This town already has a camp|Choose open ground on land|No available ally has supplies and a route to the camp",
+);
+pairs(
   "Повторить|Найти инструмент|Снимок карты|Сохранить PNG|Достигнут предел животных",
   "Redo|Find a tool|Map photo|Save PNG|Animal limit reached",
 );

@@ -352,6 +352,42 @@ button.metric {
 .atlas-row .report-heading strong {
   font-size: 15px;
 }
+.camp-info {
+  background: #143844;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #5bd2a466;
+  border-radius: 11px;
+  margin-bottom: 9px;
+}
+.camp-info .atlas-row {
+  background: #20515b;
+  border: 1px solid #4a7f80;
+}
+.camp-info .atlas-row:hover {
+  background: #2d696d;
+}
+.camp-info small {
+  color: #bbe3d9;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.camp-info progress {
+  width: 100%;
+  accent-color: #55e3b1;
+  height: 6px;
+}
+.camp-info .convoy {
+  background: #216c60;
+  color: #e8fff3;
+  justify-self: start;
+}
+.camp-info .flat-link {
+  justify-self: start;
+}
 .atlas-list {
   display: grid;
   gap: 6px;

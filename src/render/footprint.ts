@@ -10,6 +10,7 @@ import { nearestWater } from "../sim/waterCycle";
 import { water } from "../sim/registry/materials";
 import { fauna } from "../sim/registry/fleet";
 import { habitat } from "../sim/wildlife";
+import { campLocation } from "../sim/relief";
 
 export function footprint(
   ctx: OffscreenCanvasRenderingContext2D,
@@ -27,6 +28,8 @@ export function footprint(
   if (!g.w.inside(x, y)) return;
   const { reach, id, shape } = brushInfo(tool, size);
   let valid = true;
+  const camp = tool === "Полевой лагерь" ? campLocation(g, x, y) : undefined;
+  if (camp) valid = typeof camp !== "string";
   if (surgeTool(tool)) {
     const p = nearestWater(g.w, x, y);
     if (p === undefined) valid = false;
@@ -91,6 +94,18 @@ export function footprint(
     ctx.stroke();
     ctx.restore();
     return;
+  }
+  if (camp && typeof camp !== "string") {
+    const to = c.worldToScreen(camp.x + 0.5, camp.y + 0.5);
+    ctx.strokeStyle = "#9afce3";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(at.x, at.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    point(at.x, at.y, 4, "#8cf6da", true);
+    point(to.x, to.y, 0, "#85ffd8", false, true);
   }
   if (id >= 0) {
     if (id === 3) point(at.x, at.y, reach * 2, "#d7bbff", true);

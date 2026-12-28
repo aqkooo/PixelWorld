@@ -17,6 +17,7 @@ export const fields = [
   "parent",
   "serial",
   "skill",
+  "safeUntil",
 ] as const;
 const cell = (x: number, y: number) => (y >> 4) * 1024 + (x >> 4);
 export class People {
@@ -24,6 +25,7 @@ export class People {
   // serial, so a newborn never inherits a deceased resident's identity.
   parent = new Int32Array(capacity).fill(-1);
   serial = new Uint32Array(capacity);
+  safeUntil = new Uint32Array(capacity);
   skill = new Uint8Array(capacity);
   nextSerial = 0;
   cursor = 0;
@@ -76,6 +78,7 @@ export class People {
     }
     const id = this.nextSerial++;
     this.serial[i] = id;
+    this.safeUntil[i] = 0;
     this.parent[i] = -1;
     this.hunger[i] =
       this.sick[i] =

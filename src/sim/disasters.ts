@@ -56,6 +56,9 @@ function warning(g: Game, h: Hazard) {
       p.sick[i] = 0;
       return;
     }
+    // A warned resident won't go straight back to work inside a blast ring.
+    // Gravity pulls even those who have been ordered to take cover.
+    if (!gravity) p.safeUntil[i] = Math.max(p.safeUntil[i], h.end + 8);
     if (
       id === 7 ||
       gravity ||

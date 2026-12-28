@@ -222,7 +222,16 @@ export function inspector(
         profile.append(
           pair(l("Несёт", "Carrying"), supplies[p.cargo - 1][+english]),
         );
-      if (p.job === -1)
+      if (d.sheltering || d.seekingCare)
+        profile.append(
+          pair(
+            l("Занятие", "Activity"),
+            d.sheltering
+              ? l("Эвакуация", "Evacuating")
+              : l("К лагерю", "Seeking shelter"),
+          ),
+        );
+      else if (p.job === -1)
         profile.append(
           pair(
             l("Занятие", "Activity"),
@@ -321,6 +330,22 @@ export function inspector(
       pair(l("Постройки", "Buildings"), fmt(t.houses)),
       pair(l("Гарнизон", "Garrison"), fmt(t.soldiers)),
     );
+    if (t.camp) {
+      const camp = t.camp;
+      profile.append(
+        button(
+          tr("Полевой лагерь") +
+            " · " +
+            l("Приёмов ", "Treated ") +
+            camp.treated +
+            " ↗",
+          () => send("town", { id: t.id, site: -1 }),
+          "flat-link",
+        ),
+      );
+      if (camp.inbound.length)
+        profile.append(pair(l("Помощь из", "Aid from"), camp.inbound[0].from));
+    }
     if (t.pop) profile.append(pair(l("Глава города", "Mayor"), t.mayor));
     if (t.project) {
       const item = projects[t.project.id];
@@ -360,7 +385,16 @@ export function inspector(
       container.scrollTop = 0;
       identity = id;
     }
-    const key = JSON.stringify([t, p, d.house, d.related, d.atSchool, d.stuck]);
+    const key = JSON.stringify([
+      t,
+      p,
+      d.house,
+      d.related,
+      d.atSchool,
+      d.stuck,
+      d.sheltering,
+      d.seekingCare,
+    ]);
     // A live report must not close a native list while the player is using it.
     if (
       last === key ||

@@ -1,4 +1,5 @@
 import { footprint } from "./footprint";
+import { drawCamp, aidMarker } from "./relief";
 import { drawWeatherEvents } from "./weatherEvents";
 import { atlasFrame } from "./chart";
 import { names } from "./labels";
@@ -79,6 +80,8 @@ export function sprites(
     if (!t.pop) continue;
     const n = g.nations[t.nation],
       q = c.worldToScreen(t.x, t.y);
+    if (t.camp && (layer < 4 || layer === 8))
+      drawCamp(ctx, c, t.camp, phase, lit);
     if (q.x < -36 * z || q.y < -36 * z || q.x > w + 36 * z || q.y > h + 36 * z)
       continue;
     if (layer === 3) {
@@ -127,6 +130,7 @@ export function sprites(
     if (x < -90 || x > w + 90 || y < -90 || y > h + 90) continue;
     if (z >= 1.25) drawTransport(ctx, g, c, a, phase);
     else if (layer === 8) rect(x - 2, y - 2, 4, 4, "#ffd46b");
+    if (a.aid) aidMarker(ctx, x, y, clamp(z / 8, 0.32, 3.2));
     if (z >= 0.8 && a.kind.includes("Армия")) {
       if (a.round && (a.weapon ?? 0) >= 1) {
         for (let j = 0; j < 3; j++) {

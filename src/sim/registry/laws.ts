@@ -91,6 +91,13 @@ export const rules = [
     "Caravans build roads and bridges across narrow rivers",
   ],
   [
+    "relief",
+    "Помощь после бедствий",
+    "Disaster relief",
+    "Города разбивают лагеря, переносят затопленные центры и делятся припасами с союзниками",
+    "Towns set up camps, relocate flooded centres and share supplies with allies",
+  ],
+  [
     "diplomacy",
     "Самостоятельная дипломатия",
     "Independent diplomacy",

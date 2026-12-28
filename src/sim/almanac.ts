@@ -3,6 +3,8 @@ import { census, housing, reserves } from "./community";
 import { era } from "./registry/eras";
 import { adultAge } from "./entities/people";
 import { projectStatus } from "./projects";
+import { campLife } from "./relief";
+import { arrival } from "./exchange";
 
 export const yearLength = 160;
 export const maxSamples = 120;
@@ -143,6 +145,22 @@ export function townReport(g: Game, id: number) {
     mayor: t.pop ? g.p.name(t.mayor) : "",
     ruler: t.pop ? g.p.name(n.king) : "",
     port: !!t.port,
+    camp: t.camp
+      ? {
+          ...t.camp,
+          remaining: Math.max(0, t.camp.start + campLife - g.tick),
+          inbound: g.trips
+            .filter((a) => a.target === id && a.aid)
+            .map((a) => ({
+              from: g.towns[a.source].name,
+              mode: a.mode ?? 0,
+              left: a.route.length,
+              eta: arrival(g, g.towns[a.source], a.mode ?? 0, a.route.length),
+              sea: a.kind.includes("Флот"),
+            })),
+          relief: g.laws.relief,
+        }
+      : undefined,
     project: t.project
       ? { ...t.project, status: projectStatus(g, t, t.project) }
       : undefined,

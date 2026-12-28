@@ -11,6 +11,7 @@ export const has = (t: Town, kind: number) =>
 export function housing(t: Town) {
   return (
     3 +
+    (t.camp ? 12 : 0) +
     t.houses.reduce(
       (a, b) => a + (b.hp > 0 && [1, 9, 10].includes(b.kind) ? 4 * b.level : 0),
       0,

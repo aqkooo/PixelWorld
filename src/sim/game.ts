@@ -19,6 +19,7 @@ import {
   dispatch,
   pave,
   pruneLinks,
+  travelSpeed,
   refund,
 } from "./exchange";
 import { fauna } from "./registry/fleet";
@@ -35,7 +36,7 @@ import {
   raiseChild,
   storeGoods,
 } from "./community";
-import { station, watchtower } from "./registry/services";
+import { watchtower } from "./registry/services";
 import { construct } from "./projects";
 import { sites, type Project } from "./registry/projects";
 import { nature, Point, Beast } from "./nature";
@@ -43,6 +44,7 @@ import { relations } from "./registry/tools";
 import { advance } from "./industry";
 import { economy, era } from "./registry/eras";
 import { disasters, cast } from "./disasters";
+import { type Camp, placeCamp, respond, receive } from "./relief";
 import { Hazard, powerIndex } from "./registry/disasters";
 export type House = Point & { kind: number; hp: number; level: number };
 export type Nation = {
@@ -58,6 +60,7 @@ export type Nation = {
   star: boolean;
 };
 export type Town = Point & {
+  camp?: Camp;
   project?: Project;
   nextProject?: number;
   name: string;
@@ -81,6 +84,7 @@ export type Trip = Point & {
   round?: number;
   weapon?: number;
   mode?: number;
+  aid?: boolean;
   freight?: "chips" | "oil" | "coal";
 };
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -251,6 +255,10 @@ export class Game {
       q = { x, y },
       id = materials.findIndex((m) => m.name === tool);
     if (!w.inside(x, y)) return;
+    if (tool === "Полевой лагерь") {
+      placeCamp(this, x, y);
+      return;
+    }
     const power = powerIndex(tool);
     if (power >= 0) {
       cast(this, power, x, y, r);
@@ -425,6 +433,7 @@ export class Game {
     if (p.stars.includes(i))
       this.log({ x: p.x[i], y: p.y[i] }, 6, "Умер · " + p.name(i));
     if (!t.pop) {
+      delete t.camp;
       t.soldiers = 0;
       this.log(t, 6, "Опустел · " + t.name);
       for (const [id, town] of this.borders)
@@ -440,6 +449,7 @@ export class Game {
     weatherEvents(this);
     if (tick % 8 === 0) fightFires(this);
     nature(this);
+    if (tick % 10 === 0 && respond(this)) this.#paths.clear();
     this.effects = this.effects.filter((a) => a.end > tick);
     for (let i = tick % 4; i < p.count; i += 4) {
       if (!p.hp[i]) continue;
@@ -496,7 +506,25 @@ export class Game {
         this.death(i);
         continue;
       }
-      if (p.age[i] < adultAge) raiseChild(this, t, i);
+      if (p.safeUntil[i] > tick && this.walk(x, y)) continue;
+      if (p.safeUntil[i]) {
+        p.safeUntil[i] = 0;
+        p.targetX[i] = t.x;
+        p.targetY[i] = t.y;
+      }
+      const shelter =
+        t.camp &&
+        this.walk(t.camp.x, t.camp.y) &&
+        (!this.walk(t.x, t.y) ||
+          ((p.hp[i] < 80 || p.sick[i] || p.hunger[i] > 15) && s[0] > 0))
+          ? t.camp
+          : undefined;
+      if (shelter) {
+        p.targetX[i] = shelter.x;
+        p.targetY[i] = shelter.y;
+        if ((x - shelter.x) ** 2 + (y - shelter.y) ** 2 <= 4 && this.walk(x, y))
+          continue;
+      } else if (p.age[i] < adultAge) raiseChild(this, t, i);
       else {
         if (p.cargo[i] && Math.abs(x - t.x) + Math.abs(y - t.y) < 3) {
           s[p.cargo[i] - 1] +=
@@ -580,11 +608,17 @@ export class Game {
         v = y + dy;
       if (!this.walk(u, v)) {
         let home;
-        if (p.cargo[i]) {
-          let field = this.#paths.get(p.town[i]);
-          if (!field || field.revision !== w.movementRevision) {
-            field = new HomeField(t, w);
-            this.#paths.set(p.town[i], field);
+        if (p.cargo[i] || shelter) {
+          const dest = shelter ?? t,
+            key = shelter ? -p.town[i] - 1 : p.town[i];
+          let field = this.#paths.get(key);
+          if (
+            !field ||
+            field.center !== dest ||
+            field.revision !== w.movementRevision
+          ) {
+            field = new HomeField(dest, w);
+            this.#paths.set(key, field);
           }
           home = field.next(x, y);
         }
@@ -889,15 +923,14 @@ export class Game {
     this.trips = this.trips.filter((a) => {
       const t = this.towns[a.source],
         b = this.towns[a.target],
-        boost =
-          [1, 4, 6, 14][a.mode ?? 0] +
-          (a.mode === 1 && has(t, station) ? 3 : 0) +
-          (a.kind.includes("Караван")
-            ? +(this.nations[t.nation].knowledge >= 600) + t.economy.ai * 2
-            : 0);
+        boost = travelSpeed(this, t, a.mode ?? 0, a.kind.includes("Караван"));
       if (
         !t.pop ||
         (b && !b.pop) ||
+        (a.aid &&
+          (!b?.camp ||
+            this.relation(t.nation, b.nation) !== 2 ||
+            dist(a.route[0] ?? a, b.camp) > 0)) ||
         (b &&
           a.kind.includes("Караван") &&
           this.relation(t.nation, b.nation) === 3)
@@ -921,9 +954,10 @@ export class Game {
           ) {
             if (a.kind.includes("Караван")) {
               refund(this, a);
-              this.links = this.links.filter(
-                (l) => !connects(l, a.source, a.target),
-              );
+              if (!a.aid)
+                this.links = this.links.filter(
+                  (l) => !connects(l, a.source, a.target),
+                );
             }
             return false;
           }
@@ -939,6 +973,10 @@ export class Game {
           dist(this.towns[this.nearest(a)], a) > 35
         )
           this.found(a.x, a.y, a.power, t.nation);
+        return false;
+      }
+      if (a.aid) {
+        receive(this, a);
         return false;
       }
       if (a.kind === "Рыбаки") {

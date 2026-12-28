@@ -129,10 +129,32 @@ export function deliver(g: Game, a: Trip) {
   if (!l || l.deliveries === 1 || l.deliveries % 20 === 0)
     g.log(b, 4, t.name + " → " + b.name);
 }
+export const packageSize = [16, 4, 2] as const;
+export function travelSpeed(
+  g: Game,
+  t: Town,
+  mode: number,
+  commercial: boolean,
+) {
+  return (
+    [1, 4, 6, 14][mode] +
+    (mode === 1 && has(t, station) ? 3 : 0) +
+    (commercial
+      ? +(g.nations[t.nation].knowledge >= 600) + t.economy.ai * 2
+      : 0)
+  );
+}
+export function arrival(g: Game, t: Town, mode: number, length: number) {
+  // Travel consumes a path every third tick. The following pass unloads it.
+  const speed = travelSpeed(g, t, mode, true);
+  return (Math.ceil(length / speed) + 1) * 3 - (g.tick % 3);
+}
 export function refund(g: Game, a: Trip) {
   const t = g.towns[a.source];
   if (a.kind.includes("Караван") && t.pop) {
-    if (a.freight) t.economy[a.freight] += a.power;
+    if (a.aid) {
+      for (const [i, n] of packageSize.entries()) t.stock[i] += n;
+    } else if (a.freight) t.economy[a.freight] += a.power;
     else t.stock[0] += a.power;
   }
 }

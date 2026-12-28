@@ -5,7 +5,8 @@ import { rules } from "./registry/laws";
 import { economy, lastEra, priorities, modes } from "./registry/eras";
 import { powers } from "./registry/disasters";
 import { Game } from "./game";
-import { maxLinks } from "./exchange";
+import { maxLinks, packageSize } from "./exchange";
+import { validCamp } from "./relief";
 import { capacity, fields } from "./entities/people";
 import { jobs, traits } from "./registry/tools";
 import { fauna } from "./registry/fleet";
@@ -60,6 +61,8 @@ export function restore(json: string) {
     d.nextSerial = count;
     d.cursor = 0;
   }
+  if (d.people.safeUntil === undefined)
+    d.people.safeUntil = new Array(count).fill(0);
   if (d.people.skill === undefined) d.people.skill = new Array(count).fill(0);
   if (
     !Number.isSafeInteger(d.nextSerial) ||
@@ -133,6 +136,8 @@ export function restore(json: string) {
       a.cargo[i] > 6 ||
       a.sick[i] < 0 ||
       a.sick[i] > 1 ||
+      a.safeUntil[i] < 0 ||
+      a.safeUntil[i] > Math.min(0xffffffff, d.data.tick + 2100) ||
       a.skill[i] < 0 ||
       a.skill[i] > 100
     )
@@ -418,7 +423,8 @@ export function restore(json: string) {
       )
     )
       invalid();
-  for (const t of g.towns) if (!validProject(g, t)) invalid();
+  for (const t of g.towns)
+    if (!validProject(g, t) || !validCamp(g, t)) invalid();
   for (const a of g.trips)
     if (
       !g.towns[a.source] ||
@@ -427,6 +433,14 @@ export function restore(json: string) {
       (a.target !== -1 && !g.towns[a.target]) ||
       !w.inside(a.x, a.y) ||
       !Number.isFinite(a.power) ||
+      (a.aid !== undefined &&
+        (a.aid !== true ||
+          a.target < 0 ||
+          a.target === a.source ||
+          a.power !== packageSize[0] ||
+          !["Караван помощи", "Флот · Караван помощи"].includes(a.kind) ||
+          a.freight !== undefined ||
+          ![0, 2, 3].includes(a.mode ?? -1))) ||
       !Array.isArray(a.route) ||
       typeof a.kind !== "string" ||
       a.route.some((q) => !w.inside(q.x, q.y))

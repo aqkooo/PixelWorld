@@ -6,7 +6,8 @@ import { hash } from "../math/rng";
 import { heightAt } from "./rivers";
 import { projectStart } from "../registry/projects";
 const reserved = (t: Town, x: number, y: number) =>
-  t.project && (t.project.x - x) ** 2 + (t.project.y - y) ** 2 < 18;
+  (t.project && (t.project.x - x) ** 2 + (t.project.y - y) ** 2 < 18) ||
+  (t.camp && (t.camp.x - x) ** 2 + (t.camp.y - y) ** 2 < 12);
 function clearance(g: Game, t: Town) {
   const neighbours = g.towns.filter(
     (a) =>

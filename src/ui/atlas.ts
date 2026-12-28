@@ -313,7 +313,7 @@ export function atlas(send: Send, inspect: () => void) {
       "atlas-row",
     );
     const label = heading(
-      (t.favourite ? "★ " : "") + t.name,
+      (t.favourite ? "★ " : "") + t.name + (t.camp ? " ◆" : ""),
       t.realm + " · " + eras[t.age][+english],
     );
     (label.firstElementChild as HTMLElement).style.color = t.color;
@@ -323,6 +323,94 @@ export function atlas(send: Send, inspect: () => void) {
       make("b", t.food < t.pop ? "urgent" : "", fmt(t.pop) + "  ›"),
     );
     return row;
+  }
+  function reliefRow(t: TownReport, detail = false) {
+    const c = t.camp!,
+      a = c.inbound[0];
+    const box = make("div", "camp-info");
+    const view = button("", () => jump("town", t.id, -1), "atlas-row");
+    view.append(
+      icon("Полевой лагерь", 38),
+      heading(
+        t.name + " · " + tr("Полевой лагерь"),
+        l("Приёмов ", "Treatments ") +
+          c.treated +
+          " · " +
+          l("Поставок ", "Shipments ") +
+          c.received +
+          "/2",
+      ),
+      make("b", "", "↗"),
+    );
+    box.append(view);
+    const life = make("progress");
+    life.max = 320;
+    life.value = Math.min(320, c.remaining);
+    life.setAttribute("aria-label", l("Срок работы лагеря", "Camp time left"));
+    box.append(life);
+    if (a)
+      box.append(
+        make(
+          "small",
+          "",
+          l("В пути из ", "En route from ") +
+            a.from +
+            " · " +
+            (a.sea ? l("Судно", "Ship") : modes[a.mode][+english]) +
+            " · " +
+            fmt(a.left) +
+            l(" кл. · около ", " tiles · about ") +
+            fmt(a.eta) +
+            l(" такт.", " ticks"),
+        ),
+      );
+    if (detail) {
+      box.append(
+        make(
+          "small",
+          "",
+          l("До закрытия · ", "Closes in · ") +
+            fmt(c.remaining) +
+            l(
+              " тактов. Лечение расходует еду города.",
+              " ticks. Treatments use town food.",
+            ),
+        ),
+      );
+      if (c.relief && !a && c.received < 2 && c.remaining > 60) {
+        if (notice) {
+          box.append(make("small", "urgent", notice));
+          notice = "";
+        }
+        const sendAid = button(
+          l("Запросить помощь", "Request relief"),
+          () => send("convoy", { town: t.id }),
+          "convoy",
+        );
+        box.append(
+          sendAid,
+          make(
+            "small",
+            "",
+            l(
+              "Союзный город отправит 16 еды, 4 дерева и 2 камня, если хватит запасов и есть путь.",
+              "An ally with spare stock and a clear route will send 16 food, 4 wood and 2 stone.",
+            ),
+          ),
+        );
+      }
+    } else
+      box.append(
+        button(
+          l("Открыть перепись", "Open census"),
+          () => {
+            current = t.id;
+            select(2);
+          },
+          "flat-link",
+        ),
+      );
+    return box;
   }
   function overview() {
     const now = data.now;
@@ -344,6 +432,15 @@ export function atlas(send: Send, inspect: () => void) {
       buttons.append(b);
     });
     plot(metric);
+    const camps = data.towns.filter((t) => t.camp);
+    if (camps.length) {
+      const list = make("div", "atlas-list");
+      body.append(
+        section(l("Лагеря помощи", "Field camps") + " · " + fmt(camps.length)),
+        list,
+      );
+      pagination(list, camps, (t) => reliefRow(t), "");
+    }
     body.append(buttons, area, summary(data.census));
     body.append(
       stack(
@@ -457,6 +554,7 @@ export function atlas(send: Send, inspect: () => void) {
       heading(t.mayor, l("Глава города", "Mayor")),
     );
     body.append(row, banner);
+    if (t.camp) body.append(reliefRow(t, true));
     banner.append(button(tr("Проекты") + " ›", () => select(5)));
     const e = t.economy;
     const items = stack(

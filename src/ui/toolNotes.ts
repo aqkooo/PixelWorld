@@ -149,6 +149,10 @@ export const hints: Record<string, readonly [string, string]> = {
     "Лечат людей, тушат огонь и ремонтируют уцелевшие здания.",
     "Heal residents, put out fires and repair surviving buildings.",
   ],
+  "Полевой лагерь": [
+    "На два года даёт городу 12 мест, 20 еды, 8 дерева и 4 камня. Расходует еду на лечение.",
+    "Gives a nearby town 12 beds for two years, 20 food, 8 wood and 4 stone. Treatments use food.",
+  ],
   Эвакуация: [
     "Уведите людей от опасного центра до удара.",
     "Move people away from danger before impact.",
@@ -288,6 +292,8 @@ const terms: Record<string, string> = {
   Человек: "люди человек жители народ human humans people",
   Поселенцы:
     "люди спавн город деревня королевство народ цивилизация village spawn town city people",
+  "Полевой лагерь":
+    "помощь спасение беженцы убежище лечение бедствие палатка aid shelter camp relief refugees tent",
   Исцеление: "лечение аптечка здоровье health heal",
   Глубина: "океан ocean",
   Скалы: "гора горы камень скала stone mountain peak",
