@@ -99,7 +99,7 @@ function shamble(g: Game) {
       for (const z of g.undead) {
         if (z.hp <= 0 || Math.abs(z.x - t.x) > reach || Math.abs(z.y - t.y) > reach) continue;
         z.hp -= 22;
-        g.fx(z.x, z.y, 1);
+        g.fx(z.x, z.y, 4);
         if (z.hp <= 0) glory(g, i, z, 2);
         if (!--shots) break;
       }
@@ -218,7 +218,7 @@ function soar(g: Game) {
         Math.floor(era * 1.5);
       if (!blow) continue;
       d.hp -= blow;
-      g.fx(d.x, d.y, 1);
+      g.fx(d.x, d.y, 4);
       if (d.hp <= 0) {
         slain(g, d, i);
         break;

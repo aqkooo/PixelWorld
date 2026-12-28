@@ -7,7 +7,7 @@ import { icon } from "./icons";
 import { mark } from "./controls";
 import { english, local as l, tr } from "./language";
 
-const art = ["Инспектор", "Кара", "Дождь", "Лес", "Скалы", "Ягоды", "Тропа", "Лекарство"];
+const art = ["Инспектор", "Кара", "Дождь", "Лес", "Скалы", "Ягоды", "Тропа", "Лекарство", "Исцеление"];
 type Send = (action: string, data?: object) => void;
 // The panel that replaces the toolbar while the player lives as a resident.
 export function body(send: Send, note: (text: string) => void, wake: () => void) {
@@ -75,7 +75,7 @@ export function body(send: Send, note: (text: string) => void, wake: () => void)
         a.fallen ? l("Погиб", "Fallen") : races[a.race].name[+english],
         tr(a.town),
         a.ruler && l("Правитель", "Ruler"),
-        a.sick && l("Болеет", "Ill"),
+        a.sick === 2 ? l("Укушен, лечитесь дома", "Bitten, go home to heal") : a.sick && l("Болеет", "Ill"),
         a.hungry && l("Голод", "Hungry"),
         a.cargo && l("Несёт: ", "Carrying: ") + supplies[a.cargo - 1][+english],
         a.hero && rank(a.hero.fame)[english ? 2 : 1] + " " + a.hero.fame,

@@ -36,6 +36,7 @@ const dictionary: Record<string, string> = {
   "Собрать ягоды":"Pick berries",
   "Нести домой":"Carry home",
   "Лечить соседа":"Treat neighbour",
+  "Перевязать раны":"Dress wounds",
   "Рядом никого нет, выберите жителя":"Nobody is close, pick a resident",
   "Клич можно повторить чуть позже":"You can rally again a little later",
   "Буревестник":"Stormwing",

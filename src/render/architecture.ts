@@ -538,8 +538,8 @@ export function architecture(
 ) {
   if (kind === temple) return shrine(race, lit);
   if (kind >= projectStart) return landmark(kind, lit, season);
-  // Other peoples keep building their own way until the age of steel towers.
-  if (race && age < 9 && folkKinds.has(kind))
+  // Other peoples keep their own way of building through every age.
+  if (race && folkKinds.has(kind))
     return bitmap(["folk", race, kind, variant, +lit].join("/"), 30, 32, (p) =>
       folk(p, race, kind, variant, lit),
     );

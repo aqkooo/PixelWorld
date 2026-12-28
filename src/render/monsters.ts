@@ -166,17 +166,20 @@ export function drawDragons(ctx: Context, g: Game, c: Camera, time: number, moti
     }
     const burning = d.mood === 2;
     if (burning && motion)
-      for (let i = 0; i < 16; i++) {
-        const f = ((time * 1.7 + i * 5) % 20) / 20;
-        ctx.fillStyle = f < 0.3 ? "#fff0a0" : f < 0.65 ? "#ffa02e" : "#d8402a";
-        const w = Math.ceil(s * (1 + f * 3));
+      for (let i = 0; i < 34; i++) {
+        const f = ((time * 1.5 + i * 7.13) % 24) / 24,
+          side = Math.sin(i * 12.9) * f * 9,
+          w = Math.ceil(s * (1.2 + f * 3.2));
+        ctx.fillStyle = f < 0.25 ? "#fff4b8" : f < 0.5 ? "#ffc93c" : f < 0.75 ? "#ff8a2b" : "#c8342c";
+        ctx.globalAlpha = f > 0.8 ? (1 - f) * 5 : 1;
         ctx.fillRect(
-          Math.round(q.x + (27 + f * 17) * s),
-          Math.round(q.y - high - (6 - f * 26) * s + Math.sin(i * 9) * f * 7 * s),
+          Math.round(q.x + (27 + f * 20 + side * 0.5) * s),
+          Math.round(q.y - high - (6 - f * 27 - side * 0.6) * s),
           w,
           w,
         );
       }
+    ctx.globalAlpha = 1;
     stamp(ctx, beast(motion ? Math.floor(time / 1.6) % 4 : 1, burning), q.x, q.y - high + 22 * s, s);
     ctx.restore();
     const top = Math.round(q.y - high - 26 * s);

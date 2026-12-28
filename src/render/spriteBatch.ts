@@ -11,7 +11,7 @@ import { darkness } from "../sim/solar";
 import { building } from "./architecture";
 import { streets } from "./streets";
 import { scaffold } from "./landmarks";
-import { drawCritters, drawPeople, drawTransport } from "./life";
+import { drawCritters, drawPeople, drawTransport, marked } from "./life";
 import { seasonAt } from "../sim/climate";
 import { era } from "../sim/registry/eras";
 import { landscape } from "./landscape";
@@ -208,6 +208,19 @@ export function sprites(
   for (const a of g.effects) {
     const q = c.worldToScreen(a.x, a.y),
       t = 11 - a.end + tick;
+    if (a.id === 4) {
+      // A blow: a few short sparks, so that the fighters stay in sight.
+      if (t < 6)
+        for (let i = 0; i < 6; i++)
+          rect(
+            q.x + z / 2 + Math.cos(i * 1.05 + a.x) * t * s * 0.9,
+            q.y - 4 * s + Math.sin(i * 1.05 + a.x) * t * s * 0.7,
+            Math.max(1, s * (1.1 - t * 0.12)),
+            Math.max(1, s * (1.1 - t * 0.12)),
+            i % 2 ? "#fff4c0" : "#ffb53a",
+          );
+      continue;
+    }
     for (let i = 0; i < 16; i++)
       rect(
         q.x + Math.cos(i * 2) * t * s * 2,
@@ -219,6 +232,18 @@ export function sprites(
     if (a.id === 2)
       for (let i = 0; i < Math.min(q.y, h); i += 6)
         rect(q.x + Math.sin(i) * 4, i, 4, 7, "white");
+  }
+  if (g.avatar && !g.avatar.fallen) {
+    // Drawn last, so that night and smoke never hide the player's own body.
+    const p = marked,
+      u = Math.max(2, Math.round(z / 6)),
+      top = Math.round(p.y - 24 * p.h - 6 * u - (Math.floor(time / 4) % 2) * u);
+    for (let k = 0; k < 4; k++) {
+      const half = Math.max(1, 4 - k);
+      rect(p.x - (half + 0.5) * u, top + k * u - 1, (2 * half + 1) * u, u + 2, "#2a1a10");
+    }
+    for (let k = 0; k < 3; k++)
+      rect(p.x - (2.5 - k) * u, top + k * u, (5 - 2 * k) * u, u, k ? "#f0a92e" : "#ffe27a");
   }
   if (cursor) footprint(ctx, g, c, mx, my, tool, r, square);
 }

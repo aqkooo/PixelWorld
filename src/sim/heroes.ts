@@ -150,7 +150,7 @@ export function heroes(g: Game) {
     p.targetY[i] = Math.max(0, foe.y);
     if (range > 2) continue;
     (foe as Point & { hp: number }).hp -= force;
-    g.fx(foe.x, foe.y, 1);
+    g.fx(foe.x, foe.y, 4);
     // A fallen dragon is settled by its own step, together with the hoard.
     if ((foe as Point & { hp: number }).hp <= 0 && !g.dragons.includes(foe as never))
       glory(g, p.town[i], foe, 2, i);

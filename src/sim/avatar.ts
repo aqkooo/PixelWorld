@@ -32,6 +32,7 @@ export const deeds = [
   "Собрать ягоды",
   "Нести домой",
   "Лечить соседа",
+  "Перевязать раны",
 ] as const;
 export const callTime = 300,
   callPause = 900;
@@ -136,6 +137,8 @@ export function deedAt(g: Game): number {
     y = p.y[a.slot];
   if (foe(g, x, y)) return 1;
   if (ground(g, x, y, flame)) return 2;
+  const t = g.towns[p.town[a.slot]];
+  if ((p.sick[a.slot] || p.hp[a.slot] < 60) && near(t, x, y, 3)) return 8;
   if (p.cargo[a.slot]) return 6;
   if (patient(g, x, y) >= 0) return 7;
   if (ground(g, x, y, berries)) return 5;
@@ -157,7 +160,7 @@ function perform(g: Game, a: Avatar) {
     w.write(q.x, q.y, left, heightAt(w, q.x, q.y), undefined, false);
     p.cargo[i] = cargo;
     p.skill[i] = Math.min(100, p.skill[i] + 1);
-    g.fx(q.x, q.y, 1);
+    g.fx(q.x, q.y, 4);
   };
   if (deed === 1) {
     const target = foe(g, x, y)!;
@@ -208,7 +211,7 @@ function perform(g: Game, a: Avatar) {
         glory(g, p.town[i], at, 4, i);
       }
     }
-    g.fx(at.x, at.y, 1);
+    g.fx(at.x, at.y, 4);
   } else if (deed === 2) {
     const q = ground(g, x, y, flame)!;
     w.write(q.x, q.y, 10, heightAt(w, q.x, q.y), 190, false);
@@ -224,6 +227,10 @@ function perform(g: Game, a: Avatar) {
     p.hp[j] = Math.min(100, p.hp[j] + 25);
     p.sick[j] = 0;
     g.fx(p.x[j], p.y[j], 3);
+  } else if (deed === 8) {
+    p.hp[i] = Math.min(100, p.hp[i] + 30);
+    p.sick[i] = 0;
+    g.fx(x, y, 3);
   } else if (deed === 6) {
     const t = g.towns[p.town[i]];
     walkTo(g, t.x, t.y);
@@ -311,7 +318,7 @@ export function avatarReport(g: Game) {
     race: p.race[i],
     hp: a.fallen ? 0 : p.hp[i],
     hungry: p.hunger[i] > 10,
-    sick: p.sick[i] > 0,
+    sick: p.sick[i],
     cargo: p.cargo[i],
     skill: p.skill[i],
     child: p.age[i] < adultAge,

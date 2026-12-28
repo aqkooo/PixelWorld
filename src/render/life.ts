@@ -453,6 +453,8 @@ export function beginStep(g: Game) {
   }
   count = p.count;
 }
+// Where the followed resident was drawn in this frame.
+export const marked = { x: 0, y: 0, h: 1 };
 export function drawPeople(
   ctx: Context,
   g: Game,
@@ -553,6 +555,7 @@ export function drawPeople(
       statures[p.race[i]] *
       (n.knowledge >= 800 && i !== selected ? 0.78 : 1);
     stamp(ctx, picture, x, y, height);
+    if (i === selected) Object.assign(marked, { x, y, h: height });
     if (
       (p.hp[i] < 60 || p.hunger[i] > 15 || p.sick[i]) &&
       (z > 8 || i === selected)
