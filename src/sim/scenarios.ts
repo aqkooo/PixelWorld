@@ -1,3 +1,5 @@
+import { watchtower } from "./registry/services";
+import { research } from "./discoveries";
 import { Game, dist } from "./game";
 import { Random } from "./math/rng";
 import { line } from "./registry/tools";
@@ -203,7 +205,18 @@ const capitals = [
 export function beginStory(id: StoryId) {
   const spec = storyById(id)!;
   const g = new Game({ ...spec.config });
-  if (id === "flood") {
+  if (id === "bastion") {
+    g.found(250,250,32);
+    nameTown(g,0,"Янтарный дозор");
+    const city=g.towns[0];
+    city.soldiers=6;
+    city.stock[2]+=48;
+    city.stock[0]+=180;
+    city.houses.push({kind:watchtower,x:251,y:250,hp:100,level:1});
+  } else if (id === "spark") {
+    g.found(250, 250, 16);
+    research(g, 0, true);
+  } else if (id === "flood") {
     demo(g);
     for (const i of [2, 4]) {
       const t = g.towns[i];
@@ -261,5 +274,9 @@ export function beginStory(id: StoryId) {
     done: spec.goals.map(() => -1),
     deliveries: 0,
   };
+  if (id === "bastion") {
+    g.story.waves=1;
+    g.brush("Горнило",274,250,0);
+  }
   return g;
 }

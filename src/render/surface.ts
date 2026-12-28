@@ -1,3 +1,4 @@
+import { grade } from "./grain";
 import { clamp, type Chunk } from "../sim/world/world";
 import { materials, water } from "../sim/registry/materials";
 import { biomes } from "../sim/registry/biomes";
@@ -176,6 +177,7 @@ export function pixels(a: Chunk, layer: number, area = fullTile) {
         } else if (m === 3 || m === 26) light = n * 0.44 + relief * 0.44;
         else light = speck;
       }
+      if (layer === 0) rgb = grade(rgb);
       buf[out] = (rgb >> 16) + light;
       buf[out + 1] = ((rgb >> 8) & 255) + light;
       buf[out + 2] = (rgb & 255) + light * 0.75;

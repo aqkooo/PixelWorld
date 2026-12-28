@@ -1,3 +1,4 @@
+import { glow as pixelGlow } from "./optics";
 import type { Game } from "../sim/game";
 import { climate, type Weather } from "../sim/climate";
 import { hash } from "../sim/math/rng";
@@ -94,11 +95,7 @@ function lights(ctx: Context, g: Game, c: Camera, time: number) {
     )
       continue;
     const glow = (x: number, y: number, r: number, power: number) => {
-      const light = ctx.createRadialGradient(x, y, 0, x, y, r);
-      light.addColorStop(0, "rgba(255,171,63," + (night - 0.31) * power + ")");
-      light.addColorStop(1, "#ffa33800");
-      ctx.fillStyle = light;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      pixelGlow(ctx,x,y,r,(night - 0.31)*power*1.85);
     };
     if (z < 1.5) {
       if (!lit) continue;

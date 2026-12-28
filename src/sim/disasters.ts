@@ -174,6 +174,7 @@ function impact(g: Game, h: Hazard, inner: number, outer: number) {
             (gravity || id === 2 ? 150 : 90) +
             Math.floor((45 * Math.hypot(b.x - x, b.y - y)) / r),
         );
+  for(const t of g.titans) if(inRing(t.x,t.y)) t.hp -= gravity || id===2 ? 300 : 100;
   const dead: number[] = [];
   p.near(x, y, outer, (i) => {
     if (!inRing(p.x[i], p.y[i])) return;

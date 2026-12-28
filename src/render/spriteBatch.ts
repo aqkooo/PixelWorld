@@ -1,3 +1,4 @@
+import { optics } from "./optics";
 import { footprint } from "./footprint";
 import { drawForecast } from "./forecast";
 import { drawCamp, aidMarker } from "./relief";
@@ -14,6 +15,7 @@ import { drawCritters, drawPeople, drawTransport } from "./life";
 import { seasonAt } from "../sim/climate";
 import { era } from "../sim/registry/eras";
 import { landscape } from "./landscape";
+import { drawTitans } from "./titans"
 import { drawHazards } from "./disasters";
 import { Game } from "../sim/game";
 import { Camera } from "./camera";
@@ -185,12 +187,14 @@ export function sprites(
       );
     }
   }
+  if (layer === 0 && options.detail) optics(ctx,g,c,phase,time,options.night,weather.sky);
   if (layer === 0) air(ctx, g, c, time, weather, options);
   if (forecast)
     drawForecast(ctx, g, c, cursor ? mx : -1, cursor ? my : -1, english);
   atlasFrame(ctx, c, options.grid);
   names(ctx, g, c, layer, selected, english, options.labels);
   drawWeatherEvents(ctx, g, c, time, options.motion);
+  drawTitans(ctx,g,c,options.motion)
   drawHazards(ctx, g, c, time, options.motion, timers, english);
   for (const a of g.effects) {
     const q = c.worldToScreen(a.x, a.y),

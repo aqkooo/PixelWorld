@@ -1,3 +1,4 @@
+import { mark } from "./ui/controls";
 import "./ui/styles.css";
 import "./ui/atlas.css";
 import "./ui/stories.css";
@@ -117,7 +118,7 @@ el("identity").onkeydown = (e) => {
 };
 el("atlasHeading").prepend(icon("Атлас", 30));
 for (const [id, name, size] of [
-  ["logo", "Мирок", 42],
+  ["logo", "Атлас", 32],
   ["timeline", "Эпохи", 22],
   ["history", "Летопись", 21],
   ["new", "Мирок", 25],
@@ -168,7 +169,7 @@ options(
 );
 options(
   "radius",
-  radii.map((r) => (r ? "R " + r : "1 px")),
+  radii.map((r) => r ? "◌ " + r : "· 1"),
 );
 options("slot", ["Мир I", "Мир II", "Мир III"]);
 options("filter", ["Все", ...events]);
@@ -192,6 +193,9 @@ function sync() {
     );
   }
   el("control").hidden = single;
+  mark(el("shape"), square ? "square" : "circle");
+  el("shape").title = tr(square ? "Квадрат" : "Круг");
+  el("shape").setAttribute("aria-label", el("shape").title);
   el("shape").hidden = !shape;
   el("activeTool").textContent =
     tr(tool) +
@@ -209,9 +213,16 @@ function showArrows() {
   const a = el("prevTools") as HTMLButtonElement,
     b = el("nextTools") as HTMLButtonElement;
   a.hidden = b.hidden = true;
-  const need = palette.scrollWidth > palette.clientWidth + 1;
+  // Measure the unpaged strip first. Share spare pixels between whole buttons.
+  const count = palette.childElementCount;
+  const min = matchMedia("(max-height:500px)").matches ? 34 : 40;
+  const need = count * (min+2) - 2 > palette.clientWidth;
   a.hidden = b.hidden = !need;
-  if (need) arrowState();
+  if (need) {
+    const slots = Math.max(1,Math.floor((palette.clientWidth+2)/(min+2)));
+    palette.style.setProperty("--slot", (palette.clientWidth+2)/slots-2+"px");
+    arrowState();
+  } else palette.style.removeProperty("--slot");
 }
 function arrowState() {
   (el("prevTools") as HTMLButtonElement).disabled = palette.scrollLeft < 1;
@@ -236,11 +247,10 @@ for (const id of ["prevTools", "nextTools"])
       behavior: prefs.view.motion ? "smooth" : "instant",
     });
 function artButton(id: string, name: string, click: () => void, size: number) {
-  const b = btn(id, name, click),
-    label = document.createElement("span");
-  label.textContent = tr(name);
+  const b = btn(id, name, click);
   b.title = tr(name);
-  b.replaceChildren(icon(name, size), label);
+  b.setAttribute("aria-label", b.title);
+  b.replaceChildren(icon(id==="groups" && name==="Земля" ? "@Земля" : name, size));
   return b;
 }
 function group(k: keyof typeof tools) {
@@ -320,7 +330,7 @@ screen.onfocus = () =>
 el("radius").onchange = el("layer").onchange = sync;
 el("shape").onclick = () => {
   square = !square;
-  el("shape").textContent = tr(square ? "Квадрат" : "Круг");
+
   sync();
 };
 el("fps").onclick = () => {
@@ -345,7 +355,7 @@ function prepareWorld(pause: boolean) {
   }
   tool = "Инспектор";
   square = false;
-  el("shape").textContent = tr("Круг");
+  mark(el("shape"), "circle");
   input("radius").value = "0";
   changeLayer(0);
   group("Обзор");
@@ -393,6 +403,26 @@ const goals = missions({
   note,
 });
 el("fit").onclick = () => send("fit");
+el("fit").title = tr("Весь мир");
+el("fit").setAttribute("aria-label", el("fit").title);
+for (const id of ["fit","plus","minus","step","close","undo","redo","clean","dice"] as const)
+  mark(el(id),id);
+mark(el("prevTools"),"left");
+mark(el("nextTools"),"right");
+mark(el("nextTitan"),"right");
+mark(el("restoreHUD"),"restore");
+mark(el("time").firstElementChild!,"pause");
+el("timeline").setAttribute("aria-label", tr("Эпохи"));
+el("timeline").title = tr("Эпохи");
+const layerArt = () => {
+  const select = el("layer") as HTMLSelectElement;
+  const art = ["Лес","Границы","Дипломатия","Поселенцы","Горы","Ясно","Дождь","Золото","Парус","Скалы","Луг"];
+  el("mapHeading").querySelector(":scope > canvas.art")?.remove();
+  el("mapHeading").append(icon(art[select.selectedIndex] ?? "Атлас", 22));
+  select.title = select.selectedOptions[0]?.text ?? tr("Слой карты");
+};
+el("layer").addEventListener("change",layerArt);
+layerArt();
 for (const id of ["plus", "minus"])
   el(id).onclick = () =>
     send("zoom", {
@@ -408,7 +438,7 @@ input("volume").oninput = () => sound.volume(val("volume"));
 el("help").onclick = () => dialog("guide").showModal();
 document.querySelectorAll<HTMLElement>("[data-close]").forEach((b) => {
   b.onclick = () => b.closest("dialog")!.close();
-  if (b.textContent === "×") b.setAttribute("aria-label", tr("Закрыть окно"));
+  if (b.textContent === "×") { b.setAttribute("aria-label", tr("Закрыть окно")); mark(b,"close"); }
 });
 el("archive").onclick = () => dialog("files").showModal();
 el("save").onclick = () => {
@@ -445,8 +475,26 @@ el("close").onclick = () => {
 };
 el("star").onclick = () => send("star");
 el("follow").onclick = () => send("follow");
+const watch=el("watchSiege"), nextTitan=el("nextTitan");
+watch.append(icon("Горнило",22));
+watch.title=local("Камера осады · J","Siege camera · J");
+watch.setAttribute("aria-label",watch.title);
+nextTitan.title=local("Следующий титан · T","Next titan · T");
+nextTitan.setAttribute("aria-label",nextTitan.title);
+watch.onclick=()=>send("siege");
+nextTitan.onclick=()=>send("nextTitan");
 let lastSky = -1;
 worker.onmessage = async ({ data: d }) => {
+  if(d.siege){
+    const {available,watching,total,subject:a}=d.siege;
+    el("siegeBar").hidden=!available;
+    watch.setAttribute("aria-pressed",String(watching));
+    nextTitan.hidden=!watching || total<2;
+    const status=el("siegeReadout");
+    status.hidden=!watching;
+    status.textContent=!a ? local("Ждём волну","Next wave") :
+      tr(tools.Титаны[a.kind])+" · "+a.hp+" ♥ "+(a.ice?"❄ "+a.ice:a.left?"⚡ "+a.left:"✦");
+  }
   map(d);
   if (typeof d.alarm === "boolean") el("alarm").hidden = !d.alarm;
   if (d.warnings) response(d.warnings);
@@ -685,6 +733,8 @@ window.onkeydown = (e) => {
     return;
   }
   if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (e.code === "KeyJ" && !el("siegeBar").hidden) watch.click();
+    if (e.code === "KeyT" && !nextTitan.hidden) nextTitan.click();
     if (e.code === "KeyK") {
       e.preventDefault();
       studio.capture();
@@ -763,3 +813,5 @@ function move() {
   requestAnimationFrame(move);
 }
 move();
+
+import "./ui/compact.css";

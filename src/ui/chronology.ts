@@ -1,3 +1,4 @@
+import { discoveries, researchSteps, type Academy } from "../sim/registry/discoveries";
 import {
   era,
   eras,
@@ -18,6 +19,7 @@ type Realm = {
   id: number;
   name: string;
   policy: number;
+  academy?: Academy;
   tax: number;
   knowledge: number;
   x: number;
@@ -29,6 +31,10 @@ type Realm = {
   buildings: number[];
 };
 export function eventText(a: { type: number; msg: string }) {
+  if (a.type === 10) {
+    const item = discoveries.flat().find(d => a.msg.endsWith(" · " + d.name[0]));
+    return item ? a.msg.slice(0, -item.name[0].length) + item.name[lang] : a.msg;
+  }
   if (a.type === 9) {
     for (const s of stories)
       for (const goal of s.goals)
@@ -78,6 +84,18 @@ export function chronology(send: (action: string, data: object) => void) {
       send("tax", { nation: n.id, tax: n.tax });
     }
   };
+  const controls = document.createElement("div");
+  controls.className = "academy";
+  const auto = document.createElement("button"), cancel = document.createElement("button");
+  cancel.textContent = label("Отменить", "Cancel");
+  function request(idea: string | boolean) {
+    const n = current();
+    if (n) send("discover", { nation: n.id, idea });
+  }
+  auto.onclick = () => request(!current()?.academy?.auto);
+  cancel.onclick = () => request("cancel");
+  controls.append(auto, cancel);
+  byId("road").before(controls);
   const rows = eras.map((a, i) => {
     const row = document.createElement("div"),
       name = document.createElement("strong"),
@@ -85,6 +103,16 @@ export function chronology(send: (action: string, data: object) => void) {
     name.textContent = String(i + 1).padStart(2, "0") + "   " + a[lang];
     hint.textContent = a[2 + lang];
     row.append(name, hint);
+    const pair = document.createElement("div");
+    pair.className = "paths";
+    for (const idea of discoveries[i]) {
+      const b = document.createElement("button"), detail = document.createElement("small");
+      detail.textContent = idea.effect[lang];
+      b.append(document.createElement("b"), detail);
+      b.onclick = () => request(idea.id);
+      pair.append(b);
+    }
+    row.append(pair);
     byId("road").append(row);
     return row;
   });
@@ -92,6 +120,24 @@ export function chronology(send: (action: string, data: object) => void) {
   function render(scroll = false) {
     const n = current(),
       id = n ? era(n.knowledge) : -1;
+    const academy = n?.academy;
+    controls.hidden = !n;
+    auto.textContent = label("Автовыбор", "Auto research") + (academy?.auto ? " ✓" : " ○") +
+      " · " + (academy?.learned.filter(Boolean).length ?? 0) + "/17";
+    auto.setAttribute("aria-pressed", String(!!academy?.auto));
+    cancel.hidden = !academy?.current;
+    rows.forEach((row, i) => {
+      row.querySelectorAll("button").forEach((b, j) => {
+        const idea = discoveries[i][j], known = academy?.learned[i] === idea.id;
+        const active = academy?.current === idea.id;
+        b.disabled = id < i || known || !!academy?.current;
+        b.classList.toggle("learned", known);
+        b.classList.toggle("studying", active);
+        const title = (known ? "✓ " : "") + idea.name[lang] +
+          (active ? " · " + academy.work + "/" + researchSteps(i) : "");
+        if (b.firstElementChild!.textContent !== title) b.firstElementChild!.textContent = title;
+      });
+    });
     tax.hidden = id < 4;
     if (n) tax.value = String(n.tax);
     byId("realmControls").hidden = !n;

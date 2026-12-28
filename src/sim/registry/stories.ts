@@ -144,6 +144,32 @@ export const stories = [
       ),
     ],
   },
+  {
+    id: "spark",
+    icon: "Мирок",
+    title: ["Искра разума", "Spark of mind"],
+    intro: ["От костра до ИИ. Академия выбирает путь сама. В окне «Эпохи» можно изменить её решения.", "From fire to AI. Your academy chooses a path. Open Eras to steer its decisions."],
+    config: { width: 512, height: 512, seed: 91, template: 4, startEra: 0 },
+    focus: 0,
+    goals: [
+      objective(1, "Первое открытие", "First discovery", "Запустите время и разрешите исследования.", "Run time with research enabled."),
+      objective(17, "17 открытий одной страны", "17 discoveries in one realm", "Откройте по одной технологии каждой эпохи.", "Learn one technology per era."),
+      objective(1, "Город с ИИ и 17 открытиями", "AI city with 17 discoveries", "Дайте городу камень для чипов и энергию для дата-центра.", "Supply stone for chips and power for a data center."),
+    ],
+  },
+  {
+    id: "bastion",
+    icon: "Горнило",
+    title: ["Последний бастион", "Last Bastion"],
+    intro: ["Три волны идут на город. Дозорная башня стреляет каждые 12 тактов за один камень. Солдаты увеличивают урон. Между волнами есть 80 тактов.", "Survive three waves. The watchtower spends one stone per salvo every 12 ticks. Soldiers boost damage. Recover for 80 ticks between waves."],
+    config: { width: 512, height: 512, seed: 91, template: 4, startEra: 5 },
+    focus: 0,
+    goals: [
+      objective(1,"Отбить Горнило","Repel the furnace","Удерживайте титана в радиусе 24 клеток от башни.","Keep the titan within 24 tiles of your tower."),
+      objective(1,"Пережить грозу","Weather the storm","Заморозьте быстрого Буревестника. Башня продолжит стрелять.","Freeze the swift storm titan. The tower keeps firing."),
+      objective(1,"Выстоять против двух титанов","Survive the twin siege","Помогите башне Карой. В городе должен остаться хотя бы один житель.","Use Smite to help the tower. Keep at least one citizen alive."),
+    ],
+  },
 ] as const;
 export type StoryId = (typeof stories)[number]["id"];
 export type StoryState = {
@@ -151,6 +177,7 @@ export type StoryState = {
   start: number;
   done: number[];
   deliveries: number;
+  waves?: number;
 };
 export function storyById(id: unknown) {
   return stories.find((a) => a.id === id);

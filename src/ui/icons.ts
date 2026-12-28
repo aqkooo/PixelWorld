@@ -122,6 +122,63 @@ function drawIcon(p: Pen, name: string) {
       p.dot(10, 12, pale);
       break;
     case "Обзор":
+      for (let i = 0; i < 19; i++) {
+        const h = Math.round(6 * Math.sin((i * Math.PI) / 18));
+        p.box(3 + i, 12 - h, 1, 1 + 2 * h, pale);
+      }
+      p.oval(12, 12, 5, 5, blue);
+      p.oval(12, 12, 3, 3, border);
+      p.box(10, 9, 3, 2, pale);
+      break;
+    case "Мир":
+      p.line(3, 20, 19, 4, brown);
+      for (let i = 0; i < 4; i++) {
+        p.oval(5 + i * 4, 13 - i * 3, 2, 3, lime);
+        p.oval(10 + i * 3, 17 - i * 3, 3, 1, leaf);
+      }
+      break;
+    case "Война":
+      for (const d of [-1, 1]) {
+        for (let i = -8; i <= 8; i++) {
+          p.box(
+            11 + d * i,
+            11 + i,
+            3,
+            2,
+            i > 5 ? brown : i === 5 ? gold : silver,
+          );
+          if (i < 5) p.dot(11 + d * i, 11 + i, pale);
+        }
+        p.line(12 + d * 2, 20, 12 + d * 8, 14, gold);
+      }
+      break;
+    case "Река":
+      for (let j = 2; j < 22; j++) {
+        const x = 9 + Math.round(4 * Math.sin(j * 0.35));
+        p.box(x - 2, j, 10, 1, leaf);
+        p.box(x, j, 6, 1, blue);
+        p.box(x, j, 2, 1, aqua);
+      }
+      break;
+    case "Лагуна":
+      p.oval(12, 14, 11, 6, gold);
+      p.oval(12, 13, 9, 5, aqua);
+      p.oval(13, 13, 6, 3, blue);
+      p.box(6, 6, 2, 8, brown);
+      p.oval(7, 6, 6, 2, leaf);
+      p.box(6, 4, 4, 2, lime);
+      break;
+    case "Глубина":
+      p.oval(12, 12, 10, 10, "#243e79");
+      p.box(11, 5, 3, 11, aqua);
+      for (let i = 0; i < 6; i++) p.box(6 + i, 13 + i, 13 - 2 * i, 1, pale);
+      break;
+    case "Оттепель":
+      sun(p, 9, 9);
+      p.box(6, 16, 16, 5, aqua);
+      p.box(6, 16, 16, 2, pale);
+      p.oval(17, 12, 2, 3, blue);
+      break;
     case "Инспектор":
       for (let i = 0; i <= 6; i++)
         p.box(13 + i, 13 + i, 4, 4, i === 0 ? cream : gold);
@@ -288,7 +345,6 @@ function drawIcon(p: Pen, name: string) {
       break;
     case "Ясно":
     case "Засуха":
-    case "Оттепель":
       sun(p, 12, 12);
       break;
     case "Дождь":
@@ -296,10 +352,9 @@ function drawIcon(p: Pen, name: string) {
       for (let i = 0; i < 4; i++)
         p.box(4 + i * 5, 16 + (i % 2) * 2, 2, 4, aqua);
       break;
-    case "Лагуна":
-    case "Глубина":
+
     case "Море":
-    case "Река":
+
     case "Исток":
       for (let j = 0; j < 3; j++)
         for (let i = 0; i < 20; i++) {
@@ -329,8 +384,18 @@ function drawIcon(p: Pen, name: string) {
         24,
       );
       break;
-    case "Огонь":
     case "Лава":
+      p.oval(12, 15, 11, 7, "#422e3c");
+      p.oval(12, 13, 10, 6, "#a3302e");
+      p.oval(12, 13, 9, 5, "#ff7623");
+      p.oval(8, 11, 4, 2, "#553641");
+      p.oval(15, 15, 4, 2, "#492f3a");
+      p.line(6, 16, 14, 11, cream);
+      p.line(14, 11, 17, 12, gold);
+      p.box(16, 4, 2, 3, gold);
+      p.box(9, 3, 2, 2, red);
+      break;
+    case "Огонь":
     case "Вулкан":
       p.rows(4, 1, { r: red, y: gold, o: "#ff872d", w: "#ffe978" }, [
         ".......r",
@@ -400,15 +465,14 @@ function drawIcon(p: Pen, name: string) {
       break;
     case "Границы":
     case "Дипломатия":
-    case "Мир":
-    case "Война":
+
     case "Флаг":
       for (let j = 0; j < 2; j++) {
         const x = 3 + 10 * j,
           y = j ? 6 : 3;
         p.box(x, y, 2, 17, brown);
         p.box(x + 1, y, 1, 16, pale);
-        p.box(x + 2, y, 8, 8, j ? blue : name === "Мир" ? leaf : red);
+        p.box(x + 2, y, 8, 8, j ? blue : red);
         p.box(x + 2, y, 8, 1, cream);
         p.box(x + 3, y + 3, 3, 2, pale);
       }
@@ -495,18 +559,24 @@ function drawIcon(p: Pen, name: string) {
   }
 }
 const cream = "#fef3ba";
-export function icon(name: string, size = 24) {
+import {enamel,paint} from "./enamel"
+
+export function icon(name: string, size = 32) {
   const c = document.createElement("canvas");
   c.className = "art";
   c.setAttribute("aria-hidden", "true");
-  c.width = c.height = 24;
-  c.style.setProperty("--icon", size + "px");
+  c.width = c.height = 32;
+  c.style.setProperty("--icon", size < 24 ? "16px" : "32px");
   const ctx = c.getContext("2d")!;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    bitmap("icon" + name, 24, 24, (p) => drawIcon(p, name)),
-    0,
-    0,
-  );
+  const tile = bitmap("ui32:" + name, 32, 32, (p) => {
+    if (enamel[name]) paint(p.c, name);
+    else {
+      // Centre the original pixel drawings without stretching individual dots.
+      p.c.translate(4,4);
+      drawIcon(p, name);
+    }
+  });
+  ctx.drawImage(tile, 0, 0);
   return c;
 }

@@ -1,4 +1,21 @@
 const dictionary: Record<string, string> = {
+  Титаны:"Titans",
+  "Предел титанов: 12":"Titan limit: 12",
+  "Горнило":"Furnace",
+  "Буревестник":"Stormwing",
+  "Камнеглот":"Stonejaw",
+  "Кара":"Smite",
+  "Кольцо огня":"Fire ring",
+  "Ледяная печать":"Ice seal",
+  "Звездопад":"Starfall",
+  "Пепельный ливень":"Ashfall",
+  "Рой":"Swarm",
+  "Смерть":"Reap",
+  "Возрождение":"Rebirth",
+  "Фонтан":"Fountain",
+  "Остров":"Island",
+  "Кратер":"Crater",
+  "Молниевод":"Arc lightning",
   Родитель: "Parent",
   "＋ Мир": "＋ World",
   Архив: "Archive",
@@ -102,6 +119,7 @@ pairs(
   "Atlas|World atlas|Census|Atlas sections|Rename target|This person has passed away|New resident|Realm|Town|New name|Pier|Watermill|Fountain|Apartments|Mill",
 );
 pairs("Проекты", "Projects");
+pairs("Открытия", "Discoveries");
 pairs("Сценарии", "Scenarios");
 pairs(
   "Полевой лагерь|Лагерь|Переселение|Припасы|Помощь|Закрытие|Потеря",

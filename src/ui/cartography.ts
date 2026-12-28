@@ -1,3 +1,4 @@
+import { mark } from "./controls";
 import { tr, local, english } from "./language";
 import { stories, storyById, type StoryId } from "../sim/registry/stories";
 import { eras, modes } from "../sim/registry/eras";
@@ -100,7 +101,7 @@ export function minimap(send: Send) {
   const fold = () => {
     byId("miniFrame").hidden = byId("coords").hidden = folded;
     byId("mapPanel").classList.toggle("folded", folded);
-    toggle.textContent = folded ? "+" : "−";
+    mark(toggle, folded ? "plus" : "minus");
     toggle.setAttribute("aria-expanded", String(!folded));
     draw();
   };

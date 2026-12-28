@@ -1,3 +1,4 @@
+import { knows } from "./registry/discoveries";
 import type { Game, Town } from "./game";
 import { adultAge } from "./entities/people";
 import { hash } from "./math/rng";
@@ -57,9 +58,9 @@ export function publicWorks(g: Game, t: Town, age: number) {
 export function fightFires(g: Game) {
   if (!g.w.fires.size) return;
   for (const t of g.towns) {
-    if (!t.pop || !has(t, firehouse) || (!has(t, 4) && !has(t, sites.aqueduct)))
+    if (!t.pop || (!has(t, firehouse) && !knows(g.nations[t.nation], "buckets")) || (!has(t, 4) && !has(t, sites.aqueduct)))
       continue;
-    let budget = t.economy.power ? 8 : 3;
+    let budget = !has(t, firehouse) ? 2 : t.economy.power ? 8 : 3;
     const extinguish = (x: number, y: number) => {
       if (g.w.read(x, y) !== 9) return;
       g.w.write(x, y, 10, heightAt(g.w, x, y), 190, false);
@@ -111,7 +112,7 @@ export function raiseChild(g: Game, t: Town, i: number) {
   p.cargo[i] = 0;
   const studious = age >= 6 * 4;
   if (studious && g.tick % 40 < 4) {
-    const gain = has(t, school) ? (t.economy.signal ? 3 : 2) : 0;
+    const gain = has(t, school) ? (t.economy.signal ? 3 : 2) + Number(knows(g.nations[t.nation], "books")) : 0;
     p.skill[i] = Math.min(75, p.skill[i] + gain);
   }
   if (g.tick % 20 >= 4 && g.walk(p.targetX[i], p.targetY[i])) return;

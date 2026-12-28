@@ -175,7 +175,7 @@
     padding: 5px;
   }
   #starts .art {
-    --icon: 21px !important;
+    --icon: 16px !important;
   }
   #starts button:first-child {
     grid-column: 1/-1;
@@ -231,7 +231,7 @@
     font-size: 11px;
   }
   #story #goalButton .art {
-    --icon: 18px !important;
+    --icon: 16px !important;
   }
   #story #timeline,
   #story #history {
@@ -258,7 +258,7 @@
     padding: 4px;
   }
   #starts .art {
-    --icon: 18px !important;
+    --icon: 16px !important;
   }
   #form .result {
     bottom: -12px;

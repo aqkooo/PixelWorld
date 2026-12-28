@@ -155,7 +155,7 @@ export function townReport(g: Game, id: number) {
               from: g.towns[a.source].name,
               mode: a.mode ?? 0,
               left: a.route.length,
-              eta: arrival(g, g.towns[a.source], a.mode ?? 0, a.route.length),
+              eta: arrival(g, g.towns[a.source], a.mode ?? 0, a.route.length, !!a.seaLeg),
               sea: a.kind.includes("Флот"),
             })),
           relief: g.laws.relief,

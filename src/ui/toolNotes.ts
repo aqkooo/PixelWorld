@@ -1,5 +1,20 @@
 import { tools } from "../sim/registry/tools";
 export const hints: Record<string, readonly [string, string]> = {
+  "Горнило":["Огненный титан выжигает кольца вокруг себя.","Summon a titan that scorches rings of land."],
+  "Буревестник":["Крылатый титан бьёт молниями по городам.","Summon a winged titan that strikes towns with lightning."],
+  "Камнеглот":["Каменный титан дробит почву и дома.","Summon a titan that crushes ground and houses."],
+  "Кара":["Снимает 100 здоровья у титанов в круге.","Deal 100 damage to titans inside the circle."],
+  "Кольцо огня":["Поджигает землю по границе кисти.","Ignite the perimeter of your brush."],
+  "Ледяная печать":["Замораживает воду и удерживает титанов на 100 тактов.","Freeze water and immobilise titans for 100 ticks."],
+  "Звездопад":["Три метеора падают треугольником.","Drop three meteors in a triangle."],
+  "Пепельный ливень":["Засыпает горящую и плодородную почву пеплом.","Bury fires and fertile land in ash."],
+  "Рой":["Выпускает пчёл над подходящими клетками.","Release bees over suitable ground."],
+  "Смерть":["Убивает всех жителей в радиусе кисти.","Kill all residents within the circle."],
+  "Возрождение":["Восстанавливает землю после пожара и лечит жителей.","Restore burned land and heal residents."],
+  "Фонтан":["Создаёт источник с мелководьем и рыбой.","Create a shallow pool stocked with fish."],
+  "Остров":["Поднимает остров с лесом и песчаным берегом.","Raise a wooded island with a beach."],
+  "Кратер":["Образует котловину с каменным ободом.","Carve a basin with a rocky rim."],
+  "Молниевод":["Посылает цепь из пяти разрядов на восток.","Send five lightning strikes eastward."],
   Инспектор: [
     "Выберите жителя, здание или флаг города. Звёздочка добавит в избранное.",
     "Select a resident, building or town flag. The star adds a favourite.",

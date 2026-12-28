@@ -717,7 +717,7 @@ dialog button {
   min-height: 33px;
 }
 #presets .art {
-  --icon: 20px !important;
+  --icon: 16px !important;
 }
 #form label {
   display: flex;
@@ -795,6 +795,11 @@ progress {
   max-height: 43dvh;
   margin-top: 12px;
 }
+.academy:not([hidden]), .paths {display:flex; gap:6px; margin-top:7px; flex-wrap:wrap}
+#road .paths button {flex:1 1 165px; white-space:normal; text-align:left; height:auto; padding:8px; line-height:1.3; min-width:0}
+.paths small {display:block; margin-top:4px; color:#c9dae7; font-size:12px}
+#road .paths .learned, .academy [aria-pressed=true] {opacity:1; color:#9bf2bf; border-color:#55b991; background:#163834}
+#road .paths .studying {opacity:1; color:#ffdc87; border-color:#f1b954; background:#49351c}
 #road > div {
   padding: 10px 12px;
   margin: 5px 0;
@@ -948,7 +953,7 @@ progress {
     display: none;
   }
   #logo canvas {
-    --icon: 31px !important;
+    --icon: 32px !important;
   }
   #identity {
     gap: 5px;
@@ -958,14 +963,14 @@ progress {
     font-size: 11px;
   }
   #sky canvas {
-    --icon: 22px !important;
+    --icon: 16px !important;
   }
   #primary button,
   #primary #prefs {
     padding: 4px 6px;
   }
   #primary .art {
-    --icon: 21px !important;
+    --icon: 16px !important;
   }
   #clock,
   #primary {
@@ -1048,7 +1053,7 @@ progress {
     padding: 4px 7px;
   }
   #story .art {
-    --icon: 17px !important;
+    --icon: 16px !important;
   }
   #story #history {
     display: none;
@@ -1117,7 +1122,7 @@ progress {
     gap: 3px;
   }
   #groups button .art {
-    --icon: 22px !important;
+    --icon: 16px !important;
   }
   #belt {
     padding: 4px 3px;
@@ -1134,7 +1139,7 @@ progress {
     padding: 3px;
   }
   #tools .art {
-    --icon: 27px !important;
+    --icon: 32px !important;
   }
   #prevTools,
   #nextTools {
@@ -1197,7 +1202,7 @@ progress {
     gap: 4px;
   }
   #primary .art {
-    --icon: 19px !important;
+    --icon: 16px !important;
   }
   #groups button {
     font-size: 10px;
@@ -1257,7 +1262,7 @@ progress {
     padding: 2px;
   }
   #primary .art {
-    --icon: 18px !important;
+    --icon: 16px !important;
   }
   #mapPanel {
     top: 60px;
@@ -1305,7 +1310,7 @@ progress {
     padding: 0 3px;
   }
   #groups .art {
-    --icon: 17px !important;
+    --icon: 16px !important;
   }
   #tools button {
     font-size: 10px;
@@ -1314,7 +1319,7 @@ progress {
     padding: 2px;
   }
   #tools .art {
-    --icon: 21px !important;
+    --icon: 16px !important;
   }
   #belt {
     padding: 2px;
@@ -1388,7 +1393,7 @@ progress {
     text-overflow: ellipsis;
   }
   #logo .art {
-    --icon: 27px !important;
+    --icon: 32px !important;
   }
   #groups button:nth-child(4) {
     flex: 1.45;
@@ -1482,7 +1487,7 @@ progress {
     font-size: 10px;
   }
   #groups button .art {
-    --icon: 14px !important;
+    --icon: 16px !important;
   }
 }
 @media (max-width: 625px) and (orientation: landscape) and (max-height: 590px) {

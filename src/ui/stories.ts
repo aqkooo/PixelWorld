@@ -25,6 +25,17 @@ export function missions(actions: {
     count = document.createElement("b");
   caption.className = "caption";
   button.title = local("Цели сценария", "Scenario goals") + " · G";
+  function siegeStatus(d: NonNullable<StoryReport>) {
+    const b = d.siege;
+    if (!b || !d.done.includes(-1)) return;
+    el("goalStatus").textContent = !b.alive
+      ? local("Город пал. Начните сценарий заново.", "City lost. Restart the scenario.")
+      : [local("Волна ", "Wave ") + b.wave + "/3",
+         local("Жители ", "Residents ") + b.alive,
+         local("Камень ", "Stone ") + b.ammunition,
+         b.next === null ? local("Титаны ", "Titans ") + b.remaining :
+           local("До атаки ", "Next wave in ") + b.next].join(" · ");
+  }
   let last: StoryReport = null;
   const target = (name: string, act: () => void, art?: string) => {
     const b = document.createElement("button");
@@ -91,6 +102,11 @@ export function missions(actions: {
     } else if (s.id === "sails" || s.id === "earth") {
       target(local("Торговые пути", "Trade routes"), actions.trade, "Парус");
     }
+    if (s.id === "bastion") {
+      target(local("Заморозить","Freeze"), () => actions.tool("Титаны","Ледяная печать"), "Ледяная печать");
+      target(local("Кара","Smite"), () => actions.tool("Титаны","Кара"), "Кара");
+    }
+    if (s.id === "spark") target(local("Эпохи", "Eras"), () => el("timeline").click());
     if (s.id === "hearths" || s.id === "sails")
       target(
         local("Поселенцы", "Settlers"),
@@ -102,6 +118,7 @@ export function missions(actions: {
       d.done.filter((v) => v >= 0).length +
       " / " +
       s.goals.length;
+    siegeStatus(d);
     run.textContent = actions.speed()
       ? local("Продолжить", "Resume")
       : local("Запустить время", "Start time");
@@ -145,6 +162,7 @@ export function missions(actions: {
         d.place !== last.place)
     )
       render(d);
+    if (panel.open) siegeStatus(d);
     const value = n === s.goals.length ? "✓" : n + "/" + s.goals.length;
     if (count.textContent !== value) count.textContent = value;
     button.classList.toggle("won", n === s.goals.length);

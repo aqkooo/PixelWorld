@@ -64,6 +64,11 @@
       <div id="legend" hidden></div>
     </aside>
     <div id="story">
+      <div id="siegeBar" hidden>
+        <button id="watchSiege" class="panel" aria-pressed="false"></button>
+        <button id="nextTitan" class="panel" hidden>»</button>
+        <small id="siegeReadout" hidden></small>
+      </div>
       <button
         class="panel"
         id="goalButton"
@@ -146,7 +151,7 @@
         <div id="control" hidden>
           <span id="activeTool"></span>
           <label
-            >Кисть<select id="radius" aria-label="Радиус кисти"></select
+            ><select id="radius" aria-label="Радиус кисти"></select
           ></label>
           <button id="shape">Круг</button>
         </div>

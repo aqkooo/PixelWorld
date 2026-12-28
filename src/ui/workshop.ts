@@ -1,3 +1,4 @@
+import { mark } from "./controls";
 import { type Cursor } from "../app/rewind";
 import type { tools } from "../sim/registry/tools";
 import { catalog, hints, searchTools } from "./toolNotes";
@@ -51,7 +52,8 @@ export function workshop(
     const scroll = keep ? list.scrollTop : 0;
     list.replaceChildren();
     pins.setAttribute("aria-pressed", String(stars));
-    pins.textContent = "★ " + saved.size;
+    mark(pins,"pinned");
+    pins.replaceChildren(pins.firstElementChild!, " "+saved.size);
     label(pins, l("Только закреплённые", "Pinned only"));
     const matches = searchTools(query.value, saved, tr).filter(
       (t) => !stars || saved.has(t.name),
@@ -75,7 +77,7 @@ export function workshop(
         pick(group, name);
       };
       star.className = "pin";
-      star.textContent = saved.has(name) ? "★" : "☆";
+      mark(star,saved.has(name) ? "pinned" : "pin");
       star.setAttribute("aria-pressed", String(saved.has(name)));
       label(
         star,

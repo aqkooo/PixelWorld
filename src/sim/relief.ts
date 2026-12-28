@@ -1,3 +1,4 @@
+import { knows } from "./registry/discoveries";
 import type { Game, Town, Trip } from "./game";
 import { delivery, trackStory } from "./story";
 import type { Point } from "./nature";
@@ -132,7 +133,7 @@ export function sendRelief(g: Game, id: number) {
     )
     .sort((a, b) => a.d - b.d);
   for (const { t, i, d } of donors.slice(0, 4)) {
-    const air = has(t, 14) && t.economy.power >= 1 && t.economy.oil >= 2;
+    const air = has(t, 14) && t.economy.power >= 1 && t.economy.oil >= (knows(g.nations[t.nation], "propeller") ? 1 : 2);
     if (d > 135 && !air) continue;
     let { path, seaLeg }: Journey = air
       ? { path: [] }
@@ -143,24 +144,23 @@ export function sendRelief(g: Game, id: number) {
         !path.length ||
         (!seaLeg && risks.length && path.some((p) => threatened(risks, p)))
       ) {
-        const alternative = detour(
+        path = detour(
           t,
           camp,
           (x, y) => g.walk(x, y) && !threatened(risks, { x, y }),
           3500,
         );
-        if (alternative.length) path = alternative;
       }
     }
     if (air) line(camp.x, camp.y, t.x, t.y, (x, y) => path.push({ x, y }));
     if (!path.length) continue;
     const sea = !!seaLeg;
     const mode = air ? 3 : !sea && has(t, 13) && t.economy.oil ? 2 : 0;
-    if (g.tick + arrival(g, t, mode, path.length) >= camp.start + campLife)
+    if (g.tick + arrival(g, t, mode, path.length, sea) >= camp.start + campLife)
       continue;
     if (air) {
       t.economy.power--;
-      t.economy.oil -= 2;
+      t.economy.oil -= knows(g.nations[t.nation], "propeller") ? 1 : 2;
     }
     if (mode === 2) t.economy.oil--;
     for (const [j, k] of packageSize.entries()) t.stock[j] -= k;

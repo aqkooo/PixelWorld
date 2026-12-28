@@ -1,3 +1,4 @@
+import { knows } from "./registry/discoveries";
 import type { Game, Town, Trip } from "./game";
 import { delivery } from "./story";
 import type { Point } from "./nature";
@@ -132,7 +133,7 @@ export function deliver(g: Game, a: Trip) {
     b = g.towns[a.target];
   if (a.freight) b.economy[a.freight] += a.power;
   else b.stock[0] += a.power;
-  g.nations[t.nation].gold += a.freight ? 3 : 1;
+  g.nations[t.nation].gold += (a.freight ? 3 : 1) + Number(knows(g.nations[t.nation], "coins"));
   const l = g.links.find((v) => connects(v, a.source, a.target));
   if (l) {
     l.last = g.tick;
@@ -148,18 +149,23 @@ export function travelSpeed(
   t: Town,
   mode: number,
   commercial: boolean,
+  sea = false,
 ) {
   return (
     [1, 4, 6, 14][mode] +
+    (commercial && sea && knows(g.nations[t.nation], "compass") ? 2 : 0) +
+    (mode === 1 && knows(g.nations[t.nation], "express") ? 2 :
+     mode === 2 && knows(g.nations[t.nation], "asphalt") ? 3 :
+     mode === 3 && knows(g.nations[t.nation], "airways") ? 5 : 0) +
     (mode === 1 && has(t, station) ? 3 : 0) +
     (commercial
       ? +(g.nations[t.nation].knowledge >= 600) + t.economy.ai * 2
       : 0)
   );
 }
-export function arrival(g: Game, t: Town, mode: number, length: number) {
+export function arrival(g: Game, t: Town, mode: number, length: number, sea = false) {
   // Travel consumes a path every third tick. The following pass unloads it.
-  const speed = travelSpeed(g, t, mode, true);
+  const speed = travelSpeed(g, t, mode, true, sea);
   return (Math.ceil(length / speed) + 1) * 3 - (g.tick % 3);
 }
 export function refund(g: Game, a: Trip) {
@@ -256,7 +262,7 @@ export function dispatch(g: Game, t: Town, i: number) {
     level >= 11 &&
     airport(t) &&
     airport(other) &&
-    t.economy.oil >= 2;
+    t.economy.oil >= (knows(g.nations[t.nation], "propeller") ? 1 : 2);
   if (!fly && !war) crossing(g, t, other, level);
   if (!fly && d > 2000 && !t.port) return;
   const { path, seaLeg }: Journey = fly
@@ -277,7 +283,7 @@ export function dispatch(g: Game, t: Town, i: number) {
           : level >= 8 && t.economy.coal
             ? 1
             : 0;
-  if (mode === 3) t.economy.oil -= 2;
+  if (mode === 3) t.economy.oil -= knows(g.nations[t.nation], "propeller") ? 1 : 2;
   if (mode === 2) t.economy.oil--;
   if (mode === 1) t.economy.coal--;
   const squad = Math.min(t.soldiers, Math.ceil(t.pop / 8));

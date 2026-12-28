@@ -1,3 +1,5 @@
+import { knows } from "./registry/discoveries";
+import { inherit } from "./discoveries";
 import { record, type Sample } from "./almanac";
 import { trackStory } from "./story";
 import type { StoryState } from "./registry/stories";
@@ -39,7 +41,7 @@ import {
   raiseChild,
   storeGoods,
 } from "./community";
-import { watchtower } from "./registry/services";
+import { clinic, watchtower } from "./registry/services";
 import { construct, reservedStone } from "./projects";
 import { sites, type Project } from "./registry/projects";
 import { nature, Point, Beast } from "./nature";
@@ -48,9 +50,11 @@ import { advance } from "./industry";
 import { economy, era } from "./registry/eras";
 import { disasters, cast } from "./disasters";
 import { type Camp, placeCamp, respond, receive } from "./relief";
+import {type Titan,invoke,march} from "./titans"
 import { Hazard, powerIndex } from "./registry/disasters";
 export type House = Point & { kind: number; hp: number; level: number };
 export type Nation = {
+  academy?: import("./registry/discoveries").Academy;
   name: string;
   color: string;
   king: number;
@@ -106,6 +110,7 @@ export class Game {
   fronts: Front[] = [];
   surges: Surge[] = [];
   cyclones: Cyclone[] = [];
+  titans: Titan[] = [];
   hazards: Hazard[] = [];
   history: (Point & { tick: number; type: number; msg: string })[] = [];
   effects: (Point & { id: number; end: number })[] = [];
@@ -260,6 +265,7 @@ export class Game {
       q = { x, y },
       id = materials.findIndex((m) => m.name === tool);
     if (!w.inside(x, y)) return;
+    if (invoke(this,tool,x,y,r)) return;
     if (tool === "Полевой лагерь") {
       placeCamp(this, x, y);
       return;
@@ -451,6 +457,7 @@ export class Game {
     if (this.tick % 80 === 0) this.#paths.clear();
     const { p, w, tick } = this;
     if (this.hazards.length) disasters(this);
+    if(this.titans.length) march(this);
     weatherEvents(this);
     if (tick % 8 === 0) fightFires(this);
     nature(this);
@@ -494,7 +501,7 @@ export class Game {
         if (
           this.laws.infection &&
           p.sick[i] &&
-          this.r.next() < 0.3 * (1 - t.economy.health / 100)
+          this.r.next() < (knows(this.nations[t.nation], "sanitation") && has(t, clinic) ? 0.15 : 0.3) * (1 - t.economy.health / 100)
         )
           p.near(x, y, 2, (j) => (p.sick[j] = 1));
         if (p.sick[i] && this.r.next() < t.economy.health / 100) p.sick[i] = 0;
@@ -534,9 +541,11 @@ export class Game {
         if (p.cargo[i] && Math.abs(x - t.x) + Math.abs(y - t.y) < 3) {
           s[p.cargo[i] - 1] +=
             (trait === 0 || trait >= 6 ? 5 : 3) +
+            Number(p.cargo[i] === 1 ? knows(this.nations[t.nation], "baskets") :
+              (p.cargo[i] === 2 || p.cargo[i] === 3) && knows(this.nations[t.nation], "flint")) +
             Math.floor(p.skill[i] / 50) +
             (p.job[i] === 2 && this.nations[t.nation].knowledge >= 300 ? 2 : 0);
-          p.skill[i] = Math.min(100, p.skill[i] + 1);
+          p.skill[i] = Math.min(100, p.skill[i] + (knows(this.nations[t.nation], "guilds") ? 2 : 1));
           p.cargo[i] = 0;
         }
         // Home is a delivery point only. A fresh order must send the worker
@@ -709,6 +718,7 @@ export class Game {
       k = this.p.trait[n.king],
       w = this.w;
     const level = era(n.knowledge);
+    const timber = knows(n, "frames") ? 3 : 4, repair = knows(n, "joints") ? 1 : 2;
     const weather = climate(w, this.tick, this.laws, this.fronts, t.x, t.y);
     // An explicit building order has first choice of incoming supplies.
     // Otherwise routine upgrades can consume every last stone indefinitely.
@@ -726,7 +736,9 @@ export class Game {
         s[0] +=
           Math.round(base * weather.yield) +
           fieldBonus(this, b.x, b.y) +
-          irrigation +
+          irrigation + Number(knows(n, "plough")) +
+          (weather.wet < 95 && knows(n, "canals") ? 2 : 0) +
+          (weather.wet < 95 && n.satellite && knows(n, "agromet") ? 3 : 0) +
           (weather.degrees > 0 && has(t, sites.terraces) ? 2 : 0) +
           (weather.wet < 95 && has(t, sites.radar) ? 3 : 0);
       }
@@ -738,9 +750,9 @@ export class Game {
       }
       if (this.tick % 200 === 0) {
         b.hp -= 2;
-        if (b.hp < 80 && s[1] >= 2) {
+        if (b.hp < 80 && s[1] >= repair) {
           b.hp = 100;
-          s[1] -= 2;
+          s[1] -= repair;
         }
         if (
           b.kind < sites.smokehouse &&
@@ -765,7 +777,7 @@ export class Game {
     if (!t.houses.length && !this.walk(t.x, t.y)) return;
     const standard = t.houses.filter((h) => h.kind < 11 && h.kind !== 8);
     if (
-      s[1] >= 4 &&
+      s[1] >= timber &&
       s[2] >= 2 + reserve &&
       standard.length < Math.min(40, t.pop + 2)
     ) {
@@ -796,7 +808,7 @@ export class Game {
           t.port = berth.water;
           kind = 8;
         }
-        s[1] -= 4;
+        s[1] -= timber;
         s[2] -= 2;
         t.houses.push({ x, y, kind, level: 1, hp: 100 });
         accessRoad(this, t, site, level);
@@ -820,7 +832,7 @@ export class Game {
     if (level >= 2 && s[3] && s[1] && t.pop >= 5) {
       s[3]--;
       s[1]--;
-      s[5] += has(t, sites.foundry) ? 2 : 1;
+      s[5] += (has(t, sites.foundry) ? 2 : 1) + Number(knows(n, "moulds"));
     }
     if (!priority) construct(this, t, level);
     if (
@@ -885,6 +897,7 @@ export class Game {
       t.nation = this.nations.length;
       this.nations.push({
         ...n,
+        academy: inherit(n.academy),
         name: t.name,
         color: "hsl(" + i * 37 + " 85% 65%)",
         gold: 0,
@@ -942,7 +955,7 @@ export class Game {
     this.trips = this.trips.filter((a) => {
       const t = this.towns[a.source],
         b = this.towns[a.target],
-        boost = travelSpeed(this, t, a.mode ?? 0, a.kind.includes("Караван"));
+        boost = travelSpeed(this, t, a.mode ?? 0, a.kind.includes("Караван"), !!a.seaLeg);
       if (
         !t.pop ||
         (b && !b.pop) ||
@@ -1000,7 +1013,7 @@ export class Game {
         return false;
       }
       if (a.kind === "Рыбаки") {
-        b.stock[0] += 6;
+        b.stock[0] += knows(this.nations[b.nation], "nets") ? 10 : 6;
         return false;
       }
       if (a.kind.includes("Армия")) {
@@ -1008,6 +1021,7 @@ export class Game {
         this.fx(a.x, a.y, 0);
         const defense =
           (this.nations[b.nation].knowledge >= 500 ? 2 : 0) +
+          (has(b, 6) && knows(this.nations[b.nation], "armour") ? 2 : 0) +
           (has(b, watchtower) ? 3 : 0) +
           (has(b, sites.fortress) ? 5 : 0) +
           b.soldiers +

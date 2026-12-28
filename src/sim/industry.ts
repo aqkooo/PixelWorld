@@ -1,3 +1,5 @@
+import { knows } from "./registry/discoveries";
+import { study } from "./discoveries";
 import type { Game, Town } from "./game";
 import {
   era,
@@ -20,6 +22,7 @@ export function develop(g: Game, t: Town) {
     s = t.stock,
     e = t.economy,
     age = era(n.knowledge);
+  const tech = (key: import("./registry/discoveries").Discovery) => Number(knows(n, key));
   const funded = n.gold > 0 || age < 4;
   if (n.policy && funded && age >= 4) n.gold--;
   const production = n.policy === 2 && funded,
@@ -75,9 +78,10 @@ export function develop(g: Game, t: Town) {
     e.power += discharge;
   }
   if (age >= 8) e.coal = Math.min(100, e.coal + labor + (production ? 3 : 0));
-  if (works(2)) e.oil = Math.min(100, e.oil + labor);
-  if (works(1) && e.power < 12 && e.coal >= 2) {
-    e.coal -= 2;
+  if (works(2)) e.oil = Math.min(100, e.oil + labor + tech("refining"));
+  const coalCost = 2 - tech("turbines");
+  if (works(1) && e.power < 12 - 2 * tech("meters") && e.coal >= coalCost) {
+    e.coal -= coalCost;
     e.thermal = 14;
     e.power += e.thermal;
     e.smog += green ? 1 : 3;
@@ -94,7 +98,7 @@ export function develop(g: Game, t: Town) {
     }
     s[3]--;
     s[5] += production ? 5 : 3;
-    e.smog += production ? 3 : 1;
+    e.smog += (production ? 3 : 1) - 2 * tech("filters");
   }
   if (works(2) && e.oil && s[0] < t.pop * 20) {
     e.oil--;
@@ -110,19 +114,21 @@ export function develop(g: Game, t: Town) {
     }
   }
   if (n.satellite) s[0] += labor;
-  if (works(5) && e.power >= 2 && s[2] > reserve && e.chips < 80) {
+  if (n.satellite) s[2] += tech("survey");
+  const chipCost = 2 - tech("silicon");
+  if (works(5) && e.power >= chipCost && s[2] > reserve && e.chips < 80) {
     s[2]--;
-    e.power -= 2;
+    e.power -= chipCost;
     e.chips += has(t, sites.lab) ? 5 : 3;
   }
   if (age >= 13 && e.chips && works(0) && e.power >= 1) {
     e.power--;
-    s[5] += 2;
+    s[5] += 2 + tech("cad");
   }
   e.signal = +(works(6) && e.power >= 1);
   if (e.signal) {
     e.power--;
-    n.gold += labor * (has(t, sites.exchange) ? 2 : 1);
+    n.gold += 2 * tech("payments") + labor * (has(t, sites.exchange) ? 2 : 1);
   }
   e.ai = +(works(8) && e.power >= 4 && e.chips > 0);
   if (e.ai) {
@@ -130,7 +136,11 @@ export function develop(g: Game, t: Town) {
     e.chips--;
     const productivity = has(t, sites.robotics) ? 2 : 1;
     s[5] += 3 * productivity;
-    s[0] += labor * 2 * productivity;
+    s[0] += labor * (2 * productivity + 3 * tech("precision"));
+    if (tech("maintenance")) {
+      const damaged = t.houses.filter(b => b.hp > 0 && b.hp < 100).sort((a,b) => a.hp - b.hp)[0];
+      if (damaged) damaged.hp = Math.min(100, damaged.hp + 6);
+    }
   }
   support(g, t);
   if (solar && e.solar && !e.thermal && e.power > 2) {
@@ -140,7 +150,7 @@ export function develop(g: Game, t: Town) {
   }
   const garden = has(t, park);
   e.smog = clamp(
-    e.smog - (green ? 8 : works(7) ? 5 : 1) - Number(garden) - (wind ? 3 : 0),
+    e.smog - (green ? 8 : works(7) ? 5 : 1) - Number(garden) * (1 + 3 * tech("greenbelt")) - (wind ? 3 : 0),
     0,
     100,
   );
@@ -150,7 +160,8 @@ export function develop(g: Game, t: Town) {
     (has(t, sites.aqueduct) ? 8 : 0) +
     (age >= 9 && e.power ? 22 : 0) +
     (care ? 20 : 0) +
-    e.ai * 18;
+    e.ai * 18 + e.signal * 8 * tech("telehealth");
+  e.health = Math.min(100, e.health);
   if (g.tick % 100 === 0) {
     if (age >= 4) {
       const taxable = Math.min(s[5], n.tax + 1);
@@ -171,7 +182,7 @@ export function develop(g: Game, t: Town) {
     const satisfied = s[0] > t.pop && e.smog < 65;
     e.approval = clamp(
       e.approval +
-        (satisfied ? 1 : -3) +
+        (e.power ? 2 * tech("lighting") : 0) + (satisfied ? 1 : -3) +
         Number(garden) +
         (age >= 4 ? (1 - n.tax) * 2 : 0) +
         (care ? 1 : 0),
@@ -216,7 +227,7 @@ export function develop(g: Game, t: Town) {
   }
   const bonus =
     (has(t, sites.observatory) ? 3 : 0) +
-    (science ? 4 : 0) +
+    (has(t, 7) ? 2 * tech("salons") : 0) + (science ? 4 : 0) +
     (age >= 4 ? 1 : 0) +
     (age >= 6 ? 1 : 0) +
     (age >= 7 ? 1 : 0) +
@@ -258,6 +269,7 @@ export function advance(g: Game) {
       lastEra * 100,
       n.knowledge + a.points + Math.min(3, a.count - 1),
     );
+    study(g, a.town);
     if (era(n.knowledge) > before)
       g.log(a.town, 5, n.name + " · " + era(n.knowledge));
   }

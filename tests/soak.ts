@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import { Game } from "../src/sim/game";
-import { demo, populate } from "../src/sim/scenarios";
+import { beginStory, demo, populate } from "../src/sim/scenarios";
 import { restore, save } from "../src/sim/save";
 import { measure } from "../src/sim/almanac";
 import { stress } from "../src/sim/stress";
@@ -61,7 +61,7 @@ function check(g: Game) {
   );
   expect(g.series.length).toBeLessThanOrEqual(120);
 }
-function replay(g: Game, end: number, interval: number) {
+async function replay(g: Game, end: number, interval: number) {
   const start = g.tick;
   let peak = 0,
     checks = 0;
@@ -78,6 +78,8 @@ function replay(g: Game, end: number, interval: number) {
     exact(g, other);
     check(g);
     checks++;
+    // Let Vitest flush progress without changing game ticks or RNG.
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
     peak = Math.max(peak, measure(g).people);
   }
   console.log(
@@ -92,13 +94,33 @@ function replay(g: Game, end: number, interval: number) {
     }),
   );
 }
-test("250 years in the five-town river valley", () => {
+test("Bastion: three waves followed by a century of recovery", async () => {
+  const g = beginStory("bastion");
+  for(let i=0;i<720;i++){
+    if(i%20===0) for(const t of g.titans) g.brush("Ледяная печать",t.x,t.y,1);
+    g.step();
+  }
+  expect(g.story?.done).not.toContain(-1);
+  {
+    const other = restore(save(g));
+    exact(g,other);
+  }
+  await replay(g,16000,2000);
+  expect(g.towns[0].pop).toBeGreaterThan(0);
+});
+test("Spark of mind: from camp to AI with reloads", async () => {
+  const g = beginStory("spark");
+  await replay(g, 16000, 1600);
+  console.log("milestones", g.story?.done);
+  expect(g.story?.done).not.toContain(-1);
+});
+test("250 years in the five-town river valley", async () => {
   const g = new Game({ width: 512, height: 512, template: 7, seed: 192 });
   demo(g);
-  replay(g, g.tick + 40000, 4000);
+  await replay(g, g.tick + 40000, 4000);
   expect(measure(g).people).toBeGreaterThan(0);
 });
-test("100 years on Earth with industry and natural disasters", () => {
+test("100 years on Earth with industry and natural disasters", async () => {
   const g = new Game({
     width: 1440,
     height: 720,
@@ -125,12 +147,12 @@ test("100 years on Earth with industry and natural disasters", () => {
   const c = g.towns.find((t) => t.pop)!;
   g.brush("Вихрь", c.x, c.y, 3);
   g.brush("Наводнение", c.x, c.y, 8);
-  replay(g, 16000, 2000);
+  await replay(g, 16000, 2000);
   expect(measure(g).modern).toBeGreaterThan(0);
 });
-test("20,000 residents, 50 states, fires and a Titan-sized map", () => {
+test("20,000 residents, 50 states, fires and a Titan-sized map", async () => {
   const g = stress();
   expect(measure(g).people).toBe(20000);
-  replay(g, g.tick + 1600, 400);
+  await replay(g, g.tick + 1600, 400);
   expect(g.w.chunks.size).toBeLessThan(400);
 });

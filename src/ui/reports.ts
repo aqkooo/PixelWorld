@@ -1,3 +1,4 @@
+import { mark } from "./controls";
 import { english, tr, local as l } from "./language";
 import { dwelling, dwellings } from "../sim/registry/dwellings";
 import { architecture } from "../render/architecture";
@@ -64,12 +65,16 @@ export function pair(a: string, b: string) {
 }
 export function sprite(source: OffscreenCanvas, h: number) {
   const c = make("canvas", "portrait");
-  c.width = source.width;
-  c.height = source.height;
-  c.style.height = h + "px";
-  c.style.width = Math.round((h * c.width) / c.height) + "px";
+  c.width = c.height = 32;
+  const display = h > 48 ? 64 : 32;
+  c.style.width = c.style.height = display + "px";
   c.setAttribute("aria-hidden", "true");
-  c.getContext("2d")!.drawImage(source, 0, 0);
+  const ctx = c.getContext("2d")!;
+  ctx.imageSmoothingEnabled = false;
+  const ratio = 32 / Math.max(source.width, source.height);
+  const scale = ratio >= 1 ? Math.floor(ratio) : ratio;
+  const w = Math.round(source.width * scale), height = Math.round(source.height * scale);
+  ctx.drawImage(source, (32-w)>>1, (32-height)>>1, w, height);
   return c;
 }
 export function job(p: Citizen) {
@@ -375,7 +380,7 @@ export function inspector(
     el("actions").hidden = !t;
     el("cardLinks").hidden = !t?.pop;
     el("townProject").hidden = !t?.pop || !!p;
-    el("star").textContent = d.star ? "★" : "☆";
+    mark(el("star"), d.star ? "pinned" : "pin");
     el("star").title = p
       ? l("Избранный житель", "Favourite person")
       : l("Избранное государство", "Favourite realm");

@@ -1,3 +1,5 @@
+// Bridge grain follows the finished timber or masonry.
+import { texture } from "./grain";
 import { index, key, samplePixel, type ChunkStore } from "../sim/world/world";
 import { water } from "../sim/registry/materials";
 import { hash } from "../sim/math/rng";
@@ -77,6 +79,7 @@ function paintPatch(
         v = (y - top) * D;
       const i = u + ((r >>> 3) % 6),
         j = v + ((r >>> 9) % 6);
+      if (m !== 24 && m !== 27) texture(ctx,m,r,u,v);
       if (water(m)) {
         const l = x > 0 && !wet(w.read(x - 1, y)),
           right = x + 1 < w.c.width && !wet(w.read(x + 1, y)),
@@ -128,6 +131,7 @@ function paintPatch(
         stone(1, 1, 1, 4, "#6a736f");
         stone(6, 5, 1, 3, "#323f4c");
         if (r % 3 === 0) stone(4, 3, 2, 1, "#c4c08f");
+        texture(ctx,m,r,u,v);
         continue;
       }
       if (m === 24) {
@@ -149,6 +153,7 @@ function paintPatch(
         piece(0, 6, 8, 1, "#f3ae60");
         piece(0, 0, 2, 2, "#603629");
         piece(0, 6, 2, 2, "#633f31");
+        texture(ctx,m,r,u,v);
         continue;
       }
       if (m === 16 || m === 17) {

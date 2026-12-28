@@ -509,7 +509,7 @@ button.metric {
     padding: 7px;
   }
   .metric canvas {
-    --icon: 24px !important;
+    --icon: 32px !important;
   }
   .metric .report-heading strong {
     font-size: 15px;

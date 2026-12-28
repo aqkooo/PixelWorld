@@ -1,6 +1,7 @@
 import { test, expect } from "vitest";
 import { Game, territory } from "../src/sim/game";
 import { almanac } from "../src/sim/almanac";
+import { threats, threatened } from "../src/sim/forecast";
 import { housing } from "../src/sim/community";
 import { arrival } from "../src/sim/exchange";
 import { campLife, placeCamp, sendRelief } from "../src/sim/relief";
@@ -188,4 +189,44 @@ test("old identity arrays migrate and corrupted aid orders, timers or camps are 
   delete d.data.towns[0].camp;
   d.people.safeUntil = Array.from(d.people.hp, () => 50000);
   expect(() => restore(JSON.stringify(d))).toThrow();
+});
+
+test("a threatened camp cannot consume donor stock when no safe ground route exists", () => {
+  const g = setup();
+  g.found(240, 200, 20, 0);
+  placeCamp(g, 208, 200);
+  g.brush("Бомба", 208, 200, 0);
+  const before = save(g);
+  expect(sendRelief(g, 0)).toBeFalsy();
+  expect(save(g) === before).toBe(true);
+});
+
+test("aid skips a threatened donor and arrives from the safe side after reload", () => {
+  const g = setup();
+  g.found(240, 200, 20, 0);
+  g.found(165, 200, 20, 0);
+  placeCamp(g, 208, 200);
+  g.brush("Бомба", 240, 200, 0);
+  const stock = g.towns[1].stock.slice();
+  expect(sendRelief(g, 0)).toBe(true);
+  expect(g.trips[0].source).toBe(2);
+  expect(g.towns[1].stock).toEqual(stock);
+  const loaded = restore(save(g));
+  run(g, 150);
+  run(loaded, 150);
+  expect(g.towns[0].camp?.received).toBeGreaterThan(0);
+  expect(save(g) === save(loaded)).toBe(true);
+});
+
+test("a safe detour still delivers when only the direct road is under threat", () => {
+  const g = setup();
+  g.found(250, 200, 20, 0);
+  placeCamp(g, 208, 200);
+  g.brush("Бомба", 229, 200, 0);
+  const risks = threats(g);
+  expect(threatened(risks, { x: 229, y: 200 })).toBe(true);
+  expect(sendRelief(g, 0)).toBe(true);
+  expect(g.trips[0].route.some((p) => threatened(risks, p))).toBe(false);
+  run(g, 180);
+  expect(g.towns[0].camp?.received).toBeGreaterThan(0);
 });

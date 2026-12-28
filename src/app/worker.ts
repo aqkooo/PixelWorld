@@ -1,3 +1,5 @@
+import { SiegeCamera } from "../render/siegeCamera";
+import { research } from "../sim/discoveries";
 import {
   nearestWater,
   maxSurges,
@@ -74,6 +76,8 @@ import { powerIndex } from "../sim/registry/disasters";
 import { water } from "../sim/registry/materials";
 import { Rewind } from "./rewind";
 const edits = new Rewind();
+const siege = new SiegeCamera();
+let lastSiege = "";
 let photo = false;
 function capturePhoto() {
   photo = false;
@@ -141,6 +145,8 @@ function snapshot(label = tool, apply?: () => boolean) {
   });
 }
 function reset(config: WorldConfig, existing?: Game, keepHistory = false) {
+  if (siege.active) siege.stop(c);
+  lastSiege = "";
   alarms = -1;
   lastMap = -1;
   lastBounds = "";
@@ -163,6 +169,8 @@ function reset(config: WorldConfig, existing?: Game, keepHistory = false) {
 }
 function startCamera() {
   const id = g.story?.id;
+  if (id === "bastion") { c.x = c.y = 250; c.z = Math.max(c.min, Math.min(12,c.w/62,c.h/74)); }
+  if (id === "spark") { c.x = c.y = 250; c.z = Math.max(c.min, Math.min(12,c.w/55)); }
   if (id === "hearths" || id === "flood") {
     const flood = id === "flood";
     c.x = flood ? 215 : c.w < 610 ? 211 : 245;
@@ -230,7 +238,18 @@ function disasterPause() {
     send({ disasterPause: true });
   } else if (!speed) send({ error: "Включите время" });
 }
+import {titanScale} from "../render/titans"
 function paint(x: number, y: number, old?: { x: number; y: number }) {
+  if(!old && (tool==="Кара"||tool==="Ледяная печать")){
+    const s=titanScale(c.z)
+    for(let i=g.titans.length-1;i>=0;i--){
+      const t=g.titans[i], a=c.worldToScreen(t.x+.5,t.y+.5)
+      if(Math.abs(x-a.x)>8*s || y>a.y+s || y<a.y-(t.kind===1?18:15)*s)continue
+      snapshot()
+      g.brush(tool,t.x,t.y,radius)
+      return
+    }
+  }
   const q = c.screenToWorld(x, y),
     u = Math.floor(q.x),
     v = Math.floor(q.y);
@@ -341,6 +360,8 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
       send({ error: "Подходящей среды здесь нет" });
       return;
     }
+    if (tool==="Звездопад" && g.hazards.length>45){send({error:"Слишком много событий"});return}
+    if (["Горнило","Буревестник","Камнеглот"].includes(tool) && g.titans.length>=12){send({error:"Предел титанов: 12"});return}
     snapshot();
   }
   const a = old ? c.screenToWorld(old.x, old.y) : q;
@@ -355,11 +376,13 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
   if (!old) {
     g.brush(tool, u, v, radius, square);
     if (tool === "Дождь") g.fx(u, v, 3);
+    if (tool === "Звездопад") disasterPause();
   } else if (
     ![
       "Человек",
       "Война",
       "Мир",
+      "Горнило","Буревестник","Камнеглот","Кара","Кольцо огня","Ледяная печать","Звездопад","Пепельный ливень","Рой","Смерть","Возрождение","Фонтан","Остров","Кратер","Молниевод",
       ...fauna,
       "Исток",
       "Гроза",
@@ -382,7 +405,16 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
 }
 self.onmessage = ({ data: d }) => {
   try {
+    if(siege.active && ["pan","zoom","fit","focusRisk","town","cycle","person","centre","jump","follow","paint"].includes(d.action)) siege.stop(c);
     switch (d.action) {
+      case "siege":
+        following=false;
+        zoom=1;
+        siege.toggle(c);
+        break;
+      case "nextTitan":
+        siege.cycle(g);
+        break;
       case "init": {
         english = d.english;
         Object.assign(view, d.view);
@@ -588,6 +620,9 @@ self.onmessage = ({ data: d }) => {
         }
         break;
       }
+      case "discover":
+        snapshot("Эпохи", () => research(g, d.nation, d.idea));
+        break;
       case "policy": {
         const n = g.nations[d.nation];
         if (
@@ -818,6 +853,13 @@ function frame(now: number) {
     c.zoom(mx, my, f);
     zoom /= f;
   }
+  const subject=siege.update(g,c,ms,view.motion);
+  const watching=siege.active;
+  const available=g.titans.length>0 || (g.story?.id==="bastion" && g.story.done.includes(-1) && !!g.towns[0]?.pop);
+  if(watching && !available) siege.stop(c,true);
+  const state={available,watching:siege.active,total:g.titans.length,subject};
+  const siegeKey=JSON.stringify(state);
+  if(siegeKey!==lastSiege){lastSiege=siegeKey;send({siege:state});}
   sendCamera(now);
   terrain(r, g.w, c, now, layer);
   const count = active(g)
@@ -907,6 +949,7 @@ function frame(now: number) {
             id,
             name: n.name,
             policy: n.policy,
+            academy: n.academy,
             tax: n.tax,
             x: t.x,
             y: t.y,
