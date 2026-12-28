@@ -8,6 +8,7 @@ import type { Camera } from "./camera";
 import { races } from "../sim/registry/races";
 import { clamp } from "../sim/world/world";
 import { hue } from "./heraldry";
+import { asleep } from "../sim/daily";
 import { adultAge } from "../sim/entities/people";
 import { complexions, manes, statures } from "./folk";
 
@@ -525,6 +526,7 @@ export function drawPeople(
   let detail = 0;
   const figures: {
     i: number;
+    nap: boolean;
     x: number;
     y: number;
     phase: number;
@@ -543,6 +545,9 @@ export function drawPeople(
     )
       continue;
     const t = g.towns[p.town[i]];
+    const nap = dark ? asleep(g, i) : undefined;
+    // Whoever sleeps at home is behind the wall, unless the player follows them.
+    if (nap?.indoors && i !== selected && !stars.has(i)) continue;
     const q = c.worldToScreen(p.x[i] + 0.5, p.y[i] + 0.5);
     if ((z < 3.6 || detail++ > 1400) && i !== selected && !stars.has(i)) {
       ctx.fillStyle = p.race[i] === 3 ? "#5f8a3a" : hue(g, t.nation);
@@ -569,6 +574,7 @@ export function drawPeople(
     const phase = isMoving ? Math.floor(time + i) % 2 : 0;
     figures.push({
       i,
+      nap: !!nap,
       x,
       y,
       phase,
@@ -578,7 +584,7 @@ export function drawPeople(
   // Interleave residents and buildings by the position of their feet. A
   // roof hides a person behind it, but never hides the one being followed.
   figures.sort((a, b) => a.depth - b.depth);
-  for (const { i, x, y, phase, depth } of figures) {
+  for (const { i, nap, x, y, phase, depth } of figures) {
     drawTo(depth);
     const realm = g.towns[p.town[i]].nation,
       n = g.nations[realm];
@@ -616,7 +622,44 @@ export function drawPeople(
         if ((k + Math.floor(time / 5)) % 2)
           ctx.fillRect(Math.round(x + Math.cos(k * 0.785) * 9 * height), Math.round(y - 9 * height + Math.sin(k * 0.785) * 10 * height), u, u);
     }
-    stamp(ctx, picture, x, y - raised, height);
+    if (nap) {
+      // Asleep: the figure lies on its side and breathes slowly.
+      const breath = animated ? Math.round(Math.sin(time * 0.12 + i) * 0.5 * height) : 0;
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y - 3 * height));
+      ctx.rotate(-Math.PI / 2);
+      stamp(ctx, picture, 0, Math.round(6 * height) + breath, height);
+      ctx.restore();
+      if (z >= 5) {
+        const u = Math.max(1, Math.round(height)),
+          f = Math.floor((animated ? time * 0.25 : 0) + i) % 6;
+        ctx.fillStyle = "#e8f2ff";
+        const a = Math.round(x + (5 + f * 0.6) * height),
+          b = Math.round(y - (9 + f) * height);
+        ctx.fillRect(a, b, u * 3, u);
+        ctx.fillRect(a + u, b + u, u, u);
+        ctx.fillRect(a, b + u * 2, u * 3, u);
+      }
+    } else stamp(ctx, picture, x, y - raised, height);
+    const cheer = p.mood[i];
+    if (z >= 9 && !nap && !child && (cheer < 25 || (cheer >= 85 && p.serial[i] % 5 === 0))) {
+      // A tear or a small note above the head tells the mood.
+      const u = Math.max(1, Math.round(height)),
+        a = Math.round(x + 4 * height),
+        b = Math.round(y - 19 * height);
+      ctx.fillStyle = "#17243a";
+      ctx.fillRect(a - 1, b - 1, u * 3 + 2, u * 4 + 2);
+      ctx.fillStyle = cheer < 25 ? "#7cc4ff" : "#ffe066";
+      if (cheer < 25) {
+        ctx.fillRect(a + u, b, u, u);
+        ctx.fillRect(a, b + u, u * 3, u * 2);
+        ctx.fillRect(a + u, b + u * 3, u, u);
+      } else {
+        ctx.fillRect(a + u, b, u * 2, u);
+        ctx.fillRect(a + u, b, u, u * 4);
+        ctx.fillRect(a, b + u * 2, u * 2, u * 2);
+      }
+    }
     const spell = p.markUntil[i] > g.tick ? p.mark[i] : 0;
     if (spell && z >= 5) {
       const u = Math.max(1, Math.round(height));

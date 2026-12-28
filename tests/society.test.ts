@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Game } from "../src/sim/game";
 import { restore, save } from "../src/sim/save";
 import {
@@ -148,6 +148,12 @@ test("mobile nameplates never cover another city's pin and both targets respond 
   c1.y = 90;
   g.found(90, 68, 5);
   const drawn: Array<[string, number, number]> = [];
+  // The arms on a plate are painted once on a canvas of their own.
+  vi.stubGlobal("OffscreenCanvas", class {
+    getContext() {
+      return { fillRect() {} };
+    }
+  });
   const ctx = {
     save() {},
     restore() {},
@@ -156,6 +162,8 @@ test("mobile nameplates never cover another city's pin and both targets respond 
     stroke() {},
     fillRect() {},
     roundRect() {},
+    scale() {},
+    drawImage() {},
     measureText() {
       return { width: 76 };
     },

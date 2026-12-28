@@ -445,7 +445,7 @@ el("timeline").setAttribute("aria-label", tr("Эпохи"));
 el("timeline").title = tr("Эпохи");
 const layerArt = () => {
   const select = el("layer") as HTMLSelectElement;
-  const art = ["Лес","Границы","Дипломатия","Поселенцы","Горы","Ясно","Дождь","Золото","Парус","Скалы","Луг","Книга"];
+  const art = ["Лес","Границы","Дипломатия","Поселенцы","Горы","Ясно","Дождь","Золото","Парус","Скалы","Луг","Книга","Настроение"];
   el("mapHeading").querySelector(":scope > canvas.art")?.remove();
   el("mapHeading").append(icon(art[select.selectedIndex] ?? "Атлас", 22));
   select.title = select.selectedOptions[0]?.text ?? tr("Слой карты");

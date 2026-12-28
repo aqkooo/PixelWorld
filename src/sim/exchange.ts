@@ -311,6 +311,7 @@ export function dispatch(g: Game, t: Town, i: number) {
     mode,
     freight,
     weapon: war ? Math.min(3, level) : undefined,
+    ...(war && { muster: squad + level + races[t.race ?? 0].attack }),
     seaLeg,
     route: path,
   };

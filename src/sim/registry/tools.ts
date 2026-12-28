@@ -125,6 +125,7 @@ export const layers = [
   "Рельеф",
   "Урожайность",
   "Языки",
+  "Настроение",
 ];
 export const relations = ["Нейтралитет", "Торговля", "Союз", "Война"];
 export function line(

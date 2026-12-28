@@ -3,6 +3,7 @@ import type { Point } from "./nature";
 import { adultAge } from "./entities/people";
 import { has } from "./community";
 import { gene } from "./registry/genes";
+import { repelled, walled } from "./walls";
 import { glory } from "./heroes";
 import { hash } from "./math/rng";
 import { sites } from "./registry/projects";
@@ -39,7 +40,8 @@ export function turn(g: Game, i: number) {
   g.fx(g.p.x[i], g.p.y[i], 0);
 }
 function shamble(g: Game) {
-  const { p, tick, r, w } = g;
+  const { p, tick, r, w } = g,
+    forts = walled(g);
   for (let k = tick % 5; k < g.undead.length; k += 5) {
     const z = g.undead[k];
     if (z.hp <= 0) continue;
@@ -84,6 +86,7 @@ function shamble(g: Game) {
       dx = Math.floor(r.next() * 3) - 1;
       dy = Math.floor(r.next() * 3) - 1;
     }
+    if (forts.length && repelled(g, forts, z, z.x + dx, z.y + dy)) continue;
     if (g.walk(z.x + dx, z.y + dy)) {
       z.x += dx;
       z.y += dy;

@@ -1,3 +1,4 @@
+import { batter } from "./walls";
 import { surge } from "./waterCycle";
 import { escapePlan } from "./escape";
 import { threatened, threats } from "./forecast";
@@ -174,6 +175,7 @@ function impact(g: Game, h: Hazard, inner: number, outer: number) {
             (gravity || id === 2 ? 150 : 90) +
             Math.floor((45 * Math.hypot(b.x - x, b.y - y)) / r),
         );
+  if (inner < 0) batter(g, x, y, r, gravity || id === 2 ? 999 : 60);
   for(const t of g.titans) if(inRing(t.x,t.y)) t.hp -= gravity || id===2 ? 300 : 100;
   const dead: number[] = [];
   p.near(x, y, outer, (i) => {

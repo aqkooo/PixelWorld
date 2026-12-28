@@ -87,6 +87,12 @@ function choose(g: Game, t: Town, age: number) {
       b.hp > 0 && b.kind >= projectStart && b.kind < projectStart + projects.length,
   ).length;
   if (count > Math.floor(age / 4)) return;
+  // A town that starts on its own begins with the landmark its story asks for.
+  const goal = { hearths: sites.smokehouse, sails: sites.press }[g.story?.id as string];
+  if (goal !== undefined && goal - projectStart <= age && !g.towns.some((a) => has(a, goal) || a.project?.id === goal - projectStart)) {
+    if (supplied(t, goal - projectStart)) order(g, t, goal - projectStart, true);
+    return;
+  }
   for (let k = age; k >= 0; k--) {
     if (!has(t, projectStart + k) && supplied(t, k)) {
       order(g, t, k, true);

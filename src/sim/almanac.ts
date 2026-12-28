@@ -1,3 +1,5 @@
+import { asleep, bed, feelings } from "./daily";
+import { labour, strength } from "./walls";
 import { emblemOf } from "./registry/heraldry";
 import type { Game, Town } from "./game";
 import { census, housing, reserves } from "./community";
@@ -88,6 +90,10 @@ export function citizen(g: Game, index: number) {
     job: p.age[index] < adultAge ? -1 : p.job[index],
     health: p.hp[index],
     sick: !!p.sick[index],
+    mood: p.mood[index],
+    feelings: p.hp[index] ? feelings(g, index) : [],
+    asleep: !!p.hp[index] && !!asleep(g, index),
+    bedtime: !!p.hp[index] && !!bed(g, index),
     hungry: p.hunger[index] > 10,
     skill: p.skill[index],
     trait: p.trait[index],
@@ -154,6 +160,8 @@ export function townReport(g: Game, id: number) {
     race: t.race ?? 0,
     breed: t.breed ?? -1,
     strain: t.strain ?? -1,
+    cheer: t.cheer ?? 60,
+    wall: t.wall ? { ...t.wall, max: strength(t.wall.level), need: labour(t.wall.level + 1) } : undefined,
     gold: n.gold,
     faith: faithOf(n),
     fear: fearOf(n),

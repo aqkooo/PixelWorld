@@ -102,6 +102,23 @@ WW....WWWW....WW
 ..........uNuu..
 ...........nNN..
 ............nn..`,
+  "Настроение": `=
+........
+....OOOO
+..OOYYYY
+.OYYYLLL
+.OYYLLLL
+OYYLLLLL
+OYYLnnLL
+OYYLnnLL
+OYYYLLLL
+OYYYLLLL
+OYYnYLLL
+.OYYnnLL
+.OYYYnnn
+..OOYYYY
+....OOOO
+........`,
   "Наблюдение": `=
 ........
 ..333...

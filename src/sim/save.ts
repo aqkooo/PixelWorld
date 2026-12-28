@@ -6,6 +6,7 @@ import { validMonsters } from "./monsters";
 import { validHeroes } from "./heroes";
 import { validBreeds, validLineage } from "./lineage";
 import { validWonders } from "./wonders";
+import { validWalls } from "./walls";
 import { validFaith } from "./faith";
 import { validCulture, speak } from "./culture";
 import { lastBuilding } from "./registry/culture";
@@ -83,6 +84,7 @@ export function restore(json: string) {
   if (d.people.safeUntil === undefined)
     d.people.safeUntil = new Array(count).fill(0);
   if (d.people.skill === undefined) d.people.skill = new Array(count).fill(0);
+  if (d.people.mood === undefined) d.people.mood = new Array(count).fill(60);
   for (const k of ["race", "gene", "clan", "mark", "markUntil"])
     if (d.people[k] === undefined) d.people[k] = new Array(count).fill(0);
   if (
@@ -168,6 +170,8 @@ export function restore(json: string) {
       a.mark[i] > 2 ||
       a.markUntil[i] < 0 ||
       a.markUntil[i] > d.data.tick + 960 ||
+      a.mood[i] < 0 ||
+      a.mood[i] > 100 ||
       a.skill[i] < 0 ||
       a.skill[i] > 100
     )
@@ -276,6 +280,8 @@ export function restore(json: string) {
     g.spirits = d.data.spirits;
   }
   if (!validWonders(g)) invalid();
+  if (d.data.ruins !== undefined) g.ruins = d.data.ruins;
+  if (!validWalls(g)) invalid();
   w.age = g.age?.kind ?? 0;
   if (!validFaith(g) || !validBreeds(g) || !validCulture(g)) invalid();
   // Worlds from before the languages find their voice on loading.

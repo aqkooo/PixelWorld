@@ -3,6 +3,7 @@ import type { Game } from "../sim/game";
 import type { Camera } from "./camera";
 import type { Context } from "./pixel";
 import { emblem, hue } from "./heraldry";
+import { moodOf, moods } from "../sim/daily";
 import { relations } from "../sim/registry/tools";
 export type Nameplate = {
   id: number;
@@ -36,7 +37,7 @@ export function names(
   unit = scale;
   plates.length = 0;
   pins.length = 0;
-  if (!enabled || (c.z > 17 && layer === 0) || (layer >= 4 && layer !== 8 && layer !== 11))
+  if (!enabled || (c.z > 17 && layer === 0) || (layer >= 4 && layer !== 8 && layer !== 11 && layer !== 12))
     return;
   const towns = g.towns
     .map((t, id) => ({
@@ -98,7 +99,9 @@ export function names(
           ]
         : layer === 11 && t.tongue !== undefined
           ? " · " + (english ? latin(g.tongues[t.tongue].name) : g.tongues[t.tongue].name)
-          : "");
+          : layer === 12
+            ? " · " + moods[moodOf(t.cheer ?? 60)][+english]
+            : "");
     const w = Math.ceil(ctx.measureText(text).width) + 31,
       h = small ? 20 : 24;
     const x = Math.max(3, Math.min(W - w - 3, Math.round(q.x - w * 0.5)));

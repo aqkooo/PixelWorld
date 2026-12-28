@@ -24,6 +24,7 @@ export const fields = [
   "clan",
   "mark",
   "markUntil",
+  "mood",
 ] as const;
 const cell = (x: number, y: number) => (y >> 4) * 1024 + (x >> 4);
 export class People {
@@ -52,6 +53,7 @@ export class People {
   clan = new Uint32Array(capacity); // founder's serial plus one
   mark = this.hp.slice(); // a blessing or a curse
   markUntil = new Uint32Array(capacity);
+  mood = this.hp.slice(); // 0 to 100
   count = 0;
   grid = new Map<number, Set<number>>();
   names: Record<number, string> = {};
@@ -116,6 +118,7 @@ export class People {
     this.settle(i, x, y);
     this.town[i] = t;
     this.hp[i] = 100;
+    this.mood[i] = 60;
     this.race[i] = race;
     this.job[i] = id % 8;
     this.trait[i] = hash(id, t, s) % 7;

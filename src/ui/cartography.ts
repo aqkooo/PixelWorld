@@ -8,6 +8,7 @@ import { materials } from "../sim/registry/materials";
 import { biomes } from "../sim/registry/biomes";
 import { sizes, templates, type WorldConfig } from "../sim/world/world";
 import { icon } from "./icons";
+import { moodColors, moods } from "../sim/daily";
 
 export type Raster = {
   buf: Uint8ClampedArray;
@@ -165,6 +166,7 @@ export function minimap(send: Send) {
         modes[3][+english],
         local("Судно", "Ship"),
       ].map((name, i) => [name, routeColors[i]]),
+      12: moods.map((m, i) => [m[+english], moodColors[i]]),
       9: [
         ["Низко", "#519764"],
         ["Высоко", "#fcfaec"],

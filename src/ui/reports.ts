@@ -3,6 +3,8 @@ import { rank, weapon } from "../sim/heroes";
 import { races } from "../sim/registry/races";
 import { library, monument, relicName } from "../sim/registry/culture";
 import { eventText } from "./chronology";
+import { moodOf, moods } from "../sim/daily";
+import { wallNames } from "../sim/walls";
 import { clanName, genes } from "../sim/registry/genes";
 import { mark } from "./controls";
 import { english, tr, local as l } from "./language";
@@ -268,8 +270,21 @@ export function inspector(
       pair(l("Навык", "Skill"), p.skill + "/100"),
       pair(l("Черта", "Trait"), tr(traits[p.trait])),
     );
+    if (p.health) info.append(pair(l("Настроение", "Mood"), moods[moodOf(p.mood)][+english] + " · " + p.mood));
     if (p.clan >= 0) info.append(pair(l("Клан", "Clan"), clanName(p.clan, +english)));
     profile.append(info);
+    if (p.health && p.feelings.length)
+      profile.append(
+        make(
+          "small",
+          "",
+          [...p.feelings]
+            .sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]))
+            .slice(0, 4)
+            .map((f) => (f[0] > 0 ? "+" : "−") + Math.abs(f[0]) + " " + f[1 + +english])
+            .join(", "),
+        ),
+      );
     if (p.health) {
       const box = make("details", "genes"),
         have = genes.filter((_, k) => p.gene & (1 << k)).map((a) => a.name[+english]);
@@ -304,6 +319,8 @@ export function inspector(
               : l("К лагерю", "Seeking shelter"),
           ),
         );
+      else if (p.bedtime)
+        profile.append(pair(l("Занятие", "Activity"), p.asleep ? l("Спит", "Asleep") : l("Идёт спать", "Going to bed")));
       else if (p.job === -1)
         profile.append(
           pair(
@@ -412,6 +429,22 @@ export function inspector(
       pair(l("Постройки", "Buildings"), fmt(t.houses)),
       pair(l("Гарнизон", "Garrison"), fmt(t.soldiers)),
     );
+    if (t.pop) profile.append(pair(l("Настроение", "Mood"), moods[moodOf(t.cheer)][+english] + " · " + t.cheer));
+    if (t.wall) {
+      const a = t.wall;
+      profile.append(
+        pair(
+          a.level ? wallNames[a.level - 1][+english] : l("Стена", "Wall"),
+          a.level && a.hp < a.max
+            ? a.hp
+              ? l("цела на ", "intact ") + Math.round((100 * a.hp) / a.max) + "%"
+              : l("пробита", "breached")
+            : a.level && !a.work
+              ? l("цела", "intact")
+              : (a.level ? l("усиливают ", "upgrading ") : l("строят ", "building ")) + Math.floor((100 * a.work) / a.need) + "%",
+        ),
+      );
+    }
     if (t.camp) {
       const camp = t.camp;
       profile.append(

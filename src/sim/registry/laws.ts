@@ -133,6 +133,20 @@ export const rules = [
     "Now and then nature spirits and magic places appear",
   ],
   [
+    "sleep",
+    "Сон и отдых",
+    "Sleep",
+    "Ночью жители расходятся по домам, а днём работают усерднее. Враг рядом будит всех",
+    "People go home at night and work harder by day. An enemy nearby wakes everybody",
+  ],
+  [
+    "walls",
+    "Стены городов",
+    "Town walls",
+    "Города строят стены с воротами, а армии и мёртвые должны сначала их пробить",
+    "Towns raise walls with gates that armies and the dead have to break first",
+  ],
+  [
     "calamities",
     "Случайные катастрофы",
     "Random disasters",

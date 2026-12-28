@@ -15,13 +15,15 @@ import { drawCritters, drawPeople, drawTransport, marked } from "./life";
 import { seasonAt } from "../sim/climate";
 import { era } from "../sim/registry/eras";
 import { landscape } from "./landscape";
+import { ramparts, ruins, siegeBar } from "./ramparts";
+import { inDanger, moodColors, moodOf } from "../sim/daily";
 import { accessible, emblem, fillOf, hatching, hue } from "./heraldry";
 import { drawTitans } from "./titans"
 import { drawDragons, drawUndead } from "./monsters";
 import { drawAnomalies, drawSpirits } from "./wonders";
 import { drawPrayer } from "./temples";
 import { drawHazards } from "./disasters";
-import { Game } from "../sim/game";
+import { Game, type Town } from "../sim/game";
 import { Camera } from "./camera";
 import { clamp } from "../sim/world/world";
 
@@ -60,7 +62,7 @@ export function sprites(
     ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(a), Math.ceil(b));
   };
   if (layer === 0 && options.detail) landscape(ctx, g, c, options.motion);
-  if (layer === 1 || layer === 2 || layer === 11)
+  if (layer === 1 || layer === 2 || layer === 11 || layer === 12)
     for (const [id, i] of g.borders) {
       const t = g.towns[i],
         q = c.worldToScreen((id % 2048) * 8, Math.floor(id / 2048) * 8);
@@ -73,14 +75,16 @@ export function sprites(
             ]
           : layer === 11
             ? t.tongue === undefined ? "#8f8a7c" : tongueColor(t.tongue)
-            : hue(g, t.nation);
+            : layer === 12
+              ? moodColors[moodOf(t.cheer ?? 60)]
+              : hue(g, t.nation);
       ctx.globalAlpha = accessible() ? 0.5 : 0.32;
       rect(q.x, q.y, z * 8, z * 8, color);
       if (accessible()) {
         // A neutral land stays bare, war is the densest net.
         const fill = layer === 2
           ? [-1, 2, 4, 7][g.relation(g.towns[selected]?.nation ?? 0, t.nation)]
-          : layer === 11 ? (t.tongue === undefined ? -1 : fillOf(t.tongue)) : fillOf(t.nation);
+          : layer === 11 ? (t.tongue === undefined ? -1 : fillOf(t.tongue)) : layer === 12 ? [7, 5, -1, 4, 2][moodOf(t.cheer ?? 60)] : fillOf(t.nation);
         if (fill >= 0) {
           ctx.globalAlpha = 0.55;
           ctx.fillStyle = hatching(ctx, c, fill);
@@ -90,7 +94,7 @@ export function sprites(
       ctx.globalAlpha = 1;
       for (const off of [-1, 1, -2048, 2048]) {
         const other = g.borders.get(id + off);
-        if (other === undefined || (layer === 11 ? g.towns[other].tongue !== t.tongue : g.towns[other].nation !== t.nation))
+        if (other === undefined || (layer === 11 ? g.towns[other].tongue !== t.tongue : layer === 12 ? other !== i : g.towns[other].nation !== t.nation))
           rect(
             q.x + (off === 1 ? 8 * z : 0),
             q.y + (off === 2048 ? 8 * z : 0),
@@ -103,7 +107,9 @@ export function sprites(
   if (layer === 0 || layer === 8) corridors(ctx, g, c, layer === 8, phase);
   const s = clamp(z / 3, 1, 7);
   const skyline: { y: number; draw: () => void }[] = [];
-  for (const t of g.towns) {
+  const sieges: Town[] = [];
+  if (z >= 1.5 && (layer < 4 || layer === 8)) ruins(ctx, g, c, skyline);
+  for (const [id, t] of g.towns.entries()) {
     if (!t.pop) continue;
     const n = g.nations[t.nation],
       lit = lampAt(t.x, t.y),
@@ -120,6 +126,11 @@ export function sprites(
     }
     if (z < 1.5 || (layer >= 4 && layer !== 8)) continue;
     const age = era(n.knowledge);
+    if (t.wall) {
+      const alarm = inDanger(g, t, id);
+      if (alarm) sieges.push(t);
+      ramparts(ctx, g, c, t, hue(g, t.nation), alarm, skyline);
+    }
     if (layer === 0 && options.detail) streets(ctx, g, c, t, lit, age);
     const season = seasonAt(
       tick,
@@ -184,7 +195,7 @@ export function sprites(
         rect(u, v, 2 * s, 3 * s, color);
         rect(u, v - s, 2 * s, s, "#cdd6db");
         rect(u + 2 * s, v - 2 * s, s, 4 * s, "#745432");
-        if (a.round) rect(u + (tick % 7) * s, v - 2 * s, s * 2, s, "#ffdb68");
+        if (a.round || a.siege) rect(u + (tick % 7) * s, v - 2 * s, s * 2, s, "#ffdb68");
       }
       rect(x, y - 11 * s, s, 9 * s, "#543a34");
       if (s >= 2) {
@@ -193,6 +204,12 @@ export function sprites(
         rect(x, y - 11 * s, 10 * k, 9 * k, color);
         emblem(ctx, g, realm, Math.round(x) + k, Math.round(y - 11 * s) + k, k);
       } else rect(x, y - 11 * s, 5 * s, 3 * s, color);
+      if (a.retreat) {
+        // A white pennant: these soldiers are on their way home.
+        rect(x - 1, y - 16 * s - 1, 6 * s + 2, 3 * s + 2, "#17191a");
+        rect(x, y - 16 * s, 6 * s, 3 * s, "#f4f1e6");
+        rect(x, y - 16 * s, s, 6 * s, "#543a34");
+      }
     }
   }
   if (z >= 1) {
@@ -214,6 +231,7 @@ export function sprites(
   if (layer === 0) air(ctx, g, c, time, weather, options);
   if (g.anomalies.length) drawAnomalies(ctx, g, c, time, options.motion);
   if (g.spirits.length && layer === 0) drawSpirits(ctx, g, c, time, options.motion);
+  for (const t of sieges) siegeBar(ctx, c, t);
   if (forecast) drawForecast(ctx, g, c);
   if (z >= 1.25 && layer < 4)
     for (const t of g.towns) {

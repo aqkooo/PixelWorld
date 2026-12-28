@@ -54,6 +54,11 @@ import {
   storeGoods,
 } from "./community";
 import { clinic, watchtower } from "./registry/services";
+import { bed, feel, mourn, rouse, spirits, stir } from "./daily";
+import {
+  type Ruin, type Wall,
+  arriveHome, batter, collapse, fortify, held, passage, rebuild, retreat, shaken, solid as masonry, stands, storm, weather as weatherRuins,
+} from "./walls";
 import { construct, reservedStone } from "./projects";
 import { sites, type Project } from "./registry/projects";
 import { nature, Point, Beast } from "./nature";
@@ -95,6 +100,8 @@ export type Town = Point & {
   memorial?: Memorial;
   breed?: number; // gene the player favours here
   strain?: number; // gene that most residents share
+  wall?: Wall;
+  cheer?: number; // average mood of the residents
   race?: number;
   name: string;
   nation: number;
@@ -119,6 +126,9 @@ export type Trip = Point & {
   weapon?: number;
   mode?: number;
   aid?: boolean;
+  muster?: number; // strength of an army on the day it left
+  siege?: number; // how long it has been standing before a wall
+  retreat?: boolean;
   freight?: "chips" | "oil" | "coal";
 };
 const solid = Uint8Array.from(materials, (m) => +m.walk);
@@ -156,6 +166,7 @@ export class Game {
   clans: Clan[] = [];
   tongues: Tongue[] = [];
   relics: Relic[] = [];
+  ruins: Ruin[] = [];
   age?: Age;
   anomalies: Anomaly[] = [];
   spirits: Spirit[] = [];
@@ -437,6 +448,7 @@ export class Game {
     if (damage)
       for (const t of this.towns)
         for (const b of t.houses) if (dist(b, q) <= r + 1) b.hp = 0;
+    if (damage) batter(this, x, y, Math.max(1, r), 40);
     for (let v = y - r; v <= y + r; v++)
       for (let u = x - r; u <= x + r; u++) {
         const d = (v - y) ** 2 + (u - x) ** 2;
@@ -533,6 +545,7 @@ export class Game {
     if (!cell?.delete(i)) return;
     p.hp[i] = 0;
     t.pop--;
+    mourn(this, i);
     bequeath(this, i);
     // What the land gave returns to the land.
     if (this.laws.regrowth && this.w.read(p.x[i], p.y[i]) === 4) this.w.write(p.x[i], p.y[i], 25, heightAt(this.w, p.x[i], p.y[i]), 180, false);
@@ -558,6 +571,10 @@ export class Game {
   desert(t: Town, i: number) {
     delete t.camp;
     delete t.strain;
+    delete t.wall;
+    // An empty town stays on the map as a field of ruins for a generation.
+    for (const b of t.houses) collapse(this, t, b, 30);
+    t.houses = [];
     t.soldiers = 0;
     this.log(t, 6, "Опустел · " + t.name);
     for (const [id, town] of this.borders) if (town === i) this.borders.delete(id);
@@ -573,6 +590,8 @@ export class Game {
     dynasties(this);
     relics(this);
     wonders(this);
+    spirits(this);
+    weatherRuins(this);
     weatherEvents(this);
     if (tick % 8 === 0) fightFires(this);
     nature(this);
@@ -611,6 +630,7 @@ export class Game {
           p.hp[i] = Math.min(100, p.hp[i] + 3);
         if (bits & gene.glow || spell === blessing) p.hp[i] = Math.min(100, p.hp[i] + 3);
         if (spell === curse && p.hp[i] > 30) p.hp[i] -= 6;
+        feel(this, i);
         p.hunger[i] += 5;
         if (s[0] > 0) {
           s[0] = Math.max(0, s[0] - (bits & gene.giant ? 2 : 1));
@@ -661,10 +681,22 @@ export class Game {
         p.targetY[i] = shelter.y;
         if ((x - shelter.x) ** 2 + (y - shelter.y) ** 2 <= 4 && this.walk(x, y))
           continue;
-      } else if (p.age[i] < adultAge) raiseChild(this, t, i);
-      else {
+      }
+      const rest = !shelter && !p.cargo[i] ? bed(this, i) : undefined;
+      if (rest) {
+        if (x === rest.x && y === rest.y) {
+          // Waking up starts a new day from home, not a delivery.
+          p.targetX[i] = t.x;
+          p.targetY[i] = t.y;
+          if (tick % 40 < 4 && p.hp[i] < 100) p.hp[i]++;
+          continue;
+        }
+        p.targetX[i] = rest.x;
+        p.targetY[i] = rest.y;
+      } else if (!shelter && p.age[i] < adultAge) raiseChild(this, t, i);
+      else if (!shelter) {
         if (p.cargo[i] && Math.abs(x - t.x) + Math.abs(y - t.y) < 3) {
-          s[p.cargo[i] - 1] +=
+          const load =
             (trait === 0 || trait >= 6 || spell === blessing ? 5 : spell === curse ? 1 : 3) +
             (bits & gene.giant ? 2 : 0) +
             Number(p.cargo[i] === 1 ? knows(this.nations[t.nation], "baskets") :
@@ -672,6 +704,8 @@ export class Game {
             Math.floor(p.skill[i] / 50) +
             (p.cargo[i] <= 2 ? races[p.race[i]].crops : races[p.race[i]].ores) +
             (p.job[i] === 2 && this.nations[t.nation].knowledge >= 300 ? 2 : 0);
+          // A rested town works harder by day, a miserable one drags its feet.
+          s[p.cargo[i] - 1] += Math.max(1, load + (this.laws.sleep ? Math.ceil(load * 0.8) : 0) + (p.mood[i] >= 75 ? 1 : p.mood[i] < 25 ? -1 : 0));
           if (spell !== curse)
             p.skill[i] = Math.min(100, p.skill[i] + (bits & gene.keen ? 2 : 1) * (knows(this.nations[t.nation], "guilds") ? 2 : 1));
           p.cargo[i] = 0;
@@ -747,8 +781,11 @@ export class Game {
             }
         }
       }
-      const dx = Math.sign(p.targetX[i] - x),
-        dy = Math.sign(p.targetY[i] - y);
+      const via = t.wall ? passage(this, t, x, y, p.targetX[i], p.targetY[i]) : undefined;
+      const goalX = via ? via.x : p.targetX[i],
+        goalY = via ? via.y : p.targetY[i];
+      const dx = Math.sign(goalX - x),
+        dy = Math.sign(goalY - y);
       let u = x + dx,
         v = y + dy;
       if (!this.walk(u, v)) {
@@ -776,10 +813,14 @@ export class Game {
           u = x + Math.floor(this.r.next() * 3) - 1;
           v = y + Math.floor(this.r.next() * 3) - 1;
         }
+      } else if (stands(t) && masonry(this, t, u, v)) {
+        // Slide along the masonry. Someone boxed in uses the postern.
+        if (dx && this.walk(u, y) && !masonry(this, t, u, y)) v = y;
+        else if (dy && this.walk(x, v) && !masonry(this, t, x, v)) u = x;
       }
       if (this.walk(u, v)) {
         p.move(i, u, v);
-        if (bits & gene.swift && p.age[i] >= adultAge && this.walk(u + dx, v + dy) &&
+        if (bits & gene.swift && !via && p.age[i] >= adultAge && this.walk(u + dx, v + dy) &&
           (u !== p.targetX[i] || v !== p.targetY[i])) {
           const a = u === p.targetX[i] ? u : u + dx,
             b = v === p.targetY[i] ? v : v + dy;
@@ -877,7 +918,10 @@ export class Game {
     const reserve = reservedStone(this, t);
     t.houses = t.houses.filter((b) => {
       if (w.read(b.x, b.y) === 9 || !this.walk(b.x, b.y)) b.hp -= 40;
-      if (b.hp <= 0) return false;
+      if (b.hp <= 0) {
+        collapse(this, t, b);
+        return false;
+      }
       if (b.kind === 2) {
         const base =
           level === 0 ? 2 : (t.culture === 0 ? 12 : 8) + (level >= 5 ? 4 : 0);
@@ -923,10 +967,13 @@ export class Game {
       (!navigable(w.read(t.port.x, t.port.y)) ||
         !t.houses.some((b) => b.kind === 8))
     )
-      t.port = undefined;
+      delete t.port;
     if (!t.houses.length && !this.walk(t.x, t.y)) return;
+    fortify(this, t, i, level, reserve);
+    const restored = rebuild(this, t, timber, reserve);
     const standard = t.houses.filter((h) => h.kind < 11 && h.kind !== 8);
     if (
+      !restored &&
       s[1] >= timber &&
       s[2] >= 2 + reserve &&
       standard.length < Math.min(40, t.pop + 2)
@@ -1020,6 +1067,7 @@ export class Game {
       while (children-- > 0 && this.p.canAdd(1)) {
         const child = this.p.add(t.x, t.y, i, w.c.seed, race);
         this.p.parent[child] = this.p.serial[parent];
+        stir(this, parent, 15);
         descend(this, t, parent, child);
         if (this.r.next() < 0.4) this.p.trait[child] = this.p.trait[parent];
         if (this.p.stars.includes(parent))
@@ -1054,6 +1102,8 @@ export class Game {
     if (peers.length > 4 && peers[0] !== t)
       t.loyalty -= k === 2 ? 9 : n.knowledge >= 1200 ? 2 : 4;
     if (peers.length === 1) t.loyalty = Math.max(10, t.loyalty);
+    // Weariness adds up over years. A bad season alone never starts a revolt.
+    if (peers.length > 1 && t.cheer !== undefined) t.loyalty = Math.min(100, t.loyalty + (t.cheer < 30 ? -3 : t.cheer >= 65 ? 1 : 0));
     if (t.loyalty <= 0) {
       const former = t.nation;
       t.nation = this.nations.length;
@@ -1137,6 +1187,11 @@ export class Game {
       if (a.route.length) {
         for (let step = 0; step < boost && a.route.length; step++) {
           const q = a.route.pop()!;
+          if (b && !a.retreat && a.kind.includes("Армия") && held(a, b, q)) {
+            a.route.push(q);
+            if (this.relation(t.nation, b.nation) !== 3) return false;
+            return storm(this, a, t, b);
+          }
           const m = this.w.read(q.x, q.y);
           // Only the sea leg may carry a vessel. Older saves without the
           // leg indices keep their historical mixed-mode routes until arrival.
@@ -1180,6 +1235,10 @@ export class Game {
         b.stock[0] += knows(this.nations[b.nation], "nets") ? 10 : 6;
         return false;
       }
+      if (a.retreat) {
+        arriveHome(this, a, t);
+        return false;
+      }
       if (a.kind.includes("Армия")) {
         if (this.relation(t.nation, b.nation) !== 3) return false;
         this.fx(a.x, a.y, 0);
@@ -1209,6 +1268,7 @@ export class Game {
               }
             });
           if (a.power <= 0) glory(this, a.target, b, 0);
+          else if (shaken(a)) return retreat(this, a, t, b);
           return a.power > 0;
         }
         if (a.power + this.r.next() * 6 > defense) {
@@ -1217,12 +1277,17 @@ export class Game {
           const former = b.nation;
           b.nation = t.nation;
           b.loyalty = 60;
+          rouse(this, a.target, -20);
+          rouse(this, a.source, 8);
+          if (b.wall) b.wall.hp = 0;
           this.electIfNeeded(former);
           this.log(b, 2, "Захвачен " + b.name);
           glory(this, a.source, t, 1);
         } else {
-          if (b.houses.length > 1) b.houses.pop();
+          if (b.houses.length > 1) collapse(this, b, b.houses.pop()!);
           glory(this, a.target, b, 0);
+          if (a.power > 1) return retreat(this, a, t, b);
+          rouse(this, a.target, 10);
         }
       } else {
         deliver(this, a);

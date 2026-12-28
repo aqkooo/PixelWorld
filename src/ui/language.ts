@@ -2,6 +2,7 @@ import { latin } from "../sim/latin";
 const dictionary: Record<string, string> = {
   Титаны:"Titans",
   "Герб":"Arms",
+  "Настроение":"Mood",
   "Наблюдение":"Observe",
   "Управлять":"Take control",
   "Битва":"Battle",
@@ -220,6 +221,10 @@ export function tr(s: string) {
           .replaceAll("Эпохи мира", "Ages of the world")
           .replaceAll("Грибной лес", "Mushroom forest")
           .replaceAll("Кристальные поля", "Crystal fields")
+          .replace("Стена построена", "Wall completed")
+          .replace("Стена пробита", "Wall breached")
+          .replace("Осада · ", "Siege · ")
+          .replace("Отступление · ", "Retreat · ")
           .replace("Наступает", "Now begins")
           .replace("Новая речь", "New speech")
           .replace("Книги погибли", "Books lost")
