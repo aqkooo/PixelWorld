@@ -259,9 +259,8 @@ export class Game {
     const own = townName(race, hash(i, x, this.w.c.seed), hash(y, i, 17));
     const name = own ? own + (i >= 8 ? " " + (i + 1) : "") :
       (parent === undefined
-        ? ""
-        : ["Сол", "Лун", "Вей"][this.nations[parent].culture]) +
-      ["Эль", "Валь", "Ост", "Рун", "Лин", "Иль", "Мор", "Аль"][
+        ? ["Эль", "Валь", "Ост", "Рун", "Лин", "Иль", "Мор", "Аль"]
+        : ["эль", "валь", "ост", "рун", "лин", "иль", "мор", "аль"].map((k) => ["Сол", "Лун", "Вей"][this.nations[parent].culture] + k))[
         hash(i, x, this.w.c.seed) % 8
       ] +
       ["вик", "дара", "хольм", "град", "мар", "вен"][hash(y, i, 17) % 6] +
