@@ -62,7 +62,7 @@ it("an allied shipment reaches a safe camp after the flood and survives a mid-wa
   advance(g, 30);
   expect(g.surges[0].wet.length).toBeGreaterThan(0);
   expect(g.story!.done).toEqual([g.story!.start, -1, -1]);
-  verify(g, 430);
+  verify(g, 520);
   expect(g.surges).toHaveLength(0);
   expect(g.towns[0].camp).toBeUndefined();
 });

@@ -17,6 +17,7 @@ import { era } from "../sim/registry/eras";
 import { landscape } from "./landscape";
 import { drawTitans } from "./titans"
 import { drawDragons, drawUndead } from "./monsters";
+import { drawPrayer } from "./temples";
 import { drawHazards } from "./disasters";
 import { Game } from "../sim/game";
 import { Camera } from "./camera";
@@ -191,6 +192,13 @@ export function sprites(
   if (layer === 0 && options.detail) optics(ctx,g,c,phase,time,options.night,weather.sky);
   if (layer === 0) air(ctx, g, c, time, weather, options);
   if (forecast) drawForecast(ctx, g, c);
+  if (z >= 1.25 && layer < 4)
+    for (const t of g.towns) {
+      if (!t.prayer || !t.pop) continue;
+      const q = c.worldToScreen(t.x + 0.5, t.y + 0.5);
+      if (q.x > -60 && q.y > -60 && q.x < w + 60 && q.y < h + 160)
+        drawPrayer(ctx, t.prayer.wish, q.x, q.y, z, time);
+    }
   atlasFrame(ctx, c, options.grid);
   names(ctx, g, c, layer, selected, english, options.labels);
   drawWeatherEvents(ctx, g, c, time, options.motion);

@@ -83,7 +83,8 @@ function choose(g: Game, t: Town, age: number) {
   )
     return;
   const count = t.houses.filter(
-    (b) => b.hp > 0 && b.kind >= projectStart,
+    (b) =>
+      b.hp > 0 && b.kind >= projectStart && b.kind < projectStart + projects.length,
   ).length;
   if (count > Math.floor(age / 4)) return;
   for (let k = age; k >= 0; k--) {

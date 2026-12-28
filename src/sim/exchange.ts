@@ -9,6 +9,7 @@ import { heightAt } from "./world/rivers";
 import { has } from "./community";
 import { station } from "./registry/services";
 import { grudge, races } from "./registry/races";
+import { kinship } from "./faith";
 
 export type Link = {
   from: number;
@@ -206,7 +207,8 @@ function choose(g: Game, t: Town, i: number) {
         g.r.next() +
         (trait === 3 ? 0.35 : trait === 4 ? -0.22 : 0) +
         (n.culture === other.culture ? 0.16 : 0) -
-        grudge(n.race, other.race) * 0.55 -
+        grudge(n.race, other.race) * 0.55 +
+        kinship(g, t.nation, near.b.nation) -
         (near.d < 80 ? 0.12 : 0);
       g.relation(
         t.nation,

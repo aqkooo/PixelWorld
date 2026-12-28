@@ -8,6 +8,10 @@ const dictionary: Record<string, string> = {
   "Зомби":"Undead",
   "Чудовища":"Monsters",
   "Герои":"Heroes",
+  "Храм":"Temple",
+  "молится":"prays",
+  "принимает":"accepts",
+  "веру":"the faith",
   "Вера":"Faith",
   "Боец":"Fighter",
   "Защитник":"Defender",
@@ -186,6 +190,18 @@ export function tr(s: string) {
           .replaceAll("Царь-бомба", "Tsar Bomba")
           .replaceAll("Метеоритный дождь", "Meteor shower")
           .replaceAll("Каменный дом", "Stone house")
+          .replace("Дракон свил гнездо", "A dragon nests")
+          .replace("Мёртвые поднялись", "The dead have risen")
+          .replace(" летит к ", " flies to ")
+          .replace("Уверовали", "Fervent faith")
+          .replace("Отвернулись от веры", "Lost their faith")
+          .replace("Молитва услышана", "Prayer answered")
+          .replace("Ушёл в легенды", "Passed into legend")
+          .replace("Покой мёртвым", "Rest for the dead")
+          .replace("Кара дракону", "Smite the dragon")
+          .replace("Кара титану", "Smite the titan")
+          .replace("против мёртвых", "against the undead")
+          .replace("против титана", "against a titan")
           .replace("На престоле", "Crowned")
           .replace("Торговый пакт", "Trade pact")
           .replace("Пустой слот", "Empty slot")

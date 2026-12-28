@@ -1,3 +1,4 @@
+import { creeds, temple, wishes } from "../sim/registry/faith";
 import { rank, weapon } from "../sim/heroes";
 import { races } from "../sim/registry/races";
 import { mark } from "./controls";
@@ -102,6 +103,7 @@ export function portrait(p: Citizen, t: TownReport, h = 36) {
   );
 }
 export function building(kind: number, t: TownReport) {
+  if (kind === temple) return l("Храм", "Temple");
   if (kind >= projectStart) return projects[kind - projectStart].name[+english];
   if (kind === 0 && t.age >= 4) return tr("Фонтан");
   const home = dwelling(kind, t.age);
@@ -335,7 +337,11 @@ export function inspector(
         ),
       );
       profile.append(info);
-      if (h.kind >= projectStart)
+      if (h.kind === temple)
+        profile.append(
+          make("small", "", l("Держит веру и верность города. Отсюда просят о помощи.", "Keeps the faith and loyalty of the town. Prayers rise from here.")),
+        );
+      else if (h.kind >= projectStart)
         profile.append(
           make("small", "", projects[h.kind - projectStart].text[+english]),
         );
@@ -381,6 +387,13 @@ export function inspector(
         profile.append(pair(l("Помощь из", "Aid from"), camp.inbound[0].from));
     }
     if (t.pop) profile.append(pair(l("Глава города", "Mayor"), t.mayor));
+    if (t.pop) {
+      profile.append(
+        pair(creeds[t.creed][+english], l("вера ", "faith ") + t.faith + (t.fear ? l(" · страх ", " · fear ") + t.fear : "")),
+      );
+      if (t.prayer !== undefined)
+        profile.append(make("b", "warm", l("Молятся: ", "Praying for: ") + wishes[t.prayer].name[+english].toLowerCase()));
+    }
     if (t.project) {
       const item = projects[t.project.id];
       profile.append(

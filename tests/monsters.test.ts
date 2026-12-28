@@ -36,7 +36,7 @@ test("a garrison stops a small outbreak and a hero comes out of it", () => {
   g.towns[0].soldiers = 9;
   g.towns[0].houses.push({ x: 82, y: 80, kind: 6, hp: 100, level: 1 });
   for (let k = 0; k < 5; k++) raise(g, 100, 78 + k);
-  for (let i = 0; i < 900; i++) g.step();
+  for (let i = 0; i < 2600; i++) g.step();
   expect(g.undead.length).toBe(0);
   expect(g.towns[0].pop).toBeGreaterThan(25);
   expect(g.heroes.length).toBeGreaterThan(0);

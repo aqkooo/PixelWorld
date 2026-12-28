@@ -2,6 +2,8 @@ import { bitmap, Pen, stamp, type Context } from "./pixel";
 import { residences, roundhouse, utilities } from "./city";
 import { dwelling } from "../sim/registry/dwellings";
 import { landmark } from "./landmarks";
+import { shrine } from "./temples";
+import { temple } from "../sim/registry/faith";
 import { folk, folkKinds } from "./folk";
 import { projectStart } from "../sim/registry/projects";
 import type { Town, House } from "../sim/game";
@@ -534,6 +536,7 @@ export function architecture(
   season: number,
   race = 0,
 ) {
+  if (kind === temple) return shrine(race, lit);
   if (kind >= projectStart) return landmark(kind, lit, season);
   // Other peoples keep building their own way until the age of steel towers.
   if (race && age < 9 && folkKinds.has(kind))
@@ -661,7 +664,7 @@ export function building(
   rect(-4, -2, 20, 4, "#14312539");
   stamp(
     ctx,
-    kind >= projectStart
+    kind >= projectStart && kind !== temple
       ? landmark(kind, glow, season, tick)
       : architecture(kind, t.culture, variant, age, glow, season, t.race),
     x,

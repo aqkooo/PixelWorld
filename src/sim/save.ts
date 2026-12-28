@@ -3,6 +3,8 @@ import { races } from "./registry/races";
 import { validAvatar } from "./avatar";
 import { validMonsters } from "./monsters";
 import { validHeroes } from "./heroes";
+import { validFaith } from "./faith";
+import { temple } from "./registry/faith";
 import { validAcademy } from "./discoveries";
 import { validSeries } from "./almanac";
 import { validAnnals } from "./annals";
@@ -24,7 +26,6 @@ import { validCamp } from "./relief";
 import { capacity, fields } from "./entities/people";
 import { jobs, traits } from "./registry/tools";
 import { fauna } from "./registry/fleet";
-import { projects, projectStart } from "./registry/projects";
 import { validProject } from "./projects";
 export function save(g: Game) {
   const { w, p, r, ...data } = g;
@@ -242,6 +243,7 @@ export function restore(json: string) {
     if (!validHeroes(d.data.heroes, d.nextSerial, count)) invalid();
     g.heroes = d.data.heroes;
   }
+  if (!validFaith(g)) invalid();
   for (const a of [...g.towns, ...g.nations])
     if (a.race !== undefined && !races[a.race]) invalid();
   if (d.data.fronts !== undefined) {
@@ -493,7 +495,7 @@ export function restore(json: string) {
           !w.inside(b.x, b.y) ||
           !Number.isInteger(b.kind) ||
           b.kind < 0 ||
-          b.kind >= projectStart + projects.length ||
+          b.kind > temple ||
           !Number.isFinite(b.hp) ||
           ![1, 2, 3].includes(b.level),
       )

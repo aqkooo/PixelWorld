@@ -17,6 +17,8 @@ import { sites } from "./registry/projects";
 import { reservedStone, support } from "./projects";
 import { darkness } from "./solar";
 import { races } from "./registry/races";
+import { faithOf } from "./faith";
+import { temple } from "./registry/faith";
 import { climate } from "./climate";
 export function develop(g: Game, t: Town) {
   const n = g.nations[t.nation],
@@ -161,6 +163,7 @@ export function develop(g: Game, t: Town) {
     (has(t, sites.aqueduct) ? 8 : 0) +
     (age >= 9 && e.power ? 22 : 0) +
     (care ? 20 : 0) +
+    (faithOf(n) >= 60 && has(t, temple) ? 10 : 0) +
     e.ai * 18 + e.signal * 8 * tech("telehealth");
   e.health = Math.min(100, e.health);
   if (g.turn % 100 === 0) {

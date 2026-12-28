@@ -36,6 +36,7 @@ import { People, adultAge } from "./entities/people";
 import { grudge, races, settlers, townName } from "./registry/races";
 import { type Avatar, embody } from "./avatar";
 import { type Dragon, type Undead, hatch, monsters, raise, smite, turn } from "./monsters";
+import { type Prayer, preach, witness, worship } from "./faith";
 import { type Hero, champions, glory, heroes } from "./heroes";
 import {
   fightFires,
@@ -71,11 +72,16 @@ export type Nation = {
   satellite: boolean;
   gold: number;
   star: boolean;
+  faith?: number;
+  fear?: number;
+  creed?: number;
+  omen?: number;
 };
 export type Town = Point & {
   camp?: Camp;
   project?: Project;
   nextProject?: number;
+  prayer?: Prayer;
   race?: number;
   name: string;
   nation: number;
@@ -297,6 +303,7 @@ export class Game {
       q = { x, y },
       id = materials.findIndex((m) => m.name === tool);
     if (!w.inside(x, y)) return;
+    witness(this, tool, x, y, r);
     if (tool === "Кара" || tool === "Молния") smite(this, x, y, r, 100);
     if (tool === "Благословение") smite(this, x, y, r, 0, true);
     if (invoke(this,tool,x,y,r)) return;
@@ -880,6 +887,7 @@ export class Game {
       }
     }
     if (this.turn % 100 === 0) publicWorks(this, t, level);
+    worship(this, t, i, level);
     if (has(t, sites.quarry)) s[2] += 2;
     if (s[0] < t.pop * 2 && has(t, sites.smokehouse) && this.laws.foodChain) {
       let hunters = 0;
@@ -1135,6 +1143,7 @@ export class Game {
         }
       } else {
         deliver(this, a);
+        preach(this, t.nation, b.nation);
       }
       return false;
     });

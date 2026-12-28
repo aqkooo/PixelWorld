@@ -6,6 +6,8 @@ import { projectStatus } from "./projects";
 import { campLife } from "./relief";
 import { arrival } from "./exchange";
 import { heroReport } from "./heroes";
+import { creedOf, faithOf, fearOf } from "./faith";
+import { temple } from "./registry/faith";
 
 export const yearLength = 160;
 export const maxSamples = 120;
@@ -144,8 +146,12 @@ export function townReport(g: Game, id: number) {
     culture: t.culture,
     race: t.race ?? 0,
     gold: n.gold,
+    faith: faithOf(n),
+    fear: fearOf(n),
+    creed: creedOf(g, t.nation),
+    prayer: t.prayer?.wish,
     services: t.houses
-      .filter((b) => b.hp > 0 && b.kind >= 11)
+      .filter((b) => b.hp > 0 && b.kind >= 11 && b.kind !== temple)
       .map((b) => b.kind),
     mayor: t.pop ? g.p.name(t.mayor) : "",
     ruler: t.pop ? g.p.name(n.king) : "",
