@@ -82,7 +82,7 @@
   color: var(--gold);
 }
 #goals {
-  width: min(530px, 94vw);
+  width: min(530px, calc(94vw / var(--ui)));
 }
 #goalTitle {
   display: flex;
@@ -223,7 +223,7 @@
   #story:has(#goalButton:not([hidden])) {
     display: flex;
     top: 62px;
-    max-width: 39vw;
+    max-width: calc(39vw / var(--ui));
   }
   #story #goalButton {
     min-height: 30px;

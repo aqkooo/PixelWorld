@@ -278,7 +278,7 @@ header > * {
   align-items: flex-start;
   gap: 9px;
   z-index: 1;
-  max-width: min(310px, 36vw);
+  max-width: min(310px, calc(36vw / var(--ui)));
 }
 #story button {
   display: flex;
@@ -300,7 +300,7 @@ header > * {
 #history {
   font-size: 12px !important;
   color: #dfe1d9;
-  max-width: min(290px, 34vw);
+  max-width: min(290px, calc(34vw / var(--ui)));
 }
 #timeline {
   color: #ffdb8e;
@@ -403,7 +403,7 @@ aside {
   right: var(--gap);
   padding: 14px;
   width: 298px;
-  max-height: calc(100dvh - 320px);
+  max-height: calc(calc(100dvh / var(--ui)) - 320px);
   overflow: auto;
   z-index: 4;
 }
@@ -462,7 +462,7 @@ output {
   transform: translateX(-50%);
   padding: 11px 18px;
   z-index: 9;
-  max-width: min(480px, 92vw);
+  max-width: min(480px, calc(92vw / var(--ui)));
   font-weight: 650;
   border: 2px solid var(--gold);
   background: var(--night);
@@ -474,9 +474,9 @@ body.clean :is(header, aside, footer, #card, #story, output) {
   display: none;
 }
 dialog {
-  width: min(470px, 94vw);
+  width: min(470px, calc(94vw / var(--ui)));
   max-width: none;
-  max-height: 92dvh;
+  max-height: calc(92dvh / var(--ui));
   overflow: auto;
   padding: 21px;
   scrollbar-color: #939785 #2d2f25;
@@ -547,7 +547,7 @@ dialog button {
   margin: 0 3px 5px 0;
 }
 #world {
-  width: min(760px, 95vw);
+  width: min(760px, calc(95vw / var(--ui)));
 }
 #worldBody {
   display: grid;
@@ -619,7 +619,7 @@ dialog button {
   display: inline;
 }
 #ages {
-  width: min(640px, 94vw);
+  width: min(640px, calc(94vw / var(--ui)));
 }
 #realmControls select {
   flex: 1;
@@ -647,7 +647,7 @@ progress {
   scrollbar-color: #909480 #2b2e23;
 }
 #road {
-  max-height: 43dvh;
+  max-height: calc(43dvh / var(--ui));
   margin-top: 12px;
 }
 .academy:not([hidden]), .paths {display:flex; gap:6px; margin-top:7px; flex-wrap:wrap}
@@ -682,7 +682,7 @@ progress {
   margin-top: 3px;
 }
 #journalEntries {
-  max-height: 58dvh;
+  max-height: calc(58dvh / var(--ui));
   margin: 14px 0 0;
   display: grid;
   gap: 6px;
@@ -693,7 +693,7 @@ progress {
   justify-content: flex-start;
 }
 .switches {
-  max-height: 60dvh;
+  max-height: calc(60dvh / var(--ui));
 }
 .switches label {
   display: flex;
@@ -828,10 +828,10 @@ progress {
   }
   #card {
     top: 85px;
-    max-height: calc(100dvh - 300px);
+    max-height: calc(calc(100dvh / var(--ui)) - 300px);
   }
   #story {
-    max-width: 36vw;
+    max-width: calc(36vw / var(--ui));
   }
 }
 @media (max-width: 720px) {
@@ -872,7 +872,7 @@ progress {
   }
   #story {
     top: 125px;
-    max-width: 52vw;
+    max-width: calc(52vw / var(--ui));
   }
   #story button {
     font-size: 11px;
@@ -919,8 +919,8 @@ progress {
   }
   #card {
     top: 123px;
-    max-height: calc(100dvh - 335px);
-    width: min(289px, 89vw);
+    max-height: calc(calc(100dvh / var(--ui)) - 335px);
+    width: min(289px, calc(89vw / var(--ui)));
   }
   #card .title {
     margin-bottom: 3px;
@@ -1055,15 +1055,15 @@ progress {
     top: 58px;
     right: 9px;
     width: 235px;
-    max-height: calc(100dvh - 75px);
+    max-height: calc(calc(100dvh / var(--ui)) - 75px);
   }
   dialog {
-    max-height: 95dvh;
+    max-height: calc(95dvh / var(--ui));
     padding: 14px;
   }
   .switches,
   #road {
-    max-height: 48dvh;
+    max-height: calc(48dvh / var(--ui));
   }
   output {
     top: 55px;
@@ -1149,7 +1149,7 @@ progress {
     gap: 2px;
   }
   #story {
-    max-width: 45vw;
+    max-width: calc(45vw / var(--ui));
   }
 }
 @media (max-width: 720px) and (orientation: landscape) and (max-height: 590px) {

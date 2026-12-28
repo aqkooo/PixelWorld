@@ -7,7 +7,7 @@
   border-color: #ffe8af;
 }
 #forecast {
-  width: min(530px, 94vw);
+  width: min(530px, calc(94vw / var(--ui)));
 }
 #forecast p {
   font-size: 13px;

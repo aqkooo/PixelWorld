@@ -154,6 +154,20 @@ const clean = (active: boolean) => {
   send("leave");
   if (!active) showArrows();
 };
+let observing = false;
+const observe = (active: boolean) => {
+  if (observing === active) return;
+  if (active && !el("card").hidden) el("card").hidden = true;
+  observing = active;
+  send("observe", { active });
+  clean(active);
+  document.body.classList.toggle("watching", active);
+  el("watchBar").hidden = !active;
+  el("watchCaption").textContent = local("Наблюдение", "Observing");
+  if (active) el("restoreHUD").hidden = el("cleanShot").hidden = true;
+};
+el("watchBar").prepend(icon("Наблюдение", 32));
+el("watchStop").onclick = () => observe(false);
 el("photo").onclick = () => {
   dialog("settings").close();
   clean(true);
@@ -291,6 +305,7 @@ function group(k: keyof typeof tools) {
     const box = bank();
     for (const [name, click] of [
       ["Атлас", () => reports.open()],
+      ["Наблюдение", () => observe(true)],
       ["Дипломатия", pacts.open],
       ["Эпохи", () => el("timeline").click()],
       ["Летопись", () => el("history").click()],
@@ -510,6 +525,8 @@ worker.onmessage = async ({ data: d }) => {
     return;
   }
   if (d.avatar !== undefined) self.update(d.avatar);
+  if (d.scene && observing)
+    el("watchCaption").textContent = d.scene.event ? eventText(d.scene.event) : tr(d.scene.name);
   if(d.siege){
     const {available,watching,total,subject:a}=d.siege;
     el("siegeBar").hidden=!available;
@@ -568,6 +585,7 @@ worker.onmessage = async ({ data: d }) => {
     note(d.error);
   }
   if (d.reset) {
+    observe(false);
     config = d.reset;
     el("card").hidden = true;
     goals(d.story, true);
@@ -679,6 +697,7 @@ worker.onmessage = async ({ data: d }) => {
 };
 onBack([
   () => self.active && (self.leave(), true),
+  () => observing && (observe(false), true),
   () => document.body.classList.contains("clean") && (clean(false), true),
   () => !el("card").hidden && (el("close").click(), true),
   () => tool !== "Инспектор" && ((tool = "Инспектор"), group("Обзор"), true),
@@ -691,6 +710,7 @@ screen.onpointerleave = () => send("leave");
 screen.oncontextmenu = (e) => e.preventDefault();
 screen.onwheel = (e) => {
   e.preventDefault();
+  observe(false);
   send("zoom", {
     x: e.clientX,
     y: e.clientY,
@@ -698,12 +718,18 @@ screen.onwheel = (e) => {
   });
 };
 let pendingTouch: XY | undefined;
+// Speed of the drag in pixels per millisecond, smoothed over a few moves.
+let drag = { x: 0, y: 0, at: 0 };
 const looking = new Set<string>(tools.Обзор);
 let walked = 0;
 screen.onpointerdown = (e) => {
   screen.setPointerCapture(e.pointerId);
+  // The first touch gives the map back and drags it, it never paints.
+  const taken = observing;
+  observe(false);
   const q = { x: e.clientX, y: e.clientY };
   touches.set(e.pointerId, q);
+  drag = { x: 0, y: 0, at: e.timeStamp };
   if (self.active) {
     pan = false;
     pendingTouch = undefined;
@@ -712,8 +738,9 @@ screen.onpointerdown = (e) => {
   }
   pan =
     touches.size > 1 || tool === "Рука" || e.button !== 0 || keys.has("Space");
+  if (taken) pan = true;
   pendingTouch = undefined;
-  if (e.pointerType === "touch" && tool === "Инспектор" && touches.size === 1)
+  if (!taken && e.pointerType === "touch" && tool === "Инспектор" && touches.size === 1)
     pan = false;
   if (document.body.classList.contains("clean")) pan = true;
   if (!pan && e.pointerType === "touch") {
@@ -758,10 +785,21 @@ screen.onpointermove = (e) => {
         Math.max(1, Math.hypot(x - a.x, y - a.y)) /
         Math.max(1, Math.hypot(old.x - a.x, old.y - a.y)),
     });
-  } else if (pan) send("pan", { x: x - old.x, y: y - old.y });
+  } else if (pan) {
+    send("pan", { x: x - old.x, y: y - old.y });
+    const gap = Math.max(1, e.timeStamp - drag.at);
+    const fresh = Math.min(1, gap / 45);
+    drag = {
+      x: drag.x * (1 - fresh) + ((x - old.x) / gap) * fresh,
+      y: drag.y * (1 - fresh) + ((y - old.y) / gap) * fresh,
+      at: e.timeStamp,
+    };
+  }
   else if (tool !== "Инспектор") send("paint", { x, y, old });
 };
 screen.onpointercancel = screen.onpointerup = (e) => {
+  if (pan && touches.size === 1 && e.type === "pointerup" && e.timeStamp - drag.at < 60)
+    send("glide", { x: drag.x, y: drag.y });
   if (pendingTouch && e.type === "pointerup") send("paint", pendingTouch);
   pendingTouch = undefined;
   touches.delete(e.pointerId);
@@ -790,7 +828,16 @@ window.onkeydown = (e) => {
       return;
     }
   }
+  if (observing && !["KeyK", "KeyP", "Period"].includes(e.code)) {
+    e.preventDefault();
+    observe(false);
+    if (["Escape", "KeyO", "KeyH"].includes(e.code)) return;
+  }
   if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (e.code === "KeyO" && !self.active) {
+      observe(true);
+      return;
+    }
     if (e.code === "KeyJ" && !el("siegeBar").hidden) watch.click();
     if (e.code === "KeyT" && !nextTitan.hidden) nextTitan.click();
     if (e.code === "KeyK") {

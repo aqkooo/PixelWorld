@@ -1,6 +1,7 @@
 /* Stone HUD. One flat olive surface, dark slots and a single red accent.
    Every frame is built from 2 px steps, so it sits on the icon grid. */
 :root {
+  --ui: 1;
   --stone: #4b4e41;
   --stone-light: #696d5a;
   --stone-dark: #33362c;
@@ -11,8 +12,13 @@
   --tabs: 34px;
   --size: 44px;
 }
+/* The player can enlarge every panel. The map itself keeps its own zoom. */
+body > :not(main) {
+  zoom: var(--ui);
+}
 canvas.mark,
 canvas.art,
+canvas.arms,
 canvas.portrait {
   image-rendering: pixelated;
   flex: none;
@@ -143,7 +149,7 @@ body #primary button {
   background: #39423f;
 }
 #history {
-  max-width: min(300px, 32vw);
+  max-width: min(300px, calc(32vw / var(--ui)));
 }
 #zoom {
   gap: 7px;
@@ -177,7 +183,7 @@ aside {
   padding: 2px;
 }
 #card {
-  max-height: calc(100dvh - var(--dock) - 156px);
+  max-height: calc(calc(100dvh / var(--ui)) - var(--dock) - 156px);
 }
 
 /* Bottom bar */
@@ -384,7 +390,7 @@ body :is(#quick button, #shape) {
   bottom: calc(100% + 10px);
   translate: -50%;
   width: max-content;
-  max-width: min(420px, 92vw);
+  max-width: min(420px, calc(92vw / var(--ui)));
   padding: 8px 12px;
   pointer-events: none;
   font-size: 13px;
@@ -408,7 +414,7 @@ body :is(#quick button, #shape) {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  max-width: min(215px, 46vw);
+  max-width: min(215px, calc(46vw / var(--ui)));
 }
 #story #siegeBar button {
   justify-content: center;
@@ -495,7 +501,7 @@ body :is(#quick button, #shape) {
     min-height: 46px;
   }
   #card {
-    max-height: calc(100dvh - var(--dock) - 215px);
+    max-height: calc(calc(100dvh / var(--ui)) - var(--dock) - 215px);
   }
   #story .art {
     --icon: 32px !important;
@@ -533,9 +539,79 @@ body :is(#quick button, #shape) {
   }
 }
 
+#settings > .job-choice {
+  margin-bottom: 9px;
+}
+
+/* Arms of a realm */
+#heraldry {
+  width: min(430px, calc(94vw / var(--ui)));
+}
+.arms-view {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 12px;
+}
+.arms-view canvas {
+  width: 48px;
+  height: 52px;
+}
+.arms-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.arms-grid[hidden] {
+  display: none;
+}
+body .arms-grid button {
+  height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.arms-grid canvas {
+  width: 36px;
+  height: 39px;
+}
+.arms-grid i {
+  width: 24px;
+  height: 24px;
+  box-shadow: 0 0 0 2px #15171a;
+}
+
+/* The world shows itself */
+#watchBar {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(620px, calc(100vw / var(--ui) - 16px));
+  padding: 8px 10px;
+  z-index: 5;
+}
+#watchBar[hidden] {
+  display: none;
+}
+#watchCaption {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+#watchBar button {
+  flex: none;
+  min-height: 38px;
+}
+
 /* Saves */
 #files {
-  width: min(560px, 95vw);
+  width: min(560px, calc(95vw / var(--ui)));
 }
 #slots {
   display: grid;
@@ -569,7 +645,7 @@ body :is(#quick button, #shape) {
   align-items: center;
   gap: 12px;
   width: max-content;
-  max-width: calc(100vw - 18px);
+  max-width: calc(calc(100vw / var(--ui)) - 18px);
   padding: 8px 10px;
   font-size: 13px;
 }
@@ -607,7 +683,7 @@ body.clean #resume {
     top: 62px;
     left: 6px;
     translate: none;
-    max-width: calc(100vw - 164px);
+    max-width: calc(calc(100vw / var(--ui)) - 164px);
   }
 }
 
@@ -623,7 +699,7 @@ body.living :is(footer, #card, #activeTool) {
   display: flex;
   align-items: stretch;
   gap: 8px;
-  width: min(620px, calc(100vw - 16px));
+  width: min(620px, calc(calc(100vw / var(--ui)) - 16px));
   padding: 8px;
   z-index: 5;
 }

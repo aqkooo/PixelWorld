@@ -90,7 +90,7 @@
       <div id="profile"></div>
       <div id="actions">
         <button id="star">☆</button><button id="rename">Имя</button
-        ><button id="follow">Следить</button>
+        ><button id="arms">Герб</button><button id="follow">Следить</button>
       </div>
       <div id="cardLinks">
         <button id="focusTown">Показать поселение</button
@@ -128,6 +128,19 @@
         </div>
       </form>
     </dialog>
+    <dialog id="heraldry" aria-labelledby="armsHeading">
+      <div class="title">
+        <h2 id="armsHeading">Герб державы</h2>
+        <button data-close>×</button>
+      </div>
+      <div class="arms-view">
+        <canvas id="armsView" class="arms" width="12" height="13"></canvas>
+        <strong id="armsName"></strong>
+      </div>
+      <div id="armsEmblems" class="arms-grid" role="group" aria-label="Знак"></div>
+      <div id="armsPaints" class="arms-grid" role="group" aria-label="Цвет"></div>
+      <p id="armsNote" hidden></p>
+    </dialog>
     <footer>
       <div id="tip" class="panel" hidden><strong></strong><span></span></div>
       <div id="rail">
@@ -152,6 +165,10 @@
     </footer>
     <div id="resume" class="panel" role="region" aria-label="Автосохранение" hidden></div>
     <button hidden id="restoreHUD" aria-label="Вернуть интерфейс">◈</button>
+    <div id="watchBar" class="panel" hidden>
+      <span id="watchCaption" aria-live="polite"></span>
+      <button id="watchStop" class="highlight">Управлять</button>
+    </div>
     <button id="cleanShot" class="panel" hidden>PNG · K</button>
     <dialog id="toolbox" aria-labelledby="toolTitle">
       <div class="title">

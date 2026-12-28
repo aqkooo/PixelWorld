@@ -1,6 +1,14 @@
 import { latin } from "../sim/latin";
 const dictionary: Record<string, string> = {
   Титаны:"Titans",
+  "Герб":"Arms",
+  "Наблюдение":"Observe",
+  "Управлять":"Take control",
+  "Битва":"Battle",
+  "Стихия":"Disaster",
+  "Герб державы":"Arms of the realm",
+  "Знак":"Emblem",
+  "Цвет":"Colour",
   "Предел титанов: 12":"Titan limit: 12",
   "Горнило":"Furnace",
   "Вселение":"Inhabit",

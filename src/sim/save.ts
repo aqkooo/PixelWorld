@@ -1,3 +1,4 @@
+import { emblems } from "./registry/heraldry";
 import { flight } from "./titans";
 import { races } from "./registry/races";
 import { validAvatar } from "./avatar";
@@ -590,6 +591,7 @@ export function restore(json: string) {
     if (
       typeof n.name !== "string" ||
       typeof n.color !== "string" ||
+      (n.emblem !== undefined && !emblems[n.emblem]) ||
       !person(n.king) ||
       ![0, 1, 2].includes(n.culture) ||
       !Number.isSafeInteger(n.gold) ||

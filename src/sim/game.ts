@@ -70,6 +70,8 @@ export type Nation = {
   name: string;
   race?: number;
   color: string;
+  // Index of the arms. Realms without a choice of the player show a default.
+  emblem?: number;
   king: number;
   culture: number;
   knowledge: number;
@@ -1065,6 +1067,7 @@ export class Game {
         star: false,
         king: t.mayor,
       });
+      delete this.nations[t.nation].emblem;
       t.loyalty = 100;
       this.electIfNeeded(former);
       this.log(t, 2, "Восстание · " + t.name);

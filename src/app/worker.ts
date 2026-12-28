@@ -1,4 +1,5 @@
 import { settlers } from "../sim/registry/races";
+import { Director, Inertia, type Scene } from "./director";
 import { SiegeCamera } from "../render/siegeCamera";
 import { research } from "../sim/discoveries";
 import {
@@ -18,6 +19,8 @@ import { genes } from "../sim/registry/genes";
 import { defaultView, observe } from "../render/atmosphere";
 import { darkness, solarTime } from "../sim/solar";
 import { townAt } from "../render/labels";
+import { accessible, hue, setAccessible } from "../render/heraldry";
+import { emblems, paints } from "../sim/registry/heraldry";
 import { inspectAt, pickResident } from "./inspect";
 import { campLocation, sendRelief, selectSite, campLife } from "../sim/relief";
 import { active, threats, exposure, threatened } from "../sim/forecast";
@@ -85,6 +88,9 @@ import { water } from "../sim/registry/materials";
 import { Rewind } from "./rewind";
 const edits = new Rewind();
 const siege = new SiegeCamera();
+const director = new Director(),
+  inertia = new Inertia();
+let lastScene = "";
 let lastSiege = "";
 let photo = false;
 function capturePhoto() {
@@ -115,6 +121,13 @@ function capturePhoto() {
   }
 }
 const send = (data: object) => self.postMessage(data);
+// Reports leave the simulation with the colours the player sees on the map.
+const dressed = <T extends { nation: number; color: string }>(t: T): T =>
+  accessible() ? { ...t, color: hue(g, t.nation) } : t;
+const chronicle = () => {
+  const all = almanac(g);
+  return { ...all, towns: all.towns.map(dressed) };
+};
 let lastMap = -1,
   lastBounds = "",
   lastMapTime = -1000,
@@ -167,6 +180,8 @@ function snapshot(label = tool, apply?: () => boolean) {
 }
 function reset(config: WorldConfig, existing?: Game, keepHistory = false) {
   if (siege.active) siege.stop(c);
+  director.stop();
+  inertia.stop();
   lifted.clear();
   lastSiege = "";
   alarms = -1;
@@ -209,7 +224,8 @@ function startCamera() {
 }
 function inspect() {
   if (!spot) return;
-  return inspectAt(g, spot, selected, person, following, english);
+  const card = inspectAt(g, spot, selected, person, following, english);
+  return card.place ? { ...card, place: dressed(card.place) } : card;
 }
 function focusTown(id: number, site?: number) {
   const t = g.towns[id];
@@ -516,11 +532,43 @@ self.onmessage = ({ data: d }) => {
   touched = true;
   try {
     if(siege.active && ["pan","zoom","fit","focusRisk","town","cycle","person","centre","jump","follow","paint"].includes(d.action)) siege.stop(c);
+    if (!["set", "clean", "leave", "cursor", "glide", "view", "size", "save", "photo", "observe"].includes(d.action)) {
+      inertia.stop();
+      director.stop();
+    }
     switch (d.action) {
       case "siege":
         following=false;
         zoom=1;
         siege.toggle(c);
+        break;
+      case "observe": {
+        if (!d.active) {
+          director.stop();
+          break;
+        }
+        if (siege.active) siege.stop(c);
+        const i = person,
+          id = serial,
+          t = g.towns[selected];
+        let pin: Scene | undefined;
+        if (i >= 0 && g.p.hp[i])
+          pin = {
+            x: g.p.x[i],
+            y: g.p.y[i],
+            zoom: 15,
+            name: g.p.name(i),
+            at: () => (g.p.hp[i] && g.p.serial[i] === id ? { x: g.p.x[i], y: g.p.y[i] } : undefined),
+          };
+        else if (t?.pop) pin = { x: t.x, y: t.y, zoom: 11, name: t.name, at: () => (t.pop ? t : undefined) };
+        following = false;
+        zoom = 1;
+        lastScene = "";
+        director.start(g, performance.now(), pin);
+        break;
+      }
+      case "glide":
+        if (view.motion && !g.avatar) inertia.throw(d.x, d.y);
         break;
       case "nextTitan":
         siege.cycle(g);
@@ -528,6 +576,7 @@ self.onmessage = ({ data: d }) => {
       case "init": {
         english = d.english;
         Object.assign(view, d.view);
+        setAccessible(view.palette);
         base = d.base;
         ctx = d.overlay.getContext("2d");
         const gl = base.getContext("webgl2", {
@@ -612,6 +661,7 @@ self.onmessage = ({ data: d }) => {
       }
       case "view":
         Object.assign(view, d.view);
+        setAccessible(view.palette);
         break;
       case "clean":
         cleanView = d.active;
@@ -788,7 +838,7 @@ self.onmessage = ({ data: d }) => {
           return result === "ready";
         });
         send({
-          almanac: almanac(g),
+          almanac: chronicle(),
           selectedTown: d.town,
           card: inspect(),
           projectNotice:
@@ -808,7 +858,7 @@ self.onmessage = ({ data: d }) => {
           break;
         }
         send({
-          almanac: almanac(g),
+          almanac: chronicle(),
           selectedTown: d.town,
           card: inspect(),
           projectNotice: sent
@@ -820,10 +870,14 @@ self.onmessage = ({ data: d }) => {
         break;
       }
       case "almanac":
-        send({ almanac: almanac(g), selectedTown: d.town ?? selected });
+        send({ almanac: chronicle(), selectedTown: d.town ?? selected });
         break;
       case "annals":
-        send({ annals: annals(g), terrain: overview(g.w) });
+        {
+          const past = annals(g);
+          past.realms = past.realms.map((n, i) => ({ ...n, color: hue(g, i) }));
+          send({ annals: past, terrain: overview(g.w) });
+        }
         break;
       case "roster":
         if (g.towns[d.town]?.pop) send({ roster: roster(g, d.town) });
@@ -853,7 +907,7 @@ self.onmessage = ({ data: d }) => {
           snapshot("Избранное");
           g.p.stars = g.p.stars.filter((j) => j !== i);
         }
-        send({ almanac: almanac(g), selectedTown: selected, card: inspect() });
+        send({ almanac: chronicle(), selectedTown: selected, card: inspect() });
         break;
       }
       case "age":
@@ -929,6 +983,21 @@ self.onmessage = ({ data: d }) => {
         following = !following;
         send({ card: inspect() });
         break;
+      case "arms": {
+        const id = g.towns[d.town]?.nation,
+          n = g.nations[id];
+        if (!n || selected !== d.town) break;
+        if (emblems[d.emblem] && n.emblem !== d.emblem) {
+          snapshot("Инспектор");
+          n.emblem = d.emblem;
+        }
+        if (paints[d.paint] && n.color !== paints[d.paint]) {
+          snapshot("Инспектор");
+          n.color = paints[d.paint];
+        }
+        send({ card: inspect() });
+        break;
+      }
       case "rename":
       case "star": {
         if (
@@ -1007,7 +1076,7 @@ function frame(now: number) {
     requestAnimationFrame(frame);
     return;
   }
-  still = speed || touched || zoom !== 1 || photo || siege.active ? 0 : still + 1;
+  still = speed || touched || zoom !== 1 || photo || siege.active || director.active || inertia.moving ? 0 : still + 1;
   touched = false;
   if (still > 20 && still % 8) {
     last = now;
@@ -1051,6 +1120,16 @@ function frame(now: number) {
     const f = !view.motion || Math.abs(zoom - 1) < 0.01 ? zoom : zoom ** 0.32;
     c.zoom(mx, my, f);
     zoom /= f;
+  }
+  inertia.update(c, ms);
+  if (director.active) {
+    const scene = director.update(g, c, ms, now, view.motion);
+    const caption = scene ? { event: scene.event, name: scene.name } : null;
+    const id = JSON.stringify(caption);
+    if (id !== lastScene) {
+      lastScene = id;
+      send({ scene: caption });
+    }
   }
   const subject=siege.update(g,c,ms,view.motion);
   const watching=siege.active;
@@ -1118,7 +1197,7 @@ function frame(now: number) {
       ties: g.ties,
       markers: g.towns
         .filter((t) => t.pop > 0)
-        .map((t) => [t.x, t.y, g.nations[t.nation].color]),
+        .map((t) => [t.x, t.y, hue(g, t.nation)]),
       weather: observe(g, c),
       night: view.night && darkness(g.w.c, g.tick, c.x, c.y) >= 0.5,
       sundial:

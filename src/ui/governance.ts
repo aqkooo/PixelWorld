@@ -4,6 +4,7 @@ import { defaultView, type ViewOptions } from "../render/atmosphere";
 import { ages } from "../sim/registry/ages";
 import { english, tr, local } from "./language";
 import { icon } from "./icons";
+import { applyScale, picker, profiles, scales } from "./comfort";
 
 const el = (id: string) => document.getElementById(id)!;
 type Send = (action: string, data?: object) => void;
@@ -37,9 +38,24 @@ export function preferences(send: Send) {
   const view = { ...defaultView };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches)
     view.motion = false;
-  const fields: [keyof ViewOptions, string, string][] = [
+  type Switch = Exclude<keyof ViewOptions, "scale">;
+  const fields: [Switch, string, string, string?, string?][] = [
     ["detail", "Детальные текстуры", "Detailed textures"],
     ["motion", "Движение и эффекты", "Motion and effects"],
+    [
+      "flashes",
+      "Вспышки",
+      "Flashes",
+      "Молнии и взрывы на весь экран. Без них удар видно тонкой линией",
+      "Full-screen lightning and blasts. When off, a strike is a thin line",
+    ],
+    [
+      "palette",
+      "Палитра для дальтоников",
+      "Colour-blind palette",
+      "Восемь хорошо различимых цветов и своя штриховка у каждой державы",
+      "Eight distinct colours and a hatching of its own for every realm",
+    ],
     ["night", "День и ночь", "Day and night"],
     ["clouds", "Облака и осадки", "Clouds and precipitation"],
     ["labels", "Названия городов", "Town labels"],
@@ -50,27 +66,62 @@ export function preferences(send: Send) {
       "Pause when starting a disaster",
     ],
   ];
+  let wanted = 1;
   // A player can block browser storage without losing access to the game.
   try {
     const values = JSON.parse(localStorage.getItem("pixelworld.view") ?? "{}");
     for (const [key] of fields)
       if (typeof values?.[key] === "boolean") view[key] = values[key];
+    if (scales.includes(values?.scale)) wanted = values.scale;
   } catch {}
-  for (const [key, ru, en] of fields) {
-    const input = toggle(
-      "viewOptions",
-      "view-" + key,
-      local(ru, en),
-      "",
-      (value) => {
-        view[key] = value;
-        send("view", { view });
-        try {
-          localStorage.setItem("pixelworld.view", JSON.stringify(view));
-        } catch {}
-      },
-    );
+  view.scale = applyScale(wanted);
+  const apply = () => {
+    view.scale = applyScale(wanted);
+    send("view", { view });
+    try {
+      localStorage.setItem("pixelworld.view", JSON.stringify({ ...view, scale: wanted }));
+    } catch {}
+  };
+  addEventListener("resize", () => {
+    const now = applyScale(wanted);
+    if (now === view.scale) return;
+    view.scale = now;
+    send("view", { view });
+  });
+  const boxes = new Map<Switch, HTMLInputElement>();
+  const matching = () =>
+    profiles.findIndex((p) => p.detail === view.detail && p.motion === view.motion && p.clouds === view.clouds);
+  const size = picker(
+    local("Размер интерфейса", "Interface size"),
+    scales.map((s) => Math.round(s * 100) + "%"),
+    scales.indexOf(wanted),
+    (i) => {
+      wanted = scales[i];
+      apply();
+    },
+  );
+  size.row.title = local("На узком экране размер ограничен, чтобы кнопки помещались", "Limited on narrow screens so that every button fits");
+  const quality = picker(
+    local("Графика", "Graphics"),
+    [...profiles.map((p) => local(p.name[0], p.name[1])), local("Своя", "Custom")],
+    matching() < 0 ? profiles.length : matching(),
+    (i) => {
+      const p = profiles[i];
+      if (p) Object.assign(view, { detail: p.detail, motion: p.motion, clouds: p.clouds });
+      for (const [key, box] of boxes) box.checked = view[key];
+      quality.select.selectedIndex = matching() < 0 ? profiles.length : matching();
+      apply();
+    },
+  );
+  el("viewOptions").before(size.row, quality.row);
+  for (const [key, ru, en, hru, hen] of fields) {
+    const input = toggle("viewOptions", "view-" + key, local(ru, en), hru ? local(hru, hen!) : "", (value) => {
+      view[key] = value;
+      quality.select.selectedIndex = matching() < 0 ? profiles.length : matching();
+      apply();
+    });
     input.checked = view[key];
+    boxes.set(key, input);
   }
   const switches = new Map<string, HTMLInputElement>();
   for (const [key, ru, en, hru, hen] of rules) {
@@ -127,8 +178,8 @@ export function preferences(send: Send) {
     [
       "Управление",
       "Controls",
-      "P ставит мир на паузу. На паузе доступен один шаг. H скрывает и возвращает интерфейс. Home показывает всю карту. Esc возвращает инспектор. Строку кистей можно прокручивать колесом.",
-      "P pauses time and unlocks single steps. H hides or restores the controls. Home fits the world. Esc returns to Inspect. Scroll the brush row with the mouse wheel.",
+      "P ставит мир на паузу. На паузе доступен один шаг. O включает наблюдение, камера сама показывает события. H скрывает и возвращает интерфейс. Home показывает всю карту. Esc возвращает инспектор. Строку кистей можно прокручивать колесом.",
+      "P pauses time and unlocks single steps. O lets the camera show the world by itself. H hides or restores the controls. Home fits the world. Esc returns to Inspect. Scroll the brush row with the mouse wheel.",
     ],
     [
       "Страховка",

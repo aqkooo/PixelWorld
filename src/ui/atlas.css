@@ -216,8 +216,8 @@
 }
 #almanac {
   padding: 18px 18px 12px;
-  width: min(680px, 95vw);
-  height: min(705px, 92dvh);
+  width: min(680px, calc(95vw / var(--ui)));
+  height: min(705px, calc(92dvh / var(--ui)));
   overflow: hidden;
 }
 #almanac[open] {
@@ -459,9 +459,9 @@ button.metric {
 @media (max-width: 610px) {
   #almanac {
     padding: 13px;
-    width: 96vw;
-    height: 94dvh;
-    max-height: 94dvh;
+    width: calc(96vw / var(--ui));
+    height: calc(94dvh / var(--ui));
+    max-height: calc(94dvh / var(--ui));
   }
   #atlasTabs {
     gap: 3px;
@@ -565,7 +565,7 @@ button.metric {
     right: 10px;
     padding: 8px 12px 10px;
     bottom: calc(11px + env(safe-area-inset-bottom));
-    max-height: calc(100dvh - 146px);
+    max-height: calc(calc(100dvh / var(--ui)) - 146px);
     overscroll-behavior: contain;
   }
   #card .title {
@@ -583,7 +583,7 @@ button.metric {
     padding: 4px 10px;
   }
   #card:not(.expanded) {
-    max-height: 42dvh;
+    max-height: calc(42dvh / var(--ui));
   }
   #card:not(.expanded) #profile:not(:empty) ~ #lines,
   #card:not(.expanded)
@@ -785,7 +785,7 @@ button.metric {
 .annals canvas:not(.mark) {
   display: block;
   max-width: 100%;
-  max-height: min(46dvh, 460px);
+  max-height: min(calc(46dvh / var(--ui)), 460px);
   width: auto;
   height: auto;
   margin: 0 auto;

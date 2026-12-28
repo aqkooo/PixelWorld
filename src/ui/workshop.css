@@ -35,8 +35,8 @@
   opacity: 1;
 }
 #toolbox {
-  width: min(650px, 94vw);
-  height: min(690px, 88dvh);
+  width: min(650px, calc(94vw / var(--ui)));
+  height: min(690px, calc(88dvh / var(--ui)));
   padding: 17px;
 }
 #toolbox[open] {
@@ -132,14 +132,14 @@
 }
 #picture {
   width: fit-content;
-  max-width: 94vw;
+  max-width: calc(94vw / var(--ui));
   overflow: auto;
 }
 #photoView {
   display: block;
   object-fit: contain;
-  max-width: min(84vw, 1140px);
-  max-height: 62dvh;
+  max-width: min(calc(84vw / var(--ui)), 1140px);
+  max-height: calc(62dvh / var(--ui));
   margin: auto;
   border: 1px solid #666a56;
   border-radius: 0;
@@ -151,7 +151,7 @@
   justify-content: space-between;
   margin-top: 12px;
   flex-wrap: wrap;
-  min-width: min(315px, 74vw);
+  min-width: min(315px, calc(74vw / var(--ui)));
 }
 #photoInfo {
   color: var(--quiet);
@@ -187,8 +187,8 @@
 @media (max-width: 610px) {
   #toolbox {
     padding: 11px 10px;
-    width: 96vw;
-    height: min(650px, 90dvh);
+    width: calc(96vw / var(--ui));
+    height: min(650px, calc(90dvh / var(--ui)));
   }
   #toolbox .title {
     margin-bottom: 8px;
@@ -263,13 +263,13 @@
   }
   #toolbox {
     padding: 9px 14px;
-    height: 94dvh;
+    height: calc(94dvh / var(--ui));
   }
   #toolbox .title,
   #toolbox .tool-search {
     margin-bottom: 4px;
   }
   #photoView {
-    max-height: 50dvh;
+    max-height: calc(50dvh / var(--ui));
   }
 }

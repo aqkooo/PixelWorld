@@ -7,6 +7,7 @@ import { water } from "../sim/registry/materials";
 import type { Camera } from "./camera";
 import { races } from "../sim/registry/races";
 import { clamp } from "../sim/world/world";
+import { hue } from "./heraldry";
 import { adultAge } from "../sim/entities/people";
 import { complexions, manes, statures } from "./folk";
 
@@ -541,11 +542,10 @@ export function drawPeople(
       p.y[i] > hi.y + 4
     )
       continue;
-    const t = g.towns[p.town[i]],
-      n = g.nations[t.nation];
+    const t = g.towns[p.town[i]];
     const q = c.worldToScreen(p.x[i] + 0.5, p.y[i] + 0.5);
     if ((z < 3.6 || detail++ > 1400) && i !== selected && !stars.has(i)) {
-      ctx.fillStyle = p.race[i] === 3 ? "#5f8a3a" : n.color;
+      ctx.fillStyle = p.race[i] === 3 ? "#5f8a3a" : hue(g, t.nation);
       ctx.fillRect(q.x - 1, q.y - 2, 2, 3);
       continue;
     }
@@ -580,7 +580,8 @@ export function drawPeople(
   figures.sort((a, b) => a.depth - b.depth);
   for (const { i, x, y, phase, depth } of figures) {
     drawTo(depth);
-    const n = g.nations[g.towns[p.town[i]].nation];
+    const realm = g.towns[p.town[i]].nation,
+      n = g.nations[realm];
     ctx.fillStyle = "#17243866";
     ctx.fillRect(
       Math.round(x - 4 * size),
@@ -592,7 +593,7 @@ export function drawPeople(
     const picture = villager(
       child ? 8 : p.job[i],
       hash(p.serial[i], 13, 3) % 4,
-      n.color,
+      hue(g, realm),
       n.king === i,
       !!p.sick[i],
       phase,

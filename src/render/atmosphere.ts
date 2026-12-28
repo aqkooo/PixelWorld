@@ -16,6 +16,9 @@ export type ViewOptions = {
   detail: boolean;
   pauseHazards: boolean;
   grid: boolean;
+  flashes: boolean;
+  palette: boolean;
+  scale: number;
 };
 export const defaultView: ViewOptions = {
   motion: true,
@@ -25,6 +28,9 @@ export const defaultView: ViewOptions = {
   detail: true,
   pauseHazards: false,
   grid: false,
+  flashes: true,
+  palette: false,
+  scale: 1,
 };
 export function observe(g: Game, c: Camera) {
   return climate(
@@ -166,6 +172,7 @@ function precipitation(
   y: number,
   w: number,
   h: number,
+  flashes: boolean,
 ) {
   if (kind !== 1 && kind !== 3 && kind !== 4) return;
   const snow = kind === 3;
@@ -194,7 +201,7 @@ function precipitation(
       ctx.fillRect(Math.round(u) + weather.wind, Math.round(v) + 5, 1, 5);
     }
   }
-  if (kind === 4 && t % 42 < 2) {
+  if (kind === 4 && flashes && t % 42 < 2) {
     ctx.fillStyle = "#ecf9ff2a";
     ctx.fillRect(0, 0, c.w, c.h);
   }
@@ -281,7 +288,7 @@ export function air(
             : "#24335a33";
       ctx.fillRect(0, 0, w, h);
       if (options.motion)
-        precipitation(ctx, c, time, weather, weather.sky, 0, 0, w, h);
+        precipitation(ctx, c, time, weather, weather.sky, 0, 0, w, h, options.flashes);
     }
     for (const f of g.fronts) {
       const q = c.worldToScreen(f.x, f.y),
@@ -304,6 +311,7 @@ export function air(
           q.y - r,
           r * 2,
           r * 2,
+          options.flashes,
         );
       ctx.restore();
     }

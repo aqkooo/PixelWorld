@@ -15,6 +15,7 @@ export const hints: Record<string, readonly [string, string]> = {
   "Остров":["Поднимает остров с лесом и песчаным берегом.","Raise a wooded island with a beach."],
   "Кратер":["Образует котловину с каменным ободом.","Carve a basin with a rocky rim."],
   "Молниевод":["Посылает цепь из пяти разрядов на восток.","Send five lightning strikes eastward."],
+  "Наблюдение":["Камера сама показывает, что происходит в мире. Любое касание возвращает управление. Клавиша O.","The camera shows what happens in the world by itself. Any touch gives control back. Press O."],
   "Вселение":["Выберите жителя и живите за него: ходите, работайте и сражайтесь.","Pick a resident and live as them: walk, work and fight."],
   "Аномалия":["Магическая область на два с половиной года: цветение, кристаллы или остановленное время.","A magic place for two and a half years: wild bloom, crystals or time standing still."],
   "Дух":["Дух леса, воды или камня, смотря где он появился. Лечит свою землю.","A spirit of forest, water or stone, depending on the place. It tends its own land."],

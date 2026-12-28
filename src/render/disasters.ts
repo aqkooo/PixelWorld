@@ -181,6 +181,7 @@ export function drawHazards(
   c: Camera,
   time = g.tick,
   motion = true,
+  flashes = true,
 ) {
   if (!g.hazards.length) return;
   ctx.save();
@@ -260,7 +261,7 @@ export function drawHazards(
           giant ? 450 : 245,
           Math.max(giant ? 77 : 34, r * (giant ? 1.03 : 1.63)),
         );
-        if (t < 5 && motion) {
+        if (t < 5 && motion && flashes) {
           const hot = ctx.createRadialGradient(0, 0, 0, 0, 0, 1.2 * size);
           hot.addColorStop(0, "#fffedda0");
           hot.addColorStop(0.4, "#ffd76b85");

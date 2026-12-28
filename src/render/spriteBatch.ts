@@ -15,6 +15,7 @@ import { drawCritters, drawPeople, drawTransport, marked } from "./life";
 import { seasonAt } from "../sim/climate";
 import { era } from "../sim/registry/eras";
 import { landscape } from "./landscape";
+import { accessible, emblem, fillOf, hatching, hue } from "./heraldry";
 import { drawTitans } from "./titans"
 import { drawDragons, drawUndead } from "./monsters";
 import { drawAnomalies, drawSpirits } from "./wonders";
@@ -62,7 +63,6 @@ export function sprites(
   if (layer === 1 || layer === 2 || layer === 11)
     for (const [id, i] of g.borders) {
       const t = g.towns[i],
-        n = g.nations[t.nation],
         q = c.worldToScreen((id % 2048) * 8, Math.floor(id / 2048) * 8);
       if (q.x < -8 * z || q.y < -8 * z || q.x > w || q.y > h || !t.pop)
         continue;
@@ -73,9 +73,20 @@ export function sprites(
             ]
           : layer === 11
             ? t.tongue === undefined ? "#8f8a7c" : tongueColor(t.tongue)
-            : n.color;
-      ctx.globalAlpha = 0.32;
+            : hue(g, t.nation);
+      ctx.globalAlpha = accessible() ? 0.5 : 0.32;
       rect(q.x, q.y, z * 8, z * 8, color);
+      if (accessible()) {
+        // A neutral land stays bare, war is the densest net.
+        const fill = layer === 2
+          ? [-1, 2, 4, 7][g.relation(g.towns[selected]?.nation ?? 0, t.nation)]
+          : layer === 11 ? (t.tongue === undefined ? -1 : fillOf(t.tongue)) : fillOf(t.nation);
+        if (fill >= 0) {
+          ctx.globalAlpha = 0.55;
+          ctx.fillStyle = hatching(ctx, c, fill);
+          ctx.fillRect(Math.round(q.x), Math.round(q.y), Math.ceil(z * 8), Math.ceil(z * 8));
+        }
+      }
       ctx.globalAlpha = 1;
       for (const off of [-1, 1, -2048, 2048]) {
         const other = g.borders.get(id + off);
@@ -130,7 +141,7 @@ export function sprites(
       skyline.push({
         y,
         draw: () =>
-          building(ctx, t, b, age, n.color, x, y, z, phase, lit, season),
+          building(ctx, t, b, age, hue(g, t.nation), x, y, z, phase, lit, season),
       });
     }
   }
@@ -165,7 +176,8 @@ export function sprites(
           );
         }
       }
-      const color = g.nations[g.towns[a.source].nation].color;
+      const realm = g.towns[a.source].nation,
+        color = hue(g, realm);
       for (let j = 0; j < Math.min(9, a.power); j++) {
         const u = x + ((j % 3) - 1) * 4 * s,
           v = y + (Math.floor(j / 3) - 1) * 4 * s;
@@ -175,7 +187,12 @@ export function sprites(
         if (a.round) rect(u + (tick % 7) * s, v - 2 * s, s * 2, s, "#ffdb68");
       }
       rect(x, y - 11 * s, s, 9 * s, "#543a34");
-      rect(x, y - 11 * s, 5 * s, 3 * s, color);
+      if (s >= 2) {
+        // The banner carries the arms of the realm.
+        const k = Math.max(1, Math.round(s * 0.6));
+        rect(x, y - 11 * s, 10 * k, 9 * k, color);
+        emblem(ctx, g, realm, Math.round(x) + k, Math.round(y - 11 * s) + k, k);
+      } else rect(x, y - 11 * s, 5 * s, 3 * s, color);
     }
   }
   if (z >= 1) {
@@ -206,11 +223,11 @@ export function sprites(
         drawPrayer(ctx, t.prayer.wish, q.x, q.y, z, time);
     }
   atlasFrame(ctx, c, options.grid);
-  names(ctx, g, c, layer, selected, english, options.labels);
+  names(ctx, g, c, layer, selected, english, options.labels, options.scale);
   drawWeatherEvents(ctx, g, c, time, options.motion);
   drawTitans(ctx,g,c,options.motion)
   if (g.dragons.length) drawDragons(ctx, g, c, time, options.motion);
-  drawHazards(ctx, g, c, time, options.motion);
+  drawHazards(ctx, g, c, time, options.motion, options.flashes);
   for (const a of g.effects) {
     const q = c.worldToScreen(a.x, a.y),
       t = 11 - a.end + tick;
@@ -250,8 +267,9 @@ export function sprites(
         a.id === 3 ? "#7bdbfc" : a.id ? "#fff" : "#ffbe38",
       );
     if (a.id === 2)
+      // Without flashes the strike is a calm line instead of a white column.
       for (let i = 0; i < Math.min(q.y, h); i += 6)
-        rect(q.x + Math.sin(i) * 4, i, 4, 7, "white");
+        rect(q.x + Math.sin(i) * 4, i, options.flashes ? 4 : 2, 7, options.flashes ? "white" : "#8fb6d8");
   }
   if (g.avatar && !g.avatar.fallen) {
     // Drawn last, so that night and smoke never hide the player's own body.

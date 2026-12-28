@@ -21,6 +21,7 @@ import { eras, facilities } from "../sim/registry/eras";
 import type { Citizen, TownReport } from "../sim/almanac";
 import type { Card } from "../app/inspect";
 import { icon } from "./icons";
+import { heraldry } from "./arms";
 
 export type Send = (action: string, data?: object) => void;
 export const byId = (id: string) => document.getElementById(id)!;
@@ -210,6 +211,10 @@ export function inspector(
     scope.onchange = name;
     dialog.showModal();
     name();
+  };
+  const arms = heraldry(send);
+  el("arms").onclick = () => {
+    if (card?.place) arms.open(card.place);
   };
   el("focusTown").onclick = () => {
     if (card?.place) send("town", { id: card.town });
@@ -471,6 +476,8 @@ export function inspector(
     const t = d.place,
       p = d.resident;
     el("actions").hidden = !t;
+    el("arms").hidden = !!p || !t?.pop;
+    if (t && !p) arms.sync(t);
     el("cardLinks").hidden = !t?.pop;
     el("townProject").hidden = !t?.pop || !!p;
     mark(el("star"), d.star ? "pinned" : "pin");

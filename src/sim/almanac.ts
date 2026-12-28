@@ -1,3 +1,4 @@
+import { emblemOf } from "./registry/heraldry";
 import type { Game, Town } from "./game";
 import { census, housing, reserves } from "./community";
 import { era } from "./registry/eras";
@@ -134,6 +135,7 @@ export function townReport(g: Game, id: number) {
     name: t.name,
     realm: n.name,
     color: n.color,
+    emblem: emblemOf(n, t.nation),
     nation: t.nation,
     age: era(n.knowledge),
     favourite: n.star,
