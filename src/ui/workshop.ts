@@ -103,8 +103,8 @@ export function workshop(
       p.textContent =
         stars && !saved.size
           ? l(
-              "Нажмите ★ ещё раз и закрепите нужные кисти звёздочкой.",
-              "Choose ★ again and star any tool to pin it.",
+              "Снимите фильтр и закрепите нужные кисти звёздочкой.",
+              "Clear the filter and star any tool to pin it.",
             )
           : l(
               "Попробуйте другое слово или снимите фильтр.",

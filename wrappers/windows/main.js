@@ -33,6 +33,17 @@ app.whenReady().then(() => {
     win.maximize();
     win.show();
   });
+  // Closing waits for the automatic save, but never longer than four seconds.
+  let leaving = false;
+  win.on("close", (e) => {
+    if (leaving) return;
+    e.preventDefault();
+    leaving = true;
+    Promise.race([
+      win.webContents.executeJavaScript("window.pixelLeave ? pixelLeave() : undefined"),
+      new Promise((go) => setTimeout(go, 4000)),
+    ]).catch(() => {}).then(() => win.destroy());
+  });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   // F11 toggles full screen. The page keeps every other key.
   win.webContents.on("before-input-event", (e, k) => {

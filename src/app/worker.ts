@@ -16,7 +16,8 @@ import { townAt } from "../render/labels";
 import { inspectAt, pickResident } from "./inspect";
 import { campLocation, sendRelief, selectSite, campLife } from "../sim/relief";
 import { active, threats, exposure, threatened } from "../sim/forecast";
-import { almanac, lookup, roster } from "../sim/almanac";
+import { almanac, lookup, roster, measure } from "../sim/almanac";
+import { annals } from "../sim/annals";
 import { adultAge } from "../sim/entities/people";
 import { rules } from "../sim/registry/laws";
 import { cancelProject, order } from "../sim/projects";
@@ -683,6 +684,9 @@ self.onmessage = ({ data: d }) => {
       case "almanac":
         send({ almanac: almanac(g), selectedTown: d.town ?? selected });
         break;
+      case "annals":
+        send({ annals: annals(g), terrain: overview(g.w) });
+        break;
       case "roster":
         if (g.towns[d.town]?.pop) send({ roster: roster(g, d.town) });
         break;
@@ -805,7 +809,17 @@ self.onmessage = ({ data: d }) => {
         break;
       }
       case "save":
-        send({ save: save(g), slot: d.slot });
+        {
+          const from = performance.now(),
+            { people, realms } = measure(g),
+            { width, height } = g.w.c;
+          send({
+            save: save(g),
+            slot: d.slot,
+            about: { tick: g.tick, people, realms, width, height, time: Date.now() },
+            ms: performance.now() - from,
+          });
+        }
         break;
       case "load": {
         const next = restore(d.json);

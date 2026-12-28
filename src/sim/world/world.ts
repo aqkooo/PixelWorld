@@ -3,6 +3,7 @@ import { hash } from "../math/rng";
 import { materials, water } from "../registry/materials";
 import { lastEra } from "../registry/eras";
 import { earth, valley } from "./atlas";
+import { wilds } from "./wilds";
 export const templates = [
   "Континенты",
   "Архипелаг",
@@ -12,6 +13,10 @@ export const templates = [
   "Атолл",
   "Планета Земля",
   "Речная долина",
+  "Два материка",
+  "Кольцо",
+  "Оазисы",
+  "Фьорды",
 ];
 export const sizes = [512, 1024, 2048, 4096, 8192, 10000];
 export type WorldConfig = {
@@ -61,7 +66,10 @@ export function biome(m: number, t: number, h: number) {
 }
 export function samplePixel(c: WorldConfig, x: number, y: number) {
   if (c.template >= 6) {
-    const p = c.template === 6 ? earth(c, x, y) : valley(c, x, y);
+    const p =
+      c.template === 6 ? earth(c, x, y)
+      : c.template === 7 ? valley(c, x, y)
+      : wilds(c, x, y);
     return { ...p, b: biome(p.m, p.t, p.h) };
   }
   const { width, height, seed: s, template: k } = c,

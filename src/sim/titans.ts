@@ -7,7 +7,7 @@ import type {Game} from "./game"
 import {water} from "./registry/materials"
 import {cast} from "./disasters"
 import {hash} from "./math/rng"
-export type Titan={x:number;y:number;kind:number;hp:number;born:number;frozen:number; volley?: {x:number;y:number;hit:number;damage:number}}
+export type Titan={x:number;y:number;kind:number;hp:number;born:number;frozen:number; hide?:number; volley?: {x:number;y:number;hit:number;damage:number}}
 const beasts=["Горнило","Буревестник","Камнеглот"]
 const spells=new Set(["Горнило","Буревестник","Камнеглот","Кара","Кольцо огня","Ледяная печать","Звездопад","Пепельный ливень","Рой","Смерть","Возрождение","Фонтан","Остров","Кратер","Молниевод"])
 function fallen(g:Game){
@@ -19,12 +19,20 @@ function fallen(g:Game){
    return false
  })
 }
+// Titans harden with the world they are called into. A handful of villages
+// meets the beast of old; a continent of watchtowers needs more salvos, so it
+// still reaches the walls. Divine powers ignore the hide.
+export const toughness=(g:Game)=>{
+ let people=0
+ for(const t of g.towns)people+=t.pop
+ return Math.min(4,1+Math.floor(people/250)/4)
+}
 export function invoke(g:Game,name:string,x:number,y:number,r:number){
  if(!spells.has(name)) return false
  const kind=beasts.indexOf(name),{w,p,tick}=g
  if(kind>=0){
    if(g.titans.length<12){
-     g.titans.push({x,y,kind,hp:300,born:tick,frozen:0})
+     g.titans.push({x,y,kind,hp:300,born:tick,frozen:0,hide:toughness(g)})
      g.log({x,y},3,name)
      g.fx(x,y,2)
    }
@@ -93,22 +101,24 @@ function defend(g: Game) {
     if (!fort && !has(city, watchtower)) continue;
     const crew = Math.min(city.soldiers, city.pop, 6);
     const armour = knows(g.nations[city.nation], "armour") && has(city,6);
-    const damage = 12 + 4*crew + (fort ? 10 : 0) + (armour ? 6 : 0);
+    const salvo = 12 + 4*crew + (fort ? 10 : 0) + (armour ? 6 : 0);
     const range = (fort ? 32 : 24) ** 2;
-    let best: Titan | undefined;
+    let best: Titan | undefined, damage = 0;
     let bestDistance = Infinity, bestDeadline = Infinity;
     for (const target of g.titans) {
       const d = (target.x-city.x)**2 + (target.y-city.y)**2;
       if (target.volley || d > range) continue;
       // A shot lands before movement on its hit tick. Interrupt a lethal
       // threat now if waiting for the next salvo would be too late.
+      const hit = Math.ceil(salvo / (target.hide ?? 1));
       const age = g.tick - target.born;
       const dueNow = target.frozen <= g.tick && age % periods[target.kind] === 0;
       const delay = dueNow ? 0 : strikeDelay(g, target)!;
-      const deadline = target.hp <= damage && delay >= flight && delay < flight + 12
+      const deadline = target.hp <= hit && delay >= flight && delay < flight + 12
         ? delay : Infinity;
       if (deadline > bestDeadline || (deadline === bestDeadline && d >= bestDistance)) continue;
       best = target;
+      damage = hit;
       bestDeadline = deadline;
       bestDistance = d;
     }

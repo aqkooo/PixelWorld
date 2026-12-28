@@ -1,3 +1,6 @@
+import { annalsView } from "./annals";
+import type { Annals } from "../sim/annals";
+import type { Raster } from "./cartography";
 import type {
   Citizen,
   Report,
@@ -264,8 +267,9 @@ export function atlas(send: Send, inspect: () => void) {
     l("Города", "Towns"),
     l("Жители", "People"),
     tr("Торговля"),
-    "★ " + l("Избранное", "Favourites"),
+    l("Избранное", "Favourites"),
     tr("Проекты"),
+    l("История", "History"),
   ];
   const jump = (action: "person" | "town", id: number, site?: number) => {
     dialog.close();
@@ -904,8 +908,8 @@ export function atlas(send: Send, inspect: () => void) {
       const b = make("div", "atlas-list");
       body.append(section(title), b);
       const empty = l(
-        "Нажмите ☆ в карточке на карте.",
-        "Select ☆ on a map card.",
+        "Нажмите звёздочку в карточке на карте.",
+        "Press the star on a map card.",
       );
       if (list === "states") pagination(b, homes, townRow, empty);
       else
@@ -929,12 +933,19 @@ export function atlas(send: Send, inspect: () => void) {
         );
     }
   }
+  function history() {
+    body.append(make("p", "atlas-empty", l("Собираем карту…", "Drawing the map…")));
+    send("annals", {});
+  }
+  function past(d: Annals, terrain: Raster) {
+    if (dialog.open && tab === 6) body.replaceChildren(annalsView(d, terrain, calendar));
+  }
   function select(i: number) {
     tab = i;
     for (const [j, b] of [...tabs.children].entries())
       b.setAttribute("aria-pressed", String(j === i));
     body.replaceChildren();
-    [overview, cities, residents, links, favourites, commission][i]();
+    [overview, cities, residents, links, favourites, commission, history][i]();
     body.scrollTop = 0;
   }
   titles.forEach((s, i) => tabs.append(button(s, () => select(i))));
@@ -955,5 +966,5 @@ export function atlas(send: Send, inspect: () => void) {
     data.towns.forEach((t) => towns.set(t.id, t));
     select(tab);
   }
-  return { open, update, roster };
+  return { open, update, roster, past };
 }

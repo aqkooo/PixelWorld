@@ -20,7 +20,8 @@ import { chronology, eventText } from "./ui/chronology";
 import { eras } from "./sim/registry/eras";
 import { tools, events } from "./sim/registry/tools";
 import type { WorldConfig } from "./sim/world/world";
-import { pack, slot, unpack } from "./ui/archive";
+import { pack } from "./ui/archive";
+import { saves } from "./ui/saves";
 import { Sound } from "./ui/sound";
 import { download, onBack } from "./ui/host";
 const el = (id: string) => document.getElementById(id)!;
@@ -173,7 +174,6 @@ options(
   "radius",
   radii.map((r) => r ? "R " + r : "1 px"),
 );
-options("slot", ["Мир I", "Мир II", "Мир III"]);
 options("filter", ["Все", ...events]);
 const palette = el("tools");
 let prevSpeed = 1;
@@ -354,6 +354,10 @@ function changeLayer(layer: number) {
   input("layer").dispatchEvent(new Event("change"));
 }
 function prepareWorld(pause: boolean) {
+  archive.fresh();
+  prepareView(pause);
+}
+function prepareView(pause: boolean) {
   if (pause) {
     speed = 0;
     prevSpeed = 1;
@@ -446,28 +450,17 @@ document.querySelectorAll<HTMLElement>("[data-close]").forEach((b) => {
   b.onclick = () => b.closest("dialog")!.close();
   if (b.textContent === "×") { b.setAttribute("aria-label", tr("Закрыть окно")); mark(b,"close"); }
 });
-el("archive").onclick = () => dialog("files").showModal();
-el("save").onclick = () => {
-  if (confirm(tr("Записать мир в выбранный слот с заменой?")))
-    send("save", { slot: input("slot").value });
-};
+const archive = saves({
+  send,
+  note,
+  loading: () => (speed = 0),
+  running: () => speed > 0 && !modalOpen(),
+});
 el("export").onclick = () => send("save", { slot: "file" });
-async function load(f: Promise<Blob>) {
-  try {
-    const json = await unpack(await f);
-    speed = 0;
-    send("load", { json });
-    dialog("files").close();
-  } catch (e) {
-    dialog("files").close();
-    note(String(e));
-  }
-}
-el("load").onclick = () => void load(slot(input("slot").value));
 el("import").onclick = () => input("file").click();
 input("file").onchange = () => {
   const f = input("file").files?.[0];
-  if (f) void load(Promise.resolve(f));
+  if (f) void archive.load(Promise.resolve(f));
   input("file").value = "";
 };
 el("history").onclick = () => {
@@ -542,7 +535,10 @@ worker.onmessage = async ({ data: d }) => {
     );
   }
   if (d.photo || d.photoError) studio.photo(d.photo);
-  if (d.error) note(d.error);
+  if (d.error) {
+    archive.failed();
+    note(d.error);
+  }
   if (d.reset) {
     config = d.reset;
     el("card").hidden = true;
@@ -556,7 +552,7 @@ worker.onmessage = async ({ data: d }) => {
       );
   }
   if (d.loaded) {
-    prepareWorld(true);
+    prepareView(true);
     note(local("Мир загружен · пауза", "World loaded · paused"));
   }
   if (d.pick) {
@@ -566,6 +562,7 @@ worker.onmessage = async ({ data: d }) => {
   if (d.card) profile(d.card);
   if (d.almanac) reports.update(d.almanac, d.selectedTown, d.projectNotice);
   if (d.roster) reports.roster(d.roster);
+  if (d.annals) reports.past(d.annals, d.terrain);
   if (d.status) {
     goals(d.story);
     timeline(d.realms, d.selected);
@@ -638,18 +635,15 @@ worker.onmessage = async ({ data: d }) => {
     if (!list.children.length) list.textContent = tr("Событий пока нет");
   }
   if (d.save) {
-    dialog("files").close();
+    const quiet = d.slot === "auto" || d.slot === "previous";
+    if (!quiet) dialog("files").close();
     try {
-      const blob = await pack(d.save);
       if (d.slot === "file") {
-        const place = await download(blob, "PixelWorld-" + config.seed + ".pxw");
+        const place = await download(await pack(d.save), "PixelWorld-" + config.seed + ".pxw");
         if (place) note(local("Файл сохранён · ", "File saved · ") + place);
-      } else {
-        await slot(d.slot, blob);
-        note("Мир записан");
-      }
+      } else await archive.store(d.slot, d.save, d.about, d.ms);
     } catch (e) {
-      note(String(e));
+      if (!quiet) note(String(e));
     }
   }
 };
@@ -673,6 +667,7 @@ screen.onwheel = (e) => {
   });
 };
 let pendingTouch: XY | undefined;
+const looking = new Set<string>(tools.Обзор);
 screen.onpointerdown = (e) => {
   screen.setPointerCapture(e.pointerId);
   const q = { x: e.clientX, y: e.clientY };
@@ -684,10 +679,12 @@ screen.onpointerdown = (e) => {
     pan = false;
   if (document.body.classList.contains("clean")) pan = true;
   if (!pan && e.pointerType === "touch") {
+    if (!looking.has(tool)) archive.touch();
     pendingTouch = q;
     return;
   }
   if (!pan) {
+    if (!looking.has(tool)) archive.touch();
     send("paint", q);
     sound.hit(420);
   }

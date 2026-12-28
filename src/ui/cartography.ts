@@ -9,7 +9,7 @@ import { biomes } from "../sim/registry/biomes";
 import { sizes, templates, type WorldConfig } from "../sim/world/world";
 import { icon } from "./icons";
 
-type Raster = {
+export type Raster = {
   buf: Uint8ClampedArray;
   cols: number;
   rows: number;
@@ -34,6 +34,7 @@ const rect = (c: HTMLCanvasElement, r: Raster) => {
     h,
   };
 };
+export const sheetOf = raster;
 function raster(r: Raster) {
   const sheet = document.createElement("canvas");
   sheet.width = sheet.height = 256;

@@ -4,6 +4,7 @@ declare global {
   interface Window {
     PixelHost?: Host;
     pixelBack?: () => boolean;
+    pixelLeave?: () => Promise<void>;
   }
 }
 const base64 = (blob: Blob) =>

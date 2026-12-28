@@ -1,3 +1,4 @@
+import { latin } from "../sim/latin";
 const dictionary: Record<string, string> = {
   Титаны:"Titans",
   "Предел титанов: 12":"Titan limit: 12",
@@ -19,6 +20,10 @@ const dictionary: Record<string, string> = {
   Родитель: "Parent",
   "＋ Мир": "＋ World",
   Архив: "Archive",
+  Автосохранение: "Autosave",
+  Умер: "Died",
+  Опустел: "Deserted",
+  Повержен: "Slain",
   "⊞ Весь мир": "⊞ Fit world",
   Летопись: "Chronicle",
   Инспектор: "Inspect",
@@ -39,7 +44,7 @@ const dictionary: Record<string, string> = {
   Высота: "Height",
   Сид: "Seed",
   Ландшафт: "Landscape",
-  "Несохранённые изменения будут потеряны.": "Unsaved changes will be lost.",
+  "Текущая игра останется в архиве.": "Your current game stays in the archive.",
   Назад: "Back",
   Создать: "Create",
   "Архив миров": "World archive",
@@ -47,7 +52,7 @@ const dictionary: Record<string, string> = {
   Загрузить: "Load",
   "Экспорт .pxw": "Export .pxw",
   Импорт: "Import",
-  "Загрузка заменяет открытый мир.": "Loading replaces the current world.",
+  "При загрузке открытая игра останется в архиве.": "The game you have open stays in the archive when you load another.",
   Закрыть: "Close",
   "Полевой справочник": "Field guide",
   Понятно: "Got it",
@@ -119,6 +124,7 @@ pairs(
   "Atlas|World atlas|Census|Atlas sections|Rename target|This person has passed away|New resident|Realm|Town|New name|Pier|Watermill|Fountain|Apartments|Mill",
 );
 pairs("Проекты", "Projects");
+pairs("Два материка|Кольцо|Оазисы|Фьорды", "Two continents|Ring|Oases|Fjords");
 pairs("Открытия", "Discoveries");
 pairs("Сценарии", "Scenarios");
 pairs(
@@ -155,7 +161,7 @@ export function tr(s: string) {
           .replace("Повреждённое сохранение", "Corrupt save")
           .replace("Слишком большой мир", "World too large")
           .replace("Неверный файл", "Invalid file")
-          .replace(/[А-Яа-яЁё]+\.?/g, (k) => dictionary[k] ?? k)
+          .replace(/[А-Яа-яЁё]+\.?/g, (k) => dictionary[k] ?? latin(k))
     : s;
 }
 export function translate() {
@@ -170,4 +176,16 @@ export function translate() {
     const clean = value.trim().replace(/\s+/g, " ");
     if (clean) n.textContent = tr(clean);
   }
+  // Names reach the page from many places, so spell them once at the end.
+  const spell = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.nodeValue ?? "";
+      if (/[а-яё]/i.test(text)) node.nodeValue = latin(text);
+    } else node.childNodes.forEach(spell);
+  };
+  new MutationObserver((changes) => {
+    for (const change of changes)
+      if (change.type === "characterData") spell(change.target);
+      else change.addedNodes.forEach(spell);
+  }).observe(document.body, { childList: true, characterData: true, subtree: true });
 }

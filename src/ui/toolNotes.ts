@@ -1,6 +1,6 @@
 import { tools } from "../sim/registry/tools";
 export const hints: Record<string, readonly [string, string]> = {
-  "Горнило":["Огненный титан выжигает кольца вокруг себя.","Summon a titan that scorches rings of land."],
+  "Горнило":["Огненный титан выжигает кольца вокруг себя. Чем многолюднее мир, тем крепче титаны.","Summon a titan that scorches rings of land. Titans grow tougher as the world fills up."],
   "Буревестник":["Крылатый титан бьёт молниями по городам.","Summon a winged titan that strikes towns with lightning."],
   "Камнеглот":["Каменный титан дробит почву и дома.","Summon a titan that crushes ground and houses."],
   "Кара":["Снимает 100 здоровья у титанов в круге.","Deal 100 damage to titans inside the circle."],

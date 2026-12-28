@@ -2,6 +2,7 @@ import {test,expect} from "vitest"
 import {Game} from "../src/sim/game"
 import {templates,samplePixel} from "../src/sim/world/world"
 import {restore,save} from "../src/sim/save"
+import {beginStory} from "../src/sim/scenarios"
 import {tools} from "../src/sim/registry/tools"
 const game=()=>new Game({width:512,height:512,template:4,seed:123})
 test.each(templates)("generation: %s",name=>{
@@ -81,4 +82,17 @@ test("new brushes at map edge",()=>{
  expect(g.animals.length).toBe(8)
  expect(g.hazards.length).toBe(3)
  expect(()=>restore(save(g))).not.toThrow()
+})
+test("titans called into a crowded world shrug off part of each salvo",()=>{
+ const g=beginStory("bastion"), t=g.titans[0]
+ t.hide=4
+ for(let i=0;i<12;i++)g.step()
+ expect(t.volley?.damage).toBe(9)
+ const other=restore(save(g))
+ expect(other.titans[0].hide).toBe(4)
+ for(const hide of [0,.5,5,"2",null]){
+  const raw=JSON.parse(save(g))
+  raw.data.titans[0].hide=hide
+  expect(()=>restore(JSON.stringify(raw))).toThrow()
+ }
 })

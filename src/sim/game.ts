@@ -1,3 +1,4 @@
+import { chronicle, type Frame } from "./annals";
 import { knows } from "./registry/discoveries";
 import { inherit } from "./discoveries";
 import { record, type Sample } from "./almanac";
@@ -118,6 +119,7 @@ export class Game {
   links: Link[] = [];
   story?: StoryState;
   series: Sample[] = [];
+  annals: Frame[] = [];
   borders = new Map<number, number>();
   ties: Record<string, number> = {};
   traffic: Record<number, number> = {};
@@ -667,6 +669,7 @@ export class Game {
     if (tick % 100 === 0) pruneLinks(this);
     if (this.story && tick % 10 === 0) trackStory(this);
     record(this);
+    if (tick % 40 === 0) chronicle(this);
   }
   succeed(t: Town, i: number) {
     const n = this.nations[t.nation],

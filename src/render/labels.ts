@@ -1,3 +1,4 @@
+import { latin } from "../sim/latin";
 import type { Game } from "../sim/game";
 import type { Camera } from "./camera";
 import type { Context } from "./pixel";
@@ -74,7 +75,7 @@ export function names(
     const active = id === selected;
     const text =
       (n.star ? "★ " : "") +
-      (layer === 1 || layer === 2 ? n.name : t.name) +
+      (english ? latin(layer === 1 || layer === 2 ? n.name : t.name) : layer === 1 || layer === 2 ? n.name : t.name) +
       "  ·  " +
       t.pop +
       (layer === 2

@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picked;
     private long lastBack;
+    private final android.os.Handler rest = new android.os.Handler(android.os.Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle state) {
@@ -71,7 +72,7 @@ public class MainActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
-    /** Back closes the top window of the game first. Leaving takes a second press, because the world is not saved by itself. */
+    /** Back closes the top window of the game first. A second press sends the app to the background, where the page still finishes its automatic save. */
     @Override
     public void onBackPressed() {
         web.evaluateJavascript("!!(window.pixelBack&&pixelBack())", new ValueCallback<String>() {
@@ -79,16 +80,18 @@ public class MainActivity extends Activity {
             public void onReceiveValue(String handled) {
                 if ("true".equals(handled)) return;
                 long now = System.currentTimeMillis();
-                if (now - lastBack < 2500) { finish(); return; }
+                if (now - lastBack < 2500) { moveTaskToBack(true); return; }
                 lastBack = now;
-                toast("Ещё раз «Назад», чтобы выйти. Мир сохраняется через «Архив».");
+                toast("Ещё раз «Назад», чтобы выйти. Игра сохранится сама.");
             }
         });
     }
 
-    @Override protected void onPause() { super.onPause(); web.onPause(); web.pauseTimers(); }
-    @Override protected void onResume() { super.onResume(); web.resumeTimers(); web.onResume(); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    /** A hidden page writes the world once. Its timers stop a little later so that the save can finish. */
+    private final Runnable sleep = new Runnable() { @Override public void run() { web.pauseTimers(); } };
+    @Override protected void onPause() { super.onPause(); web.onPause(); rest.postDelayed(sleep, 5000); }
+    @Override protected void onResume() { super.onResume(); rest.removeCallbacks(sleep); web.resumeTimers(); web.onResume(); }
+    @Override protected void onDestroy() { rest.removeCallbacks(sleep); web.destroy(); super.onDestroy(); }
 
     private void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
 

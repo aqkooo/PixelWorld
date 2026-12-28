@@ -1,6 +1,7 @@
 import { flight } from "./titans";
 import { validAcademy } from "./discoveries";
 import { validSeries } from "./almanac";
+import { validAnnals } from "./annals";
 import { validStory } from "./story";
 import { maxCyclones, maxSurges, maxWet } from "./waterCycle";
 import { materials } from "./registry/materials";
@@ -173,6 +174,10 @@ export function restore(json: string) {
   if (d.data.series !== undefined) {
     if (!validSeries(d.data.series, g)) invalid();
     g.series = d.data.series;
+  }
+  if (d.data.annals !== undefined) {
+    if (!validAnnals(d.data.annals, g)) invalid();
+    g.annals = d.data.annals;
   }
   if (d.data.laws !== undefined) {
     if (!d.data.laws || typeof d.data.laws !== "object") invalid();
@@ -375,10 +380,11 @@ export function restore(json: string) {
         const shot=t.volley;
         if(!shot || ![shot.x,shot.y,shot.hit,shot.damage].every(Number.isSafeInteger) ||
            !w.inside(shot.x,shot.y) || shot.hit<=g.tick || shot.hit>g.tick+flight ||
-           shot.damage<12 || shot.damage>52) invalid();
+           shot.damage<3 || shot.damage>52) invalid();
       }
       if(!t||![t.x,t.y,t.kind,t.hp,t.born,t.frozen].every(Number.isSafeInteger)||!w.inside(t.x,t.y)||
-        t.kind<0||t.kind>2||t.hp<=0||t.hp>300||t.born<0||t.born>g.tick||t.frozen<0||t.frozen>g.tick+100) invalid()
+        t.kind<0||t.kind>2||t.hp<=0||t.hp>300||t.born<0||t.born>g.tick||t.frozen<0||t.frozen>g.tick+100 ||
+        t.hide!==undefined&&!(typeof t.hide==="number"&&t.hide>=1&&t.hide<=4)) invalid()
     }
     g.titans=a
   }
