@@ -1,6 +1,7 @@
 import { tr, local, english } from "./language";
 import { stories, storyById, type StoryId } from "../sim/registry/stories";
-import { eras } from "../sim/registry/eras";
+import { eras, modes } from "../sim/registry/eras";
+import { routeColors } from "../render/corridors";
 import { layers, relations } from "../sim/registry/tools";
 import { materials } from "../sim/registry/materials";
 import { biomes } from "../sim/registry/biomes";
@@ -155,7 +156,13 @@ export function minimap(send: Send) {
         materials[i].name,
         materials[i].color,
       ]),
-      8: [["Торговые пути", "#ffe49d"]],
+      8: [
+        local("Караван", "Caravan"),
+        modes[1][+english],
+        modes[2][+english],
+        modes[3][+english],
+        local("Судно", "Ship"),
+      ].map((name, i) => [name, routeColors[i]]),
       9: [
         ["Низко", "#519764"],
         ["Высоко", "#fcfaec"],

@@ -15,6 +15,7 @@ export function route(
     return w.inside(x, y) && (materials[m].walk || (sea && water(m)));
   };
   const direct: Point[] = [];
+  if (!pass(start.x, start.y) || !pass(end.x, end.y)) return direct;
   let ok = true;
   line(start.x, start.y, end.x, end.y, (x, y) => {
     if (ok && pass(x, y)) direct.push({ x, y });

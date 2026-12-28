@@ -4,8 +4,7 @@ import type { Point } from "./nature";
 import { has } from "./community";
 import { cancelProject } from "./projects";
 import { line } from "./registry/tools";
-import { water } from "./registry/materials";
-import { route } from "./world/path";
+import { journey, type Journey } from "./world/navigation";
 import { heightAt } from "./world/rivers";
 import { key } from "./world/world";
 import { floodwater } from "./waterCycle";
@@ -130,10 +129,12 @@ export function sendRelief(g: Game, id: number) {
   for (const { t, i, d } of donors.slice(0, 4)) {
     const air = has(t, 14) && t.economy.power >= 1 && t.economy.oil >= 2;
     if (d > 135 && !air) continue;
-    const path: Point[] = air ? [] : route(g.w, t, camp, !!t.port, 3500);
+    const { path, seaLeg }: Journey = air
+      ? { path: [] }
+      : journey(g.w, t, camp, true, 3500);
     if (air) line(camp.x, camp.y, t.x, t.y, (x, y) => path.push({ x, y }));
     if (!path.length) continue;
-    const sea = !air && path.some((p) => water(g.w.read(p.x, p.y)));
+    const sea = !!seaLeg;
     const mode = air ? 3 : !sea && has(t, 13) && t.economy.oil ? 2 : 0;
     if (g.tick + arrival(g, t, mode, path.length) >= camp.start + campLife)
       continue;
@@ -152,6 +153,7 @@ export function sendRelief(g: Game, id: number) {
       x: t.x,
       y: t.y,
       power: packageSize[0],
+      seaLeg,
       route: path,
     });
     g.log(t, 8, "Помощь · " + t.name + " → " + to.name);

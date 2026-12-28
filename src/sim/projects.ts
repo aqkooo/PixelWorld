@@ -21,6 +21,17 @@ const supplied = (t: Town, id: number) =>
 function due(p: Project, i: number) {
   return invested(p.id, p.work + 1, i) - invested(p.id, p.work, i);
 }
+// Keep only the next instalment for a player's order. A flooded or outdated
+// construction site must not lock up supplies needed by the rest of town.
+export function reservedStone(g: Game, t: Town) {
+  const p = t.project;
+  return p &&
+    !p.auto &&
+    g.walk(p.x, p.y) &&
+    era(g.nations[t.nation].knowledge) >= p.id
+    ? due(p, 1)
+    : 0;
+}
 export function projectStatus(g: Game, t: Town, p: Project): Reason {
   if (!t.pop) return "noTown";
   if (era(g.nations[t.nation].knowledge) < p.id) return "age";

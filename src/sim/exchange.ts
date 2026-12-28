@@ -3,8 +3,7 @@ import { delivery } from "./story";
 import type { Point } from "./nature";
 import { era } from "./registry/eras";
 import { line } from "./registry/tools";
-import { water } from "./registry/materials";
-import { route } from "./world/path";
+import { journey, type Journey } from "./world/navigation";
 import { heightAt } from "./world/rivers";
 import { has } from "./community";
 import { station } from "./registry/services";
@@ -15,6 +14,7 @@ export type Link = {
   via: Point[];
   mode: number;
   sea: boolean;
+  berths?: [number, number];
   last: number;
   deliveries: number;
   volume: number;
@@ -48,6 +48,7 @@ const crossing = (g: Game, t: Town, b: Town, level: number) => {
 function remember(g: Game, a: Trip, sea: boolean) {
   let l = g.links.find((v) => connects(v, a.source, a.target));
   const via: Point[] = [];
+  const berths: [number, number] | undefined = a.seaLeg ? [0, 0] : undefined;
   // Store turns, not a second copy of every single cell of the caravan.
   let prev: Point | undefined,
     dx = 0,
@@ -57,7 +58,11 @@ function remember(g: Game, a: Trip, sea: boolean) {
     if (prev) {
       const x = q.x - prev.x,
         y = q.y - prev.y;
-      if (x !== dx || y !== dy) via.push(prev);
+      const board = a.seaLeg?.[1] === k + 1;
+      const land = a.seaLeg?.[0] === k + 1;
+      if (board && berths) berths[0] = via.length;
+      if (land && berths) berths[1] = via.length;
+      if (board || land || x !== dx || y !== dy) via.push(prev);
       dx = x;
       dy = y;
     }
@@ -65,8 +70,13 @@ function remember(g: Game, a: Trip, sea: boolean) {
   }
   if (prev) via.push(prev);
   const start = g.towns[a.source];
-  if (!via.length || via[0].x !== start.x || via[0].y !== start.y)
+  if (!via.length || via[0].x !== start.x || via[0].y !== start.y) {
     via.unshift({ x: start.x, y: start.y });
+    if (berths) {
+      berths[0]++;
+      berths[1]++;
+    }
+  }
   if (!l) {
     if (g.links.length >= maxLinks) {
       const oldest = g.links.reduce((a, b) => (a.last < b.last ? a : b));
@@ -88,6 +98,7 @@ function remember(g: Game, a: Trip, sea: boolean) {
     from: a.source,
     to: a.target,
     via,
+    berths,
     mode: a.mode ?? 0,
     sea,
     last: g.tick,
@@ -248,10 +259,12 @@ export function dispatch(g: Game, t: Town, i: number) {
     t.economy.oil >= 2;
   if (!fly && !war) crossing(g, t, other, level);
   if (!fly && d > 2000 && !t.port) return;
-  const path: Point[] = fly ? [] : route(g.w, t, other, !!t.port);
+  const { path, seaLeg }: Journey = fly
+    ? { path: [] }
+    : journey(g.w, t, other, war);
   if (fly) line(other.x, other.y, t.x, t.y, (x, y) => path.push({ x, y }));
   if (!path.length) return;
-  const sea = !fly && path.some((q) => water(g.w.read(q.x, q.y)));
+  const sea = !!seaLeg;
   const rail = has(t, station) && has(other, station) && t.economy.coal > 0;
   const mode = fly
     ? 3
@@ -288,6 +301,7 @@ export function dispatch(g: Game, t: Town, i: number) {
     mode,
     freight,
     weapon: war ? Math.min(3, level) : undefined,
+    seaLeg,
     route: path,
   };
   g.trips.push(trip);

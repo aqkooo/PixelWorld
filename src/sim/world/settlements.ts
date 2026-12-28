@@ -48,6 +48,7 @@ export function harbour(g: Game, t: Town) {
           if (
             !g.w.inside(x + 2 * u, y + 2 * v) ||
             g.w.read(x + u, y + v) === 28 ||
+            g.w.read(x + 2 * u, y + 2 * v) === 28 ||
             !water(g.w.read(x + u, y + v)) ||
             !water(g.w.read(x + 2 * u, y + 2 * v))
           )
@@ -64,7 +65,8 @@ export function fishRoute(g: Game, port: Point) {
     for (let j = 1; j <= 29; j++) {
       const x = port.x + dx * j,
         y = port.y + dy * j;
-      if (!g.w.inside(x, y) || !water(g.w.read(x, y))) break;
+      if (!g.w.inside(x, y) || !water(g.w.read(x, y)) || g.w.read(x, y) === 28)
+        break;
       attempt.push({ x, y });
     }
     if (attempt.length > path.length) path = attempt;

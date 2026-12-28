@@ -524,7 +524,9 @@ export function drawTransport(
   const size = clamp(z / 8, 0.32, 3.2);
   const boat =
     (a.kind.includes("Флот") || a.kind === "Рыбаки" || a.kind === "Корабль") &&
-    water(g.w.read(a.x, a.y));
+    (a.seaLeg
+      ? a.route.length >= a.seaLeg[0] && a.route.length <= a.seaLeg[1]
+      : water(g.w.read(a.x, a.y)));
   if (a.mode === 3) {
     ctx.fillStyle = "#18233a4f";
     ctx.fillRect(

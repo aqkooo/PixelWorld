@@ -6,7 +6,7 @@ import { has } from "./community";
 import { clinic, school, park } from "./registry/services";
 import { adultAge } from "./entities/people";
 import { sites } from "./registry/projects";
-import { support } from "./projects";
+import { reservedStone, support } from "./projects";
 export function develop(g: Game, t: Town) {
   const n = g.nations[t.nation],
     s = t.stock,
@@ -30,7 +30,8 @@ export function develop(g: Game, t: Town) {
       .map((b) => b.kind - 11),
   );
   const works = (i: number) => age >= 8 + i && plants.has(i);
-  if (age >= 8 && s[1] >= 3 && s[2] >= 2) {
+  const reserve = reservedStone(g, t);
+  if (age >= 8 && s[1] >= 3 && s[2] >= 2 + reserve) {
     const missing = facilities.findIndex(
       (_, i) => age >= 8 + i && !plants.has(i),
     );
@@ -84,7 +85,7 @@ export function develop(g: Game, t: Town) {
     }
   }
   if (n.satellite) s[0] += labor;
-  if (works(5) && e.power >= 2 && s[2] >= 1 && e.chips < 80) {
+  if (works(5) && e.power >= 2 && s[2] > reserve && e.chips < 80) {
     s[2]--;
     e.power -= 2;
     e.chips += has(t, sites.lab) ? 5 : 3;

@@ -196,6 +196,14 @@ export function restore(json: string) {
         !Array.isArray(l.via) ||
         l.via.length < 1 ||
         l.via.length > 10001 ||
+        (l.berths !== undefined &&
+          (!l.sea ||
+            !Array.isArray(l.berths) ||
+            l.berths.length !== 2 ||
+            !l.berths.every(Number.isSafeInteger) ||
+            l.berths[0] < 0 ||
+            l.berths[0] > l.berths[1] ||
+            l.berths[1] >= l.via.length)) ||
         l.via.some((q) => !w.inside(q.x, q.y))
       )
         invalid();
@@ -448,6 +456,15 @@ export function restore(json: string) {
           ![0, 2, 3].includes(a.mode ?? -1))) ||
       !Array.isArray(a.route) ||
       typeof a.kind !== "string" ||
+      (a.seaLeg !== undefined &&
+        (!Array.isArray(a.seaLeg) ||
+          a.seaLeg.length !== 2 ||
+          !a.seaLeg.every(Number.isSafeInteger) ||
+          a.seaLeg[0] < 1 ||
+          a.seaLeg[1] < a.seaLeg[0] ||
+          a.seaLeg[1] >= 10000 ||
+          a.mode !== 0 ||
+          !a.kind.startsWith("Флот · "))) ||
       a.route.some((q) => !w.inside(q.x, q.y))
     )
       invalid();

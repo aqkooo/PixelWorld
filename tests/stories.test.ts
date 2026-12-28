@@ -37,6 +37,12 @@ it("six medieval ports count unloading, not the dispatch or the preview", () => 
 it("Earth has functioning airports and can build three working wind farms", () => {
   const g = beginStory("earth");
   expect(g.towns).toHaveLength(24);
+  // Iberian and Ganges-delta origins used to collide with earlier capitals
+  // and fall back to a random patch of Siberia.
+  expect(Math.hypot(g.towns[21].x - 712, g.towns[21].y - 216)).toBeLessThan(30);
+  expect(Math.hypot(g.towns[22].x - 1076, g.towns[22].y - 268)).toBeLessThan(
+    30,
+  );
   expect(g.links.some((l) => l.mode === 3)).toBe(true);
   expect(g.trips.some((a) => a.mode === 3)).toBe(true);
   expect(g.nations.filter((n) => n.satellite).length).toBeGreaterThan(20);

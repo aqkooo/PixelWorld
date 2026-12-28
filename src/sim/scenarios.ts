@@ -74,7 +74,8 @@ export function populate(
   const c = g.w.c,
     r = new Random(c.seed + 983);
   const separation = Math.min(
-    110,
+    // Keep nearby capitals in their own regions on the Earth map.
+    c.template === 6 ? Math.max(28, Math.min(110, c.width / 36)) : 110,
     Math.max(28, Math.sqrt((c.width * c.height) / Math.max(1, count)) * 0.34),
   );
   for (let i = 0; i < Math.min(24, count); i++) {

@@ -14,6 +14,7 @@ import { accessRoad, buildSite, fishRoute, harbour } from "./world/settlements";
 import { spring, heightAt } from "./world/rivers";
 import { habitat, fieldBonus } from "./wildlife";
 import { HomeField } from "./world/path";
+import { navigable, openCorner, type SeaLeg } from "./world/navigation";
 import {
   type Link,
   connects,
@@ -39,7 +40,7 @@ import {
   storeGoods,
 } from "./community";
 import { watchtower } from "./registry/services";
-import { construct } from "./projects";
+import { construct, reservedStone } from "./projects";
 import { sites, type Project } from "./registry/projects";
 import { nature, Point, Beast } from "./nature";
 import { relations } from "./registry/tools";
@@ -83,6 +84,7 @@ export type Trip = Point & {
   kind: string;
   power: number;
   route: Point[];
+  seaLeg?: SeaLeg;
   round?: number;
   weapon?: number;
   mode?: number;
@@ -708,6 +710,11 @@ export class Game {
       w = this.w;
     const level = era(n.knowledge);
     const weather = climate(w, this.tick, this.laws, this.fronts, t.x, t.y);
+    // An explicit building order has first choice of incoming supplies.
+    // Otherwise routine upgrades can consume every last stone indefinitely.
+    const priority = t.project && !t.project.auto;
+    if (priority) construct(this, t, level);
+    const reserve = reservedStone(this, t);
     t.houses = t.houses.filter((b) => {
       if (w.read(b.x, b.y) === 9 || !this.walk(b.x, b.y)) b.hp -= 40;
       if (b.hp <= 0) return false;
@@ -738,7 +745,7 @@ export class Game {
         if (
           b.kind < sites.smokehouse &&
           level >= b.level &&
-          s[2] > 4 &&
+          s[2] > 4 + reserve &&
           b.level < 3
         ) {
           b.level++;
@@ -751,13 +758,17 @@ export class Game {
     });
     if (
       t.port &&
-      (!water(w.read(t.port.x, t.port.y)) ||
+      (!navigable(w.read(t.port.x, t.port.y)) ||
         !t.houses.some((b) => b.kind === 8))
     )
       t.port = undefined;
     if (!t.houses.length && !this.walk(t.x, t.y)) return;
     const standard = t.houses.filter((h) => h.kind < 11 && h.kind !== 8);
-    if (s[1] >= 4 && s[2] >= 2 && standard.length < Math.min(40, t.pop + 2)) {
+    if (
+      s[1] >= 4 &&
+      s[2] >= 2 + reserve &&
+      standard.length < Math.min(40, t.pop + 2)
+    ) {
       const a = standard.length;
       let kind =
         [0, 1, 2, 3, 4, 5, 6, 7].find(
@@ -811,7 +822,7 @@ export class Game {
       s[1]--;
       s[5] += has(t, sites.foundry) ? 2 : 1;
     }
-    construct(this, t, level);
+    if (!priority) construct(this, t, level);
     if (
       t.houses.some((b) => b.kind === 6) &&
       (level < 2 ? s[1] > 2 : s[5] > 0) &&
@@ -917,7 +928,11 @@ export class Game {
           s[0] -= 50;
           break;
         }
-        if (t.port ? !water(w.read(x, y)) : !this.walk(x, y)) break;
+        if (t.port) {
+          const prev = route[route.length - 1] ?? t.port;
+          if (!navigable(w.read(x, y)) || !openCorner(w, prev.x, prev.y, x, y))
+            break;
+        } else if (!this.walk(x, y)) break;
         route.push({ x, y });
       }
     }
@@ -946,16 +961,17 @@ export class Game {
         for (let step = 0; step < boost && a.route.length; step++) {
           const q = a.route.pop()!;
           const m = this.w.read(q.x, q.y);
-          if (
-            a.mode !== 3 &&
-            !materials[m].walk &&
-            !(
-              water(m) &&
-              (a.kind.includes("Флот") ||
-                a.kind === "Корабль" ||
-                a.kind === "Рыбаки")
-            )
-          ) {
+          // Only the sea leg may carry a vessel. Older saves without the
+          // leg indices keep their historical mixed-mode routes until arrival.
+          const j = a.route.length;
+          const passable = a.seaLeg
+            ? j >= a.seaLeg[0] && j <= a.seaLeg[1]
+              ? navigable(m) && openCorner(this.w, a.x, a.y, q.x, q.y)
+              : materials[m].walk
+            : a.kind === "Рыбаки" || (a.kind === "Корабль" && j > 0)
+              ? navigable(m)
+              : materials[m].walk || (a.kind.includes("Флот") && water(m));
+          if (a.mode !== 3 && !passable) {
             if (a.kind.includes("Караван")) {
               refund(this, a);
               if (!a.aid)
