@@ -14,6 +14,8 @@ import { inspectAt, pickResident } from "./inspect";
 import { almanac, lookup, roster } from "../sim/almanac";
 import { adultAge } from "../sim/entities/people";
 import { rules } from "../sim/registry/laws";
+import { cancelProject, order } from "../sim/projects";
+import { projectReason, projectStart } from "../sim/registry/projects";
 import { fauna } from "../sim/registry/fleet";
 import { demo, populate } from "../sim/scenarios";
 import { stress, memory } from "../sim/stress";
@@ -125,16 +127,27 @@ function inspect() {
   if (!spot) return;
   return inspectAt(g, spot, selected, person, following, english);
 }
-function focusTown(id: number) {
+function focusTown(id: number, site?: number) {
   const t = g.towns[id];
   if (!t?.pop) return;
   selected = id;
   person = serial = -1;
   following = false;
-  spot = { x: t.x, y: t.y };
-  c.x = t.x + 0.5;
-  c.y = t.y + 0.5;
-  c.z = Math.max(c.min, Math.min(17, Math.max(6, Math.min(c.w, c.h) / 64)));
+  const target =
+    site === undefined
+      ? t
+      : t.project?.id === site
+        ? t.project
+        : (t.houses.find((b) => b.kind === projectStart + site && b.hp > 0) ??
+          t);
+  spot = { x: target.x, y: target.y };
+  c.x = spot.x + 0.5;
+  c.y = spot.y + 0.5;
+  c.z =
+    target !== t
+      ? Math.min(30, Math.max(13, Math.min(c.w, c.h) / 32))
+      : Math.max(c.min, Math.min(17, Math.max(6, Math.min(c.w, c.h) / 64)));
+  c.pan(0, 0);
   zoom = 1;
   send({ card: inspect() });
 }
@@ -393,6 +406,23 @@ self.onmessage = ({ data: d }) => {
           n.policy = d.policy;
         break;
       }
+      case "commission": {
+        const t = g.towns[d.town];
+        if (!t?.pop) break;
+        let result;
+        if (d.cancel && t.project?.id === d.id) cancelProject(g, t);
+        else if (!d.cancel) result = order(g, t, d.id);
+        send({
+          almanac: almanac(g),
+          selectedTown: d.town,
+          card: inspect(),
+          projectNotice:
+            result && result !== "ready"
+              ? projectReason[result][+english]
+              : undefined,
+        });
+        break;
+      }
       case "almanac":
         send({ almanac: almanac(g), selectedTown: d.town ?? selected });
         break;
@@ -400,7 +430,7 @@ self.onmessage = ({ data: d }) => {
         if (g.towns[d.town]?.pop) send({ roster: roster(g, d.town) });
         break;
       case "town":
-        focusTown(d.id);
+        focusTown(d.id, d.site);
         break;
       case "person":
         focusPerson(d.serial);

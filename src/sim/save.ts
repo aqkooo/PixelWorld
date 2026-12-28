@@ -9,7 +9,8 @@ import { maxLinks } from "./exchange";
 import { capacity, fields } from "./entities/people";
 import { jobs, traits } from "./registry/tools";
 import { fauna } from "./registry/fleet";
-import { services, serviceStart } from "./registry/services";
+import { projects, projectStart } from "./registry/projects";
+import { validProject } from "./projects";
 export function save(g: Game) {
   const { w, p, r, ...data } = g;
   return JSON.stringify({
@@ -411,12 +412,13 @@ export function restore(json: string) {
           !w.inside(b.x, b.y) ||
           !Number.isInteger(b.kind) ||
           b.kind < 0 ||
-          b.kind >= serviceStart + services.length ||
+          b.kind >= projectStart + projects.length ||
           !Number.isFinite(b.hp) ||
           ![1, 2, 3].includes(b.level),
       )
     )
       invalid();
+  for (const t of g.towns) if (!validProject(g, t)) invalid();
   for (const a of g.trips)
     if (
       !g.towns[a.source] ||

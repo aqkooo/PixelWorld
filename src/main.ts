@@ -395,7 +395,7 @@ worker.onmessage = async ({ data: d }) => {
     group("Земля");
   }
   if (d.card) profile(d.card);
-  if (d.almanac) reports.update(d.almanac, d.selectedTown);
+  if (d.almanac) reports.update(d.almanac, d.selectedTown, d.projectNotice);
   if (d.roster) reports.roster(d.roster);
   if (d.status) {
     timeline(d.realms, d.selected);

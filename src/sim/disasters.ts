@@ -1,4 +1,6 @@
 import { surge } from "./waterCycle";
+import { has } from "./community";
+import { sites } from "./registry/projects";
 import type { Game } from "./game";
 import { powers, radiusFor, Hazard } from "./registry/disasters";
 import { clamp } from "./world/world";
@@ -70,6 +72,7 @@ function warning(g: Game, h: Hazard) {
       id === 7 ||
       gravity ||
       g.nations[g.towns[p.town[i]].nation].satellite ||
+      has(g.towns[p.town[i]], sites.radar) ||
       g.tick % 2 === 0
     )
       move(g, h, i, gravity);

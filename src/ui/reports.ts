@@ -4,6 +4,11 @@ import { villager } from "../render/life";
 import { hash } from "../sim/math/rng";
 import { jobs, buildings, traits } from "../sim/registry/tools";
 import { services, serviceStart, supplies } from "../sim/registry/services";
+import {
+  projects,
+  projectReason,
+  projectStart,
+} from "../sim/registry/projects";
 import { eras, facilities } from "../sim/registry/eras";
 import type { Citizen, TownReport } from "../sim/almanac";
 import type { Card } from "../app/inspect";
@@ -88,6 +93,7 @@ export function portrait(p: Citizen, t: TownReport, h = 36) {
   );
 }
 export function building(kind: number, t: TownReport) {
+  if (kind >= projectStart) return projects[kind - projectStart].name[+english];
   if (kind === 0 && t.age >= 4) return tr("Фонтан");
   if (kind === 10 && t.age >= 9) return tr("Жилой дом");
   if (kind < buildings.length) return tr(buildings[kind]);
@@ -121,7 +127,10 @@ export function health(p: Citizen) {
   meter.append(fill);
   return meter;
 }
-export function inspector(send: Send, open: (town: number) => void) {
+export function inspector(
+  send: Send,
+  open: (town: number, build?: boolean) => void,
+) {
   const el = byId,
     container = el("card"),
     profile = el("profile");
@@ -170,6 +179,9 @@ export function inspector(send: Send, open: (town: number) => void) {
   };
   el("townInfo").onclick = () => {
     if (card?.place) open(card.town);
+  };
+  el("townProject").onclick = () => {
+    if (card?.place) open(card.town, true);
   };
   const showPerson = (p: Citizen, t: TownReport, d: Card) => {
     const row = make("div", "person-summary");
@@ -257,7 +269,11 @@ export function inspector(send: Send, open: (town: number) => void) {
         ),
       );
       profile.append(info);
-      if (h.kind >= serviceStart)
+      if (h.kind >= projectStart)
+        profile.append(
+          make("small", "", projects[h.kind - projectStart].text[+english]),
+        );
+      else if (h.kind >= serviceStart)
         profile.append(
           make("small", "", services[h.kind - serviceStart][english ? 5 : 4]),
         );
@@ -275,6 +291,19 @@ export function inspector(send: Send, open: (town: number) => void) {
       pair(l("Гарнизон", "Garrison"), fmt(t.soldiers)),
     );
     if (t.pop) profile.append(pair(l("Глава города", "Mayor"), t.mayor));
+    if (t.project) {
+      const item = projects[t.project.id];
+      profile.append(
+        pair(
+          item.name[+english],
+          Math.floor((100 * t.project.work) / item.steps) + "%",
+        ),
+      );
+      if (t.project.status !== "ready")
+        profile.append(
+          make("small", "urgent", projectReason[t.project.status][+english]),
+        );
+    }
     el("focusTown").textContent = l("К центру", "Centre");
   }
   return (d: Card) => {
@@ -284,6 +313,7 @@ export function inspector(send: Send, open: (town: number) => void) {
       p = d.resident;
     el("actions").hidden = !t;
     el("cardLinks").hidden = !t?.pop;
+    el("townProject").hidden = !t?.pop || !!p;
     el("star").textContent = d.star ? "★" : "☆";
     el("star").title = p
       ? l("Избранный житель", "Favourite person")

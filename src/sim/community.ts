@@ -4,6 +4,7 @@ import { hash } from "./math/rng";
 import { firehouse, school, services, serviceStart } from "./registry/services";
 import { accessRoad, buildSite } from "./world/settlements";
 import { heightAt } from "./world/rivers";
+import { sites } from "./registry/projects";
 
 export const has = (t: Town, kind: number) =>
   t.houses.some((b) => b.kind === kind && b.hp > 0);
@@ -18,7 +19,13 @@ export function housing(t: Town) {
 }
 export function reserves(t: Town) {
   const store = t.houses.find((b) => b.kind === 3 && b.hp > 0);
-  return 64 + 8 * t.pop + (store ? store.level * (80 + 2 * t.pop) : 0);
+  return (
+    64 +
+    8 * t.pop +
+    (store ? store.level * (80 + 2 * t.pop) : 0) +
+    (has(t, sites.smokehouse) ? 64 : 0) +
+    (has(t, sites.silo) ? 240 : 0)
+  );
 }
 // End-of-season spoilage and finite warehouse space keep crop failures relevant.
 export function storeGoods(t: Town) {
@@ -49,7 +56,8 @@ export function publicWorks(g: Game, t: Town, age: number) {
 export function fightFires(g: Game) {
   if (!g.w.fires.size) return;
   for (const t of g.towns) {
-    if (!t.pop || !has(t, firehouse) || !has(t, 4)) continue;
+    if (!t.pop || !has(t, firehouse) || (!has(t, 4) && !has(t, sites.aqueduct)))
+      continue;
     let budget = t.economy.power ? 8 : 3;
     const extinguish = (x: number, y: number) => {
       if (g.w.read(x, y) !== 9) return;

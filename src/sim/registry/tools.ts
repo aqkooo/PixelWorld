@@ -92,6 +92,7 @@ export const events = [
   "Торговля",
   "Эпохи",
   "Жители",
+  "Проекты",
 ];
 export const layers = [
   "Природа",

@@ -5,6 +5,8 @@ import { buildSite, accessRoad } from "./world/settlements";
 import { has } from "./community";
 import { clinic, school, park } from "./registry/services";
 import { adultAge } from "./entities/people";
+import { sites } from "./registry/projects";
+import { support } from "./projects";
 export function develop(g: Game, t: Town) {
   const n = g.nations[t.nation],
     s = t.stock,
@@ -45,13 +47,18 @@ export function develop(g: Game, t: Town) {
     }
   }
   const labor = Math.min(6, Math.ceil(t.pop / 10));
-  e.power = works(7) ? (green ? 22 : 15) : 0;
+  const wind = has(t, sites.wind);
+  e.power = (works(7) ? (green ? 22 : 15) : 0) + (wind ? 8 : 0);
   if (age >= 8) e.coal = Math.min(100, e.coal + labor + (production ? 3 : 0));
   if (works(2)) e.oil = Math.min(100, e.oil + labor);
   if (works(1) && e.power < 12 && e.coal >= 2) {
     e.coal -= 2;
     e.power += 14;
     e.smog += green ? 1 : 3;
+  }
+  if (e.coal > 0 && has(t, sites.hoist)) {
+    e.coal--;
+    s[3] += 2;
   }
   if (works(0) && s[3] > 0 && (e.power >= 2 || e.coal > 0)) {
     if (e.power >= 2) e.power -= 2;
@@ -65,7 +72,7 @@ export function develop(g: Game, t: Town) {
   }
   if (works(2) && e.oil && s[0] < t.pop * 20) {
     e.oil--;
-    s[0] += labor * 3;
+    s[0] += labor * (has(t, sites.silo) ? 5 : 3);
   }
   if (works(4) && e.power >= 1) {
     e.power--;
@@ -80,7 +87,7 @@ export function develop(g: Game, t: Town) {
   if (works(5) && e.power >= 2 && s[2] >= 1 && e.chips < 80) {
     s[2]--;
     e.power -= 2;
-    e.chips += 3;
+    e.chips += has(t, sites.lab) ? 5 : 3;
   }
   if (age >= 13 && e.chips && works(0) && e.power >= 1) {
     e.power--;
@@ -89,24 +96,27 @@ export function develop(g: Game, t: Town) {
   e.signal = +(works(6) && e.power >= 1);
   if (e.signal) {
     e.power--;
-    n.gold += labor;
+    n.gold += labor * (has(t, sites.exchange) ? 2 : 1);
   }
   e.ai = +(works(8) && e.power >= 4 && e.chips > 0);
   if (e.ai) {
     e.power -= 4;
     e.chips--;
-    s[5] += 3;
-    s[0] += labor * 2;
+    const productivity = has(t, sites.robotics) ? 2 : 1;
+    s[5] += 3 * productivity;
+    s[0] += labor * 2 * productivity;
   }
+  support(g, t);
   const garden = has(t, park);
   e.smog = clamp(
-    e.smog - (green ? 8 : works(7) ? 5 : 1) - Number(garden),
+    e.smog - (green ? 8 : works(7) ? 5 : 1) - Number(garden) - (wind ? 3 : 0),
     0,
     100,
   );
   e.health =
     (age >= 7 ? 18 : 0) +
     (has(t, clinic) ? 14 : 0) +
+    (has(t, sites.aqueduct) ? 8 : 0) +
     (age >= 9 && e.power ? 22 : 0) +
     (care ? 20 : 0) +
     e.ai * 18;
@@ -119,6 +129,7 @@ export function develop(g: Game, t: Town) {
         e.literacy +
           1 +
           Number(has(t, school)) * 2 +
+          Number(has(t, sites.press)) * 3 +
           Number(age >= 6) +
           Number(science) * 3 +
           e.signal * 2,
@@ -173,6 +184,7 @@ export function develop(g: Game, t: Town) {
     }
   }
   const bonus =
+    (has(t, sites.observatory) ? 3 : 0) +
     (science ? 4 : 0) +
     (age >= 4 ? 1 : 0) +
     (age >= 6 ? 1 : 0) +

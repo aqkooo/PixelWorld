@@ -10,6 +10,7 @@ import {
   governments,
 } from "../sim/registry/eras";
 import { english, tr } from "./language";
+import { projects } from "../sim/registry/projects";
 const lang = +english;
 type Realm = {
   id: number;
@@ -26,6 +27,14 @@ type Realm = {
   buildings: number[];
 };
 export function eventText(a: { type: number; msg: string }) {
+  if (a.type === 7) {
+    const project = projects.find((item) =>
+      a.msg.endsWith(" · " + item.name[0]),
+    );
+    return project
+      ? a.msg.slice(0, -project.name[0].length) + project.name[lang]
+      : a.msg;
+  }
   if (a.type !== 5) return tr(a.msg);
   return a.msg.replace(
     / · (\d+)$/,

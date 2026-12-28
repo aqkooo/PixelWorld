@@ -6,6 +6,12 @@ import type {
   TownReport,
 } from "../sim/almanac";
 import { eras, modes } from "../sim/registry/eras";
+import {
+  projects,
+  materialsNeeded,
+  projectStart,
+  projectReason,
+} from "../sim/registry/projects";
 import { supplies, serviceStart, services } from "../sim/registry/services";
 import { jobs } from "../sim/registry/tools";
 import { seasons } from "../sim/registry/laws";
@@ -255,17 +261,19 @@ export function atlas(send: Send, inspect: () => void) {
     metric = 0,
     current = -1;
   const towns = new Map<number, TownReport>();
+  let notice = "";
   const titles = [
     l("Мир", "World"),
     l("Города", "Towns"),
     l("Жители", "People"),
     tr("Торговля"),
     "★ " + l("Избранное", "Favourites"),
+    tr("Проекты"),
   ];
-  const jump = (action: "person" | "town", id: number) => {
+  const jump = (action: "person" | "town", id: number, site?: number) => {
     dialog.close();
     inspect();
-    send(action, action === "town" ? { id } : { serial: id });
+    send(action, action === "town" ? { id, site } : { serial: id });
   };
   function personRow(p: Citizen) {
     const t = towns.get(p.town);
@@ -449,6 +457,7 @@ export function atlas(send: Send, inspect: () => void) {
       heading(t.mayor, l("Глава города", "Mayor")),
     );
     body.append(row, banner);
+    banner.append(button(tr("Проекты") + " ›", () => select(5)));
     const e = t.economy;
     const items = stack(
       tile(
@@ -473,7 +482,9 @@ export function atlas(send: Send, inspect: () => void) {
     for (const kind of new Set(t.services)) {
       const b = make("div", "service-item");
       b.append(townSprite(t, kind, 36), make("span", "", building(kind, t)));
-      if (kind >= serviceStart)
+      if (kind >= projectStart)
+        b.title = projects[kind - projectStart].text[+english];
+      else if (kind >= serviceStart)
         b.title = String(services[kind - serviceStart][4 + Number(english)]);
       servicesList.append(b);
     }
@@ -501,6 +512,179 @@ export function atlas(send: Send, inspect: () => void) {
     );
     body.append(extra, make("div", "roster-body"));
     send("roster", { town: t.id });
+  }
+  function commission() {
+    const t = towns.get(current) ?? data.towns[0];
+    if (!t) {
+      body.append(
+        make(
+          "p",
+          "atlas-empty",
+          l(
+            "Для строительства нужен город.",
+            "Settle a town to begin building.",
+          ),
+        ),
+      );
+      return;
+    }
+    current = t.id;
+    const lang = +english;
+    const controls = make("div", "atlas-filters");
+    const town = choice(
+      l("Выбрать город", "Choose town"),
+      data.towns.map((a) => a.name + " · " + eras[a.age][lang]),
+      data.towns.indexOf(t),
+      (k) => {
+        current = data.towns[k].id;
+        select(5);
+      },
+    );
+    controls.append(
+      town,
+      button(
+        t.project
+          ? l("К стройке ↗", "Locate site ↗")
+          : l("На карте ↗", "On map ↗"),
+        () => jump("town", t.id, t.project?.id),
+        "highlight",
+      ),
+    );
+    body.append(controls);
+    if (notice) {
+      body.append(make("p", "urgent", notice));
+      notice = "";
+    }
+    const active = t.project;
+    if (active) {
+      const item = projects[active.id];
+      const panel = make("div", "project-active");
+      const title = make("div", "atlas-banner");
+      const status = projectReason[active.status][lang];
+      const info = heading(
+        item.name[lang],
+        status + " · " + active.work + "/" + item.steps,
+      );
+      const bar = make("progress");
+      bar.max = item.steps;
+      bar.value = active.work;
+      bar.setAttribute("aria-label", status);
+      info.append(bar);
+      const stop = button(l("Вернуть ресурсы", "Refund"), () =>
+        send("commission", { town: t.id, id: active.id, cancel: true }),
+      );
+      stop.title = l(
+        "Прекратить стройку и вернуть использованные материалы",
+        "Cancel construction and recover all materials",
+      );
+      title.append(townSprite(t, active.id + projectStart, 48), info, stop);
+      panel.append(
+        title,
+        make("small", "", item.text[lang]),
+        make(
+          "small",
+          "",
+          l(
+            "Для продолжения закройте Атлас и включите время.",
+            "Close the atlas and resume time for work to continue.",
+          ),
+        ),
+      );
+      body.append(panel);
+    } else {
+      body.append(
+        make(
+          "p",
+          "project-tip",
+          l(
+            "Выберите стройку. Каждые 20 шагов рабочие берут часть материалов. Если чего-то не хватит, они дождутся поставки.",
+            "Pick a project. Crews use a share of materials every 20 ticks and wait for supplies if necessary.",
+          ),
+        ),
+      );
+    }
+    const suppliesRow = make("div", "project-stocks");
+    for (const key of materialsNeeded)
+      suppliesRow.append(pair(supplies[key][lang], fmt(t.stock[key])));
+    body.append(suppliesRow);
+    const list = make("div", "atlas-list"),
+      groups = [
+        l("Доступны", "Available"),
+        l("Построены", "Completed"),
+        l("Будущие эпохи", "Future eras"),
+      ];
+    const counts = [0, 0, 0];
+    const phase = (id: number) =>
+      t.services.includes(projectStart + id) ? 1 : id > t.age ? 2 : 0;
+    const entries = projects
+      .map((item, id) => ({ item, id, bucket: phase(id) }))
+      .filter((v) => v.id !== active?.id);
+    for (const v of entries) counts[v.bucket]++;
+    let category = counts[0] ? 0 : counts[1] ? 1 : 2;
+    function draw() {
+      list.replaceChildren();
+      const sorted = entries
+        .filter((v) => v.bucket === category)
+        .sort((a, b) => (category === 0 ? b.id - a.id : a.id - b.id));
+      for (const { item, id, bucket } of sorted) {
+        const row = make("div", "project-row");
+        const meta = heading(item.name[lang], eras[id][lang]);
+        meta.append(make("p", "", item.text[lang]));
+        if (bucket === 0) {
+          const cost = make("div", "cost");
+          for (const [i, k] of materialsNeeded.entries()) {
+            if (!item.cost[i]) continue;
+            cost.append(
+              make(
+                "span",
+                item.cost[i] > t.stock[k] ? "urgent" : "",
+                supplies[k][lang] + " " + item.cost[i],
+              ),
+            );
+          }
+          meta.append(cost);
+        }
+        row.append(townSprite(t, projectStart + id, 54), meta);
+        if (!bucket && !active) {
+          const b = button(l("Строить", "Build"), () => {
+            b.disabled = true;
+            send("commission", { town: t.id, id });
+          });
+          b.setAttribute("aria-label", b.textContent + " · " + item.name[lang]);
+          b.dataset.project = String(id);
+          row.append(b);
+        } else if (bucket === 1)
+          row.append(
+            button(l("Найти ↗", "Locate ↗"), () => jump("town", t.id, id)),
+          );
+        list.append(row);
+      }
+      if (!sorted.length)
+        list.append(
+          make(
+            "div",
+            "atlas-empty",
+            l(
+              "В этой группе пока нет проектов.",
+              "There are no projects in this group.",
+            ),
+          ),
+        );
+    }
+    const filters = make("div", "project-filters");
+    groups.forEach((s, i) => {
+      const b = button(s + " " + counts[i], () => {
+        category = i;
+        [...filters.children].forEach((btn, j) =>
+          btn.setAttribute("aria-pressed", String(i === j)),
+        );
+        draw();
+      });
+      b.setAttribute("aria-pressed", String(category === i));
+      filters.append(b);
+    });
+    body.append(filters, list);
+    draw();
   }
   function roster(d: Roster) {
     const box = body.querySelector(".roster-body");
@@ -640,20 +824,21 @@ export function atlas(send: Send, inspect: () => void) {
     for (const [j, b] of [...tabs.children].entries())
       b.setAttribute("aria-pressed", String(j === i));
     body.replaceChildren();
-    [overview, cities, residents, links, favourites][i]();
+    [overview, cities, residents, links, favourites, commission][i]();
     body.scrollTop = 0;
   }
   titles.forEach((s, i) => tabs.append(button(s, () => select(i))));
-  function open(id?: number) {
+  function open(id?: number, build = false) {
     if (dialog.open) return;
-    tab = id === undefined ? 0 : 2;
+    tab = build ? 5 : id === undefined ? 0 : 2;
     body.replaceChildren();
     dialog.showModal();
     send("almanac", { town: id });
   }
-  function update(d: Report, id: number) {
+  function update(d: Report, id: number, message = "") {
     if (!dialog.open) return;
     data = d;
+    notice = message;
     current = id;
     el("atlasDate").textContent = calendar(data.now.tick);
     towns.clear();

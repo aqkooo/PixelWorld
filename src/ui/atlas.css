@@ -512,6 +512,148 @@ button.metric {
     max-width: 43%;
   }
 }
+.project-stocks,
+.project-row,
+.project-filters,
+.cost {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.project-stocks {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  background: #102338;
+  padding: 6px 12px;
+  border-radius: 7px;
+}
+.project-filters {
+  gap: 4px;
+  margin: 10px 0;
+  flex-wrap: wrap;
+}
+.project-filters button {
+  flex: auto;
+  font-size: 13px;
+  padding-inline: 6px;
+}
+.project-filters button[aria-pressed="true"] {
+  background: #24545a;
+  color: #96ffd4;
+  border-color: var(--mint);
+  text-shadow: none;
+}
+.project-active {
+  background: #1c4251;
+  padding: 8px 12px;
+  border: 1px solid #669598;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+.project-active .atlas-banner {
+  margin-bottom: 5px;
+}
+.project-active progress {
+  height: 9px;
+  width: min(100%, 250px);
+  accent-color: var(--mint);
+}
+.project-active small,
+.project-tip {
+  font-size: 13px;
+  color: var(--quiet);
+}
+.project-active small {
+  display: block;
+  margin-top: 5px;
+}
+.project-active small:first-of-type {
+  color: #e4f6fa;
+}
+.project-row {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #1d354d;
+  border: 1px solid #465e76;
+}
+.project-row .report-heading {
+  flex: 1;
+  gap: 4px;
+}
+.project-row p {
+  font-size: 13px;
+  margin: 0 auto 0 0;
+  line-height: 1.35;
+  color: #dbe8ef;
+}
+.project-row .report-heading > span {
+  color: var(--gold);
+  font-size: 12px;
+}
+.project-row button,
+.project-active button {
+  font-size: 13px;
+  white-space: normal;
+}
+.cost {
+  flex-wrap: wrap;
+  column-gap: 10px;
+  row-gap: 2px;
+  margin-top: 1px;
+}
+.cost span:not(.urgent) {
+  color: var(--mint);
+  font-size: 12px;
+}
+@media (max-width: 610px) {
+  #atlasTabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+  }
+  #atlasTabs button {
+    min-width: 0;
+    min-height: 30px;
+    padding: 3px;
+    font-size: 12px;
+  }
+  .project-stocks {
+    padding: 5px 7px;
+    column-gap: 6px;
+    row-gap: 2px;
+  }
+  .project-row,
+  .project-active .atlas-banner {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 7px;
+    padding: 8px;
+  }
+  .project-active .atlas-banner {
+    padding: 0;
+  }
+  .project-row button,
+  .project-active button {
+    grid-column: 2;
+  }
+  .project-row .report-heading strong {
+    font-size: 15px;
+  }
+  .project-filters button {
+    font-size: 12px;
+  }
+}
+@media (max-height: 470px) {
+  #atlasTabs {
+    flex-wrap: nowrap;
+    display: flex;
+    overflow: auto;
+  }
+  #atlasTabs button {
+    min-width: max-content;
+  }
+}
 @media (max-height: 500px) {
   #almanac {
     padding: 10px 14px;

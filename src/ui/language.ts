@@ -101,6 +101,7 @@ pairs(
   "Атлас|Атлас мира|Перепись|Разделы атласа|Что переименовать|Жителя уже нет в живых|Новый житель|Государство|Поселение|Новое имя|Причал|Водяная мельница|Фонтан|Жилой дом|Мельница",
   "Atlas|World atlas|Census|Atlas sections|Rename target|This person has passed away|New resident|Realm|Town|New name|Pier|Watermill|Fountain|Apartments|Mill",
 );
+pairs("Проекты", "Projects");
 export function local(ru: string, en: string) {
   return english ? en : ru;
 }

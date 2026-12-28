@@ -36,6 +36,8 @@ import {
   storeGoods,
 } from "./community";
 import { station, watchtower } from "./registry/services";
+import { construct } from "./projects";
+import { sites, type Project } from "./registry/projects";
 import { nature, Point, Beast } from "./nature";
 import { relations } from "./registry/tools";
 import { advance } from "./industry";
@@ -56,6 +58,8 @@ export type Nation = {
   star: boolean;
 };
 export type Town = Point & {
+  project?: Project;
+  nextProject?: number;
   name: string;
   nation: number;
   pop: number;
@@ -677,7 +681,9 @@ export class Game {
         s[0] +=
           Math.round(base * weather.yield) +
           fieldBonus(this, b.x, b.y) +
-          irrigation;
+          irrigation +
+          (weather.degrees > 0 && has(t, sites.terraces) ? 2 : 0) +
+          (weather.wet < 95 && has(t, sites.radar) ? 3 : 0);
       }
       if (level === 0 && b.kind === 0) s[0] += 3;
       if (b.kind === 8) s[0] += t.culture === 2 ? 10 : 6;
@@ -691,7 +697,12 @@ export class Game {
           b.hp = 100;
           s[1] -= 2;
         }
-        if (level >= b.level && s[2] > 4 && b.level < 3) {
+        if (
+          b.kind < sites.smokehouse &&
+          level >= b.level &&
+          s[2] > 4 &&
+          b.level < 3
+        ) {
           b.level++;
           s[2] -= 4;
           b.hp = 100;
@@ -743,12 +754,26 @@ export class Game {
       }
     }
     if (this.tick % 100 === 0) publicWorks(this, t, level);
+    if (has(t, sites.quarry)) s[2] += 2;
+    if (s[0] < t.pop * 2 && has(t, sites.smokehouse) && this.laws.foodChain) {
+      let hunters = 0;
+      this.p.near(t.x, t.y, 22, (j) => {
+        if (
+          this.p.town[j] === i &&
+          this.p.job[j] === 7 &&
+          this.p.age[j] >= adultAge
+        )
+          hunters++;
+      });
+      s[0] += Math.min(6, hunters * 2);
+    }
     if (t.culture === 1 && this.tick % 100 === 0) s[2]++;
     if (level >= 2 && s[3] && s[1] && t.pop >= 5) {
       s[3]--;
       s[1]--;
-      s[5]++;
+      s[5] += has(t, sites.foundry) ? 2 : 1;
     }
+    construct(this, t, level);
     if (
       t.houses.some((b) => b.kind === 6) &&
       (level < 2 ? s[1] > 2 : s[5] > 0) &&
@@ -926,6 +951,7 @@ export class Game {
         const defense =
           (this.nations[b.nation].knowledge >= 500 ? 2 : 0) +
           (has(b, watchtower) ? 3 : 0) +
+          (has(b, sites.fortress) ? 5 : 0) +
           b.soldiers +
           b.pop / 12 +
           this.nations[b.nation].knowledge / 130;

@@ -1,4 +1,6 @@
 import { bitmap, Pen, stamp, type Context } from "./pixel";
+import { landmark } from "./landmarks";
+import { projectStart } from "../sim/registry/projects";
 import type { Town, House } from "../sim/game";
 import { hash } from "../sim/math/rng";
 import {
@@ -529,10 +531,18 @@ export function architecture(
   lit: boolean,
   season: number,
 ) {
-  if (kind === 10 && age >= 9) kind = 30;
+  if (kind >= projectStart) return landmark(kind, lit, season);
+  const towerBlock = kind === 10 && age >= 9;
   const style = kind === 2 || kind === park ? season : 0;
   return bitmap(
-    ["building", kind, theme, variant, Number(lit), style].join("/"),
+    [
+      "building",
+      towerBlock ? "tower" : kind,
+      theme,
+      variant,
+      Number(lit),
+      style,
+    ].join("/"),
     30,
     32,
     (p) => {
@@ -544,7 +554,7 @@ export function architecture(
       else if (kind === 7) market(p, tiles[theme]);
       else if (kind === 8) dock(p, theme);
       else if (kind === 20) mill(p);
-      else if (kind >= 11) industry(p, kind === 30 ? 10 : kind, lit, variant);
+      else if (kind >= 11 || towerBlock) industry(p, kind, lit, variant);
       else cottage(p, kind, variant, theme, lit);
     },
   );
@@ -633,7 +643,9 @@ export function building(
   rect(-4, -2, 20, 4, "#14312539");
   stamp(
     ctx,
-    architecture(kind, t.culture, variant, age, glow, season),
+    kind >= projectStart
+      ? landmark(kind, glow, season, tick)
+      : architecture(kind, t.culture, variant, age, glow, season),
     x,
     base,
     scale,

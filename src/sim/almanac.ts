@@ -2,6 +2,7 @@ import type { Game, Town } from "./game";
 import { census, housing, reserves } from "./community";
 import { era } from "./registry/eras";
 import { adultAge } from "./entities/people";
+import { projectStatus } from "./projects";
 
 export const yearLength = 160;
 export const maxSamples = 120;
@@ -142,6 +143,9 @@ export function townReport(g: Game, id: number) {
     mayor: t.pop ? g.p.name(t.mayor) : "",
     ruler: t.pop ? g.p.name(n.king) : "",
     port: !!t.port,
+    project: t.project
+      ? { ...t.project, status: projectStatus(g, t, t.project) }
+      : undefined,
   };
 }
 export type TownReport = ReturnType<typeof townReport>;

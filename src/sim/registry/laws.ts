@@ -1,5 +1,12 @@
 export const rules = [
   [
+    "projects",
+    "Инициатива городов",
+    "Town initiative",
+    "При избытке припасов города сами начинают особые стройки",
+    "Towns with spare supplies commission their own landmarks",
+  ],
+  [
     "seasons",
     "Смена сезонов",
     "Seasons",

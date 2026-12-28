@@ -4,6 +4,7 @@ import { names } from "./labels";
 import { corridors } from "./corridors";
 import { air, observe, twilight, type ViewOptions } from "./atmosphere";
 import { building } from "./architecture";
+import { scaffold } from "./landmarks";
 import { drawCritters, drawPeople, drawTransport } from "./life";
 import { seasonAt } from "../sim/climate";
 import { era } from "../sim/registry/eras";
@@ -90,9 +91,14 @@ export function sprites(
       g.w.c.template === 6 && t.y > g.w.c.height * 0.5,
       g.laws.seasons,
     );
-    const ordered = [...t.houses].sort((a, b) => a.y - b.y);
+    const ordered = t.project ? [...t.houses, t.project] : [...t.houses];
+    ordered.sort((a, b) => a.y - b.y);
     for (const b of ordered) {
       const { x, y } = c.worldToScreen(b.x + 0.5, b.y + 0.5);
+      if ("work" in b) {
+        scaffold(ctx, b, x, y, z, phase, season);
+        continue;
+      }
       if (x < -90 || x > w + 90 || y < -25 || y > h + 180 || b.hp <= 0)
         continue;
       building(
