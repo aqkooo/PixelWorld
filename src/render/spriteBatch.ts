@@ -1,3 +1,4 @@
+import { footprint } from "./footprint";
 import { drawWeatherEvents } from "./weatherEvents";
 import { atlasFrame } from "./chart";
 import { names } from "./labels";
@@ -20,6 +21,7 @@ export function sprites(
   g: Game,
   c: Camera,
   layer: number,
+  tool: string,
   mx: number,
   my: number,
   r: number,
@@ -186,14 +188,5 @@ export function sprites(
       for (let i = 0; i < Math.min(q.y, h); i += 6)
         rect(q.x + Math.sin(i) * 4, i, 4, 7, "white");
   }
-  if (!cursor) return;
-  const q = c.screenToWorld(mx, my),
-    b = c.worldToScreen(Math.floor(q.x) + 0.5, Math.floor(q.y) + 0.5),
-    radius = Math.max(2, (r + 0.5) * z);
-  ctx.strokeStyle = "#fffbe4";
-  ctx.beginPath();
-  if (square || !r)
-    ctx.rect(b.x - radius, b.y - radius, radius * 2, radius * 2);
-  else ctx.arc(b.x, b.y, radius, 0, Math.PI * 2);
-  ctx.stroke();
+  if (cursor) footprint(ctx, g, c, mx, my, tool, r, square);
 }

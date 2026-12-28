@@ -137,6 +137,17 @@ export function inspector(
   let card: Card | undefined,
     last = "",
     identity = "";
+  function expand(active: boolean) {
+    container.classList.toggle("expanded", active);
+    container.scrollTop = 0;
+    const toggle = el("expandCard");
+    toggle.setAttribute("aria-expanded", String(active));
+    toggle.textContent = active
+      ? l("Свернуть", "Collapse")
+      : l("Подробности", "Details");
+  }
+  el("expandCard").onclick = () =>
+    expand(!container.classList.contains("expanded"));
   const dialog = el("naming") as HTMLDialogElement;
   const scope = el("renameScope") as HTMLSelectElement,
     input = el("nameField") as HTMLInputElement;
@@ -258,6 +269,18 @@ export function inspector(
       heading(t.name, t.realm + " · " + eras[t.age][+english]),
     );
     profile.append(row);
+    const site = t.project;
+    const context = site
+      ? projects[site.id].name[+english] +
+        " · " +
+        Math.floor((site.work * 100) / projects[site.id].steps) +
+        "%"
+      : l("Жителей ", "Population ") +
+        fmt(t.pop) +
+        " · " +
+        l("Еда ", "Meals ") +
+        fmt(t.food);
+    if (!d.house) profile.append(make("div", "card-context", context));
     if (d.house) {
       const h = d.house;
       const info = make("div", "house-info");
@@ -284,9 +307,17 @@ export function inspector(
         fmt(t.pop) + " / " + fmt(t.capacity),
       ),
       pair(
-        l("Еда / запас", "Food / capacity"),
-        fmt(t.food) + " / " + fmt(t.storage),
+        l("Еда на складе", "Stored food"),
+        fmt(Math.min(t.food, t.storage)) + " / " + fmt(t.storage),
       ),
+      ...(t.food > t.storage
+        ? [
+            pair(
+              l("Излишек еды", "Surplus food"),
+              "+" + fmt(t.food - t.storage),
+            ),
+          ]
+        : []),
       pair(l("Постройки", "Buildings"), fmt(t.houses)),
       pair(l("Гарнизон", "Garrison"), fmt(t.soldiers)),
     );
@@ -307,6 +338,7 @@ export function inspector(
     el("focusTown").textContent = l("К центру", "Centre");
   }
   return (d: Card) => {
+    if (container.hidden) expand(false);
     card = d;
     container.hidden = false;
     const t = d.place,

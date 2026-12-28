@@ -512,6 +512,89 @@ button.metric {
     max-width: 43%;
   }
 }
+#expandCard,
+.card-context {
+  display: none;
+}
+#cardLinks button {
+  font-size: 12px;
+  padding-inline: 4px;
+}
+#cardLinks #focusTown {
+  flex: 1.05;
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  body:has(#card:not([hidden])) footer {
+    visibility: hidden;
+  }
+  #card {
+    width: auto;
+    top: auto;
+    left: 10px;
+    right: 10px;
+    padding: 8px 12px 10px;
+    bottom: calc(11px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 146px);
+    overscroll-behavior: contain;
+  }
+  #card .title {
+    top: -8px;
+    gap: 7px;
+  }
+  #cardTitle {
+    margin-right: auto;
+    font-size: 14px;
+  }
+  #card .title #expandCard {
+    display: inline-flex;
+    min-height: 32px;
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+  #card:not(.expanded) {
+    max-height: 42dvh;
+  }
+  #card:not(.expanded) #profile:not(:empty) ~ #lines,
+  #card:not(.expanded)
+    #profile
+    > :not(.person-summary, .house-info, .card-context, b),
+  #card:not(.expanded) #cardLinks,
+  #card:not(.expanded) #rename {
+    display: none;
+  }
+  #card:not(.expanded) #profile .person-summary {
+    margin-bottom: 4px;
+  }
+  #card:not(.expanded) .card-context {
+    display: block;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+  #card:not(.expanded) #actions {
+    position: absolute;
+    right: 12px;
+    top: 48px;
+    margin: 4px 0;
+  }
+  #card:not(.expanded) #actions button {
+    min-width: 34px;
+    padding: 6px;
+    flex: none;
+  }
+  #card:not(.expanded) #actions #follow {
+    display: none;
+  }
+  #card:not(.expanded) .person-summary {
+    margin-right: 40px;
+  }
+  #card:not(.expanded) #profile:empty ~ #lines {
+    max-height: 4.95em;
+    overflow: hidden;
+  }
+  #card .report-heading strong {
+    overflow-wrap: anywhere;
+  }
+}
 .project-stocks,
 .project-row,
 .project-filters,

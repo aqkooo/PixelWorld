@@ -78,8 +78,7 @@ export function preferences(send: Send) {
   el("prefs").onclick = () => dialog("settings").showModal();
   el("rules").onclick = () => dialog("constitution").showModal();
   el("allLaws").onclick = () => {
-    for (const [key, box] of switches)
-      if (!box.checked) send("law", { key, value: true });
+    send("allLaws");
   };
   const sync = (laws: Laws) => {
     for (const [key] of rules) switches.get(key)!.checked = laws[key];
@@ -112,8 +111,14 @@ export function preferences(send: Send) {
     [
       "Страховка",
       "Recovery",
-      "Отмена возвращает весь мир к началу последнего штриха, включая ход времени. В больших изменённых мирах доступен только архив. При смене мира, импорте или перезагрузке отмена сбрасывается.",
-      "Undo rewinds the whole world to the start of your last stroke, including time. Heavily edited worlds require the archive. Replacing or reloading the world clears undo.",
+      "Ctrl+Z возвращает весь мир к моменту перед действием и останавливает время. Ctrl+Y повторяет его. В памяти до 12 действий, всего до 32 МиБ. Новое действие удаляет повторы. При смене мира история сбрасывается. Для больших миров пользуйтесь архивом.",
+      "Ctrl+Z restores the whole world before an edit and pauses time. Ctrl+Y redoes it. Up to 12 actions can be stored within 32 MiB. New edits clear redo. Changing worlds clears history. Use the archive for large worlds.",
+    ],
+    [
+      "Каталог и фото",
+      "Toolbox and photos",
+      "F открывает поиск по инструментам. Звёздочка закрепляет кисть в начале списка. K делает снимок видимой карты в PNG без панелей. Проекты города находятся в Атласе (B).",
+      "F opens tool search. Star a brush to pin it. K captures a PNG of the visible map without panels. Open the Atlas (B) for town projects.",
     ],
   ];
   for (const [ru, en, body, translation] of shortcuts) {

@@ -3,26 +3,14 @@ import { has } from "./community";
 import { sites } from "./registry/projects";
 import type { Game } from "./game";
 import { powers, radiusFor, Hazard } from "./registry/disasters";
-import { clamp } from "./world/world";
+import { targets } from "./registry/brushes";
 import { hash } from "./math/rng";
 import { water } from "./registry/materials";
 export function cast(g: Game, id: number, x: number, y: number, size: number) {
-  const count = id === 5 ? 9 : 1;
-  if (g.hazards.length + count > 48) return false;
   const r = radiusFor(id, size);
-  for (let j = 0; j < count; j++) {
-    const angle = 2.4 * j,
-      offset = j ? Math.sqrt(j) * r * 1.55 : 0;
-    const u = clamp(
-      Math.round(x + Math.cos(angle) * offset),
-      0,
-      g.w.c.width - 1,
-    );
-    const v = clamp(
-      Math.round(y + Math.sin(angle) * offset),
-      0,
-      g.w.c.height - 1,
-    );
+  const points = targets(g.w.c.width, g.w.c.height, id, x, y, r);
+  if (g.hazards.length + points.length > 48) return false;
+  for (const [j, { x: u, y: v }] of points.entries()) {
     const hit = g.tick + powers[id].delay + j * 4;
     g.hazards.push({
       x: u,

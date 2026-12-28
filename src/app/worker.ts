@@ -63,8 +63,38 @@ let clock = new Clock(),
   prev = 0,
   revision = 0,
   zoom = 1;
-import { powerIndex, radiusFor } from "../sim/registry/disasters";
-let backup: string | undefined;
+import { powerIndex } from "../sim/registry/disasters";
+import { water } from "../sim/registry/materials";
+import { Rewind } from "./rewind";
+const edits = new Rewind();
+let photo = false;
+function capturePhoto() {
+  photo = false;
+  const fail = () => send({ photoError: true });
+  try {
+    const canvas = new OffscreenCanvas(c.w, c.h),
+      target = canvas.getContext("2d");
+    if (!target) {
+      fail();
+      return;
+    }
+    target.imageSmoothingEnabled = false;
+    // Copy WebGL in the same frame, before its drawing buffer is discarded.
+    target.drawImage(base, 0, 0);
+    target.drawImage(ctx.canvas, 0, 0);
+    const metadata = {
+      width: c.w,
+      height: c.h,
+      tick: g.tick,
+      seed: g.w.c.seed,
+    };
+    canvas
+      .convertToBlob({ type: "image/png" })
+      .then((blob) => send({ photo: { blob, ...metadata } }), fail);
+  } catch {
+    fail();
+  }
+}
 const send = (data: object) => self.postMessage(data);
 let lastMap = -1,
   lastBounds = "",
@@ -96,19 +126,19 @@ function sendCamera(now: number) {
   lastBounds = id;
   send({ bounds: c.bounds() });
 }
-function snapshot() {
-  backup = g.w.changes.size <= 150000 ? save(g) : undefined;
+function snapshot(label = tool, apply?: () => boolean) {
+  const recorded = edits.record(g, label, apply);
   send({
-    undo: !!backup,
-    error: backup ? undefined : "Мир слишком велик для отмены",
+    points: edits.state(),
+    error: recorded ? undefined : "Мир слишком велик для отмены",
   });
 }
-function reset(config: WorldConfig, existing?: Game) {
+function reset(config: WorldConfig, existing?: Game, keepHistory = false) {
   lastMap = -1;
   lastBounds = "";
   hover = false;
-  backup = undefined;
-  send({ undo: false });
+  if (!keepHistory) edits.clear();
+  send({ points: edits.state() });
   g = existing ?? new Game(config);
   c = new Camera(g.w.c);
   c.w = base.width;
@@ -244,6 +274,14 @@ function paint(x: number, y: number, old?: { x: number; y: number }) {
       send({ error: "Выберите сушу" });
       return;
     }
+    if (tool === "Исток" && water(g.w.read(u, v))) {
+      send({ error: "Выберите сушу" });
+      return;
+    }
+    if (fauna.includes(tool) && g.animals.length >= 500) {
+      send({ error: "Достигнут предел животных" });
+      return;
+    }
     if (fauna.includes(tool) && !habitat(g, tool, u, v)) {
       send({ error: "Подходящей среды здесь нет" });
       return;
@@ -346,9 +384,26 @@ self.onmessage = ({ data: d }) => {
       case "view":
         Object.assign(view, d.view);
         break;
+      case "photo":
+        photo = true;
+        break;
+      case "allLaws":
+        if (rules.some(([key]) => !g.laws[key])) {
+          snapshot("Законы");
+          for (const [key] of rules) g.laws[key] = true;
+        }
+        send({ laws: g.laws });
+        break;
       case "law": {
         const pair = rules.find(([key]) => key === d.key);
-        if (pair && typeof d.value === "boolean") g.laws[pair[0]] = d.value;
+        if (
+          pair &&
+          typeof d.value === "boolean" &&
+          g.laws[pair[0]] !== d.value
+        ) {
+          snapshot("Законы");
+          g.laws[pair[0]] = d.value;
+        }
         send({ laws: g.laws });
         break;
       }
@@ -391,27 +446,44 @@ self.onmessage = ({ data: d }) => {
           d.a !== d.b &&
           [0, 1, 2, 3].includes(d.value)
         ) {
+          if (g.relation(d.a, d.b) !== d.value) snapshot("Дипломатия");
           g.relation(d.a, d.b, d.value);
           send({ ties: g.ties });
         }
         break;
       case "tax": {
         const n = g.nations[d.nation];
-        if (n && [0, 1, 2].includes(d.tax)) n.tax = d.tax;
+        if (n && [0, 1, 2].includes(d.tax) && n.tax !== d.tax) {
+          snapshot("Эпохи");
+          n.tax = d.tax;
+        }
         break;
       }
       case "policy": {
         const n = g.nations[d.nation];
-        if (n && Number.isInteger(d.policy) && priorities[d.policy])
+        if (
+          n &&
+          Number.isInteger(d.policy) &&
+          priorities[d.policy] &&
+          n.policy !== d.policy
+        ) {
+          snapshot("Эпохи");
           n.policy = d.policy;
+        }
         break;
       }
       case "commission": {
         const t = g.towns[d.town];
         if (!t?.pop) break;
-        let result;
-        if (d.cancel && t.project?.id === d.id) cancelProject(g, t);
-        else if (!d.cancel) result = order(g, t, d.id);
+        let result: keyof typeof projectReason | undefined;
+        snapshot("Проекты", () => {
+          if (d.cancel && t.project?.id === d.id) {
+            cancelProject(g, t);
+            return true;
+          }
+          if (!d.cancel) result = order(g, t, d.id);
+          return result === "ready";
+        });
         send({
           almanac: almanac(g),
           selectedTown: d.town,
@@ -437,7 +509,10 @@ self.onmessage = ({ data: d }) => {
         break;
       case "removeStar": {
         const i = lookup(g, d.serial);
-        if (i >= 0) g.p.stars = g.p.stars.filter((j) => j !== i);
+        if (i >= 0 && g.p.stars.includes(i)) {
+          snapshot("Избранное");
+          g.p.stars = g.p.stars.filter((j) => j !== i);
+        }
         send({ almanac: almanac(g), selectedTown: selected, card: inspect() });
         break;
       }
@@ -451,6 +526,7 @@ self.onmessage = ({ data: d }) => {
           Number.isInteger(d.job) &&
           jobs[d.job]
         ) {
+          snapshot("Житель");
           g.p.job[person] = d.job;
           // Already carried goods still have to reach home.
           if (!g.p.cargo[person]) {
@@ -501,6 +577,8 @@ self.onmessage = ({ data: d }) => {
         const n = g.nations[g.towns[selected]?.nation],
           p = g.p;
         if (person >= 0 && serial !== p.serial[person]) break;
+        if (person >= 0 || n)
+          snapshot(d.action === "star" ? "Избранное" : "Инспектор");
         if (person >= 0) {
           if (d.action === "rename") p.names[p.serial[person]] = d.name;
           else
@@ -516,14 +594,18 @@ self.onmessage = ({ data: d }) => {
         send({ card: inspect() });
         break;
       }
-      case "undo":
-        if (backup) {
-          const next = restore(backup),
-            camera = c;
-          reset(next.w.c, next);
+      case "redo":
+      case "undo": {
+        const next = edits.move(g, d.action);
+        if (next) {
+          const camera = c;
+          speed = 0;
+          reset(next.w.c, next, true);
           c = camera;
+          send({ recovered: d.action });
         }
         break;
+      }
       case "save":
         send({ save: save(g), slot: d.slot });
         break;
@@ -577,19 +659,19 @@ function frame(now: number) {
     g,
     c,
     layer,
+    tool,
     mx,
     my,
-    tool === "Инспектор" || tool === "Рука"
-      ? 0
-      : radiusFor(powerIndex(tool), radius),
-    square && powerIndex(tool) < 0,
+    radius,
+    square,
     selected,
     english,
     view,
     person,
     g.tick + clock.debt / 100,
-    hover && tool !== "Рука",
+    !photo && hover && tool !== "Рука",
   );
+  if (photo) capturePhoto();
   frames++;
   if (now - stamp > 500) {
     const a = hover ? c.screenToWorld(mx, my) : c,

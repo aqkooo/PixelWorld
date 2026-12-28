@@ -102,6 +102,10 @@ pairs(
   "Atlas|World atlas|Census|Atlas sections|Rename target|This person has passed away|New resident|Realm|Town|New name|Pier|Watermill|Fountain|Apartments|Mill",
 );
 pairs("Проекты", "Projects");
+pairs(
+  "Повторить|Найти инструмент|Снимок карты|Сохранить PNG|Достигнут предел животных",
+  "Redo|Find a tool|Map photo|Save PNG|Animal limit reached",
+);
 export function local(ru: string, en: string) {
   return english ? en : ru;
 }

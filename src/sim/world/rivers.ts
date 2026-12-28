@@ -1,3 +1,4 @@
+import { springWidth } from "../registry/brushes";
 import { hash } from "../math/rng";
 import { water } from "../registry/materials";
 import { ChunkStore, index, key, samplePixel } from "./world";
@@ -55,7 +56,7 @@ export function spring(w: ChunkStore, x: number, y: number, r: number) {
     y = by;
     level = Math.min(level, Math.floor(best));
   }
-  const width = Math.min(4, Math.floor(r / 4));
+  const width = springWidth(r);
   for (let i = 0; i < path.length; i++) {
     const q = path[i],
       span = basin && i === path.length - 1 ? width + 2 : width;

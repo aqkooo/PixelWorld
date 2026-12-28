@@ -71,7 +71,9 @@
     </div>
     <section id="card" class="panel" hidden>
       <div class="title">
-        <strong id="cardTitle">Инспектор</strong><button id="close">×</button>
+        <strong id="cardTitle">Инспектор</strong
+        ><button id="expandCard" aria-expanded="false">Подробности</button
+        ><button id="close">×</button>
       </div>
       <div id="profile"></div>
       <div id="actions">
@@ -116,7 +118,13 @@
     </dialog>
     <footer>
       <div id="quick">
-        <button class="panel" hidden id="undo">↶ Отменить</button>
+        <button class="panel" hidden id="undo" aria-label="Отменить">↶</button>
+        <button class="panel" hidden id="redo" aria-label="Повторить">↷</button>
+        <button
+          class="panel"
+          id="findTool"
+          aria-label="Найти инструмент"
+        ></button>
         <button class="panel" id="clean" aria-label="Скрыть интерфейс">
           ⛶
         </button>
@@ -138,6 +146,37 @@
       </div>
     </footer>
     <button hidden id="restoreHUD" aria-label="Вернуть интерфейс">◈</button>
+    <button id="cleanShot" class="panel" hidden>PNG · K</button>
+    <dialog id="toolbox" aria-labelledby="toolTitle">
+      <div class="title">
+        <h2 id="toolTitle">Инструменты</h2>
+        <span id="resultCount" aria-live="polite"></span
+        ><button data-close>×</button>
+      </div>
+      <div class="tool-search">
+        <input
+          type="search"
+          id="toolQuery"
+          aria-label="Найти инструмент"
+          autocapitalize="off"
+          autocomplete="off"
+          aria-controls="toolMatches"
+        />
+        <button id="pins">★</button>
+      </div>
+      <div id="toolMatches"></div>
+    </dialog>
+    <dialog id="picture" aria-labelledby="pictureTitle">
+      <div class="title">
+        <h2 id="pictureTitle">Снимок карты</h2>
+        <button data-close>×</button>
+      </div>
+      <img id="photoView" alt="PixelWorld" hidden />
+      <div class="photo-bar">
+        <span id="photoInfo" aria-live="polite"></span
+        ><a id="photoSave" download hidden>Сохранить PNG</a>
+      </div>
+    </dialog>
     <dialog id="settings">
       <div class="title">
         <h2>Настройки</h2>
@@ -159,6 +198,7 @@
       <div class="row">
         <button id="lang">EN</button><button id="help">Справка</button
         ><button id="photo">Скрыть интерфейс</button>
+        <button id="capture">Снимок карты</button>
       </div>
     </dialog>
     <dialog id="constitution">

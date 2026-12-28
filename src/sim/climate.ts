@@ -83,6 +83,7 @@ export function climate(
     (wet < 55 ? 0.46 : wet > 137 ? 1.16 : 1);
   return { season, sky, degrees, wet, wind, yield: growth };
 }
+import { frontRadius } from "./registry/brushes";
 export function placeFront(
   fronts: Front[],
   x: number,
@@ -91,7 +92,7 @@ export function placeFront(
   kind: number,
   tick: number,
 ) {
-  const r = Math.max(5, radius);
+  const r = frontRadius(radius);
   const last = fronts.at(-1);
   if (
     last &&

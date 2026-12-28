@@ -1,3 +1,4 @@
+import { surgeRadius, cycloneRadius } from "./registry/brushes";
 import type { Game } from "./game";
 import { hash } from "./math/rng";
 import { water } from "./registry/materials";
@@ -76,7 +77,7 @@ export function surge(
   if (id === undefined) return false;
   x = id % 10000;
   y = Math.floor(id / 10000);
-  const r = Math.min(44, (tsunami ? 31 : 16) + Math.round(radius * 0.45));
+  const r = surgeRadius(radius, tsunami);
   const level = tsunami
     ? 149
     : Math.max(125, Math.min(157, heightAt(g.w, x, y) + 20));
@@ -161,7 +162,7 @@ export function cyclone(g: Game, x: number, y: number, r: number) {
     y,
     dx,
     dy,
-    r: Math.min(11, 3 + Math.floor(r / 7)),
+    r: cycloneRadius(r),
     start: g.tick,
     end: g.tick + 66,
   });

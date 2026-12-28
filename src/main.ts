@@ -6,8 +6,9 @@ import { icon } from "./ui/icons";
 import { minimap, worlds } from "./ui/cartography";
 import { preferences, diplomacy } from "./ui/governance";
 import { seasons, weatherTypes } from "./sim/registry/laws";
-import { powerIndex, radiusFor } from "./sim/registry/disasters";
-import { fauna } from "./sim/registry/fleet";
+import { brushInfo } from "./sim/registry/brushes";
+import { workshop } from "./ui/workshop";
+import { hints } from "./ui/toolNotes";
 import { english, tr, translate, local } from "./ui/language";
 import { chronology, eventText } from "./ui/chronology";
 import { eras } from "./sim/registry/eras";
@@ -84,6 +85,9 @@ worker.postMessage(
 window.onresize = () => {
   send("size", { w: screen.clientWidth, h: screen.clientHeight });
   showArrows();
+  palette
+    .querySelector('[aria-pressed="true"]')
+    ?.scrollIntoView({ block: "nearest", inline: "nearest" });
 };
 const sound = new Sound(),
   radii = [0, 1, 4, 12, 32, 80];
@@ -133,7 +137,7 @@ for (const [id, name] of Object.entries({
 }
 const clean = (active: boolean) => {
   document.body.classList.toggle("clean", active);
-  el("restoreHUD").hidden = !active;
+  el("restoreHUD").hidden = el("cleanShot").hidden = !active;
   send("leave");
   if (!active) showArrows();
 };
@@ -166,21 +170,11 @@ options("filter", ["Все", ...events]);
 const palette = el("tools");
 let prevSpeed = 1;
 function sync() {
-  const power = powerIndex(tool);
-  const single = [
-    "Инспектор",
-    "Рука",
-    "Пипетка",
-    "Мир",
-    "Война",
-    "Человек",
-    ...fauna,
-  ].includes(tool);
-  const r = single ? 0 : radii[val("radius")];
+  const { r, id, reach, shape, single } = brushInfo(tool, radii[val("radius")]);
   send("set", {
     tool,
     speed: modalOpen() ? 0 : speed,
-    square: square && power < 0,
+    square: square && shape,
     radius: r,
     layer: val("layer"),
   });
@@ -193,9 +187,15 @@ function sync() {
     );
   }
   el("control").hidden = single;
-  el("shape").hidden = power >= 0 || ["Поселенцы", "Исток"].includes(tool);
+  el("shape").hidden = !shape;
   el("activeTool").textContent =
-    tr(tool) + (power >= 0 ? " · R " + radiusFor(power, r) : "");
+    tr(tool) +
+    (tool === "Поселенцы"
+      ? " · " + Math.min(64, 8 + r)
+      : id >= 0 || reach !== r
+        ? " · R " + reach
+        : "");
+  el("activeTool").title = hints[tool]?.[+english] ?? tr(tool);
   screen.classList.toggle("pan", tool === "Рука");
   el("step").hidden = speed !== 0;
   if (speed > 0) prevSpeed = speed;
@@ -252,6 +252,7 @@ function group(k: keyof typeof tools) {
       32,
     );
     b.dataset.tool = name;
+    b.title = tr(name) + " · " + hints[name][+english];
     if (name === tool)
       requestAnimationFrame(() =>
         b.scrollIntoView({ block: "nearest", inline: "nearest" }),
@@ -322,10 +323,12 @@ el("fps").onclick = () => {
   el("fps").classList.toggle("on", show);
   el("stats").classList.toggle("measure", show);
 };
-el("undo").onclick = () => {
-  if (confirm(tr("Возврат к моменту до последнего события. Продолжить?")))
-    send("undo");
-};
+const studio = workshop(send, (k, name) => {
+  if (!el("card").hidden) el("close").click();
+  tool = name;
+  group(k);
+  screen.focus({ preventScroll: true });
+});
 el("fit").onclick = () => send("fit");
 for (const id of ["plus", "minus"])
   el(id).onclick = () =>
@@ -384,7 +387,17 @@ worker.onmessage = async ({ data: d }) => {
   if (d.laws) prefs.sync(d.laws);
   if (d.ties) pacts.sync(d);
   if (d.preview) preview(d.preview, d.token);
-  if (typeof d.undo === "boolean") el("undo").hidden = !d.undo;
+  if (d.points) studio.state(d.points);
+  if (d.recovered) {
+    speed = 0;
+    sync();
+    note(
+      d.recovered === "undo"
+        ? local("Мир восстановлен · пауза", "World restored · paused")
+        : local("Действие возвращено · пауза", "Edit restored · paused"),
+    );
+  }
+  if (d.photo || d.photoError) studio.photo(d.photo);
   if (d.error) note(d.error);
   if (d.reset) {
     config = d.reset;
@@ -550,7 +563,30 @@ window.onkeydown = (e) => {
     ["SELECT", "INPUT"].includes((e.target as HTMLElement).tagName)
   )
     return;
+  if (
+    (e.ctrlKey || e.metaKey) &&
+    !e.altKey &&
+    (e.code === "KeyZ" || e.code === "KeyY")
+  ) {
+    e.preventDefault();
+    if (!e.repeat && !touches.size)
+      el(e.code === "KeyY" || e.shiftKey ? "redo" : "undo").click();
+    return;
+  }
   if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (e.code === "KeyK") {
+      e.preventDefault();
+      studio.capture();
+      return;
+    }
+    if (
+      (e.code === "KeyF" || e.code === "Slash") &&
+      !document.body.classList.contains("clean")
+    ) {
+      e.preventDefault();
+      el("findTool").click();
+      return;
+    }
     if (e.code === "KeyB") reports.open();
     if (e.code === "KeyP") {
       speed = speed ? 0 : prevSpeed;
