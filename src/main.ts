@@ -22,6 +22,7 @@ import { tools, events } from "./sim/registry/tools";
 import type { WorldConfig } from "./sim/world/world";
 import { pack, slot, unpack } from "./ui/archive";
 import { Sound } from "./ui/sound";
+import { download, onBack } from "./ui/host";
 const el = (id: string) => document.getElementById(id)!;
 const input = (id: string) => el(id) as HTMLInputElement;
 const dialog = (id: string) => el(id) as HTMLDialogElement;
@@ -641,11 +642,8 @@ worker.onmessage = async ({ data: d }) => {
     try {
       const blob = await pack(d.save);
       if (d.slot === "file") {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "PixelWorld-" + config.seed + ".pxw";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+        const place = await download(blob, "PixelWorld-" + config.seed + ".pxw");
+        if (place) note(local("Файл сохранён · ", "File saved · ") + place);
       } else {
         await slot(d.slot, blob);
         note("Мир записан");
@@ -655,6 +653,11 @@ worker.onmessage = async ({ data: d }) => {
     }
   }
 };
+onBack([
+  () => document.body.classList.contains("clean") && (clean(false), true),
+  () => !el("card").hidden && (el("close").click(), true),
+  () => tool !== "Инспектор" && ((tool = "Инспектор"), group("Обзор"), true),
+]);
 type XY = { x: number; y: number };
 const touches = new Map<number, XY>(),
   keys = new Set<string>();

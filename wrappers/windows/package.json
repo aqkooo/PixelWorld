@@ -1,0 +1,24 @@
+{
+  "name": "pixelworld-desktop",
+  "productName": "PixelWorld",
+  "version": "0.1.0",
+  "description": "PixelWorld for Windows",
+  "main": "main.js",
+  "author": "aqkooo",
+  "private": true,
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.0.12"
+  },
+  "scripts": {
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "build": {
+    "appId": "dev.pixelworld.desktop",
+    "files": ["main.js", "PixelWorld.html", "icon.png"],
+    "directories": { "output": "dist" },
+    "win": { "icon": "icon.ico", "signExecutable": false },
+    "portable": { "artifactName": "PixelWorld-${version}.exe" },
+    "electronLanguages": ["ru", "en-US"]
+  }
+}

@@ -3,6 +3,7 @@ import { type Cursor } from "../app/rewind";
 import type { tools } from "../sim/registry/tools";
 import { catalog, hints, searchTools } from "./toolNotes";
 import { icon } from "./icons";
+import { download } from "./host";
 import { english, local as l, tr } from "./language";
 import "./workshop.css";
 
@@ -168,12 +169,12 @@ export function workshop(
   };
   const shot = dialog("picture"),
     image = byId<HTMLImageElement>("photoView"),
-    download = byId<HTMLAnchorElement>("photoSave"),
+    link = byId<HTMLAnchorElement>("photoSave"),
     details = byId("photoInfo");
   const capture = () => {
     if (dialog("settings").open) dialog("settings").close();
     if (shot.open) return;
-    image.hidden = download.hidden = true;
+    image.hidden = link.hidden = true;
     details.textContent = l("Готовим снимок…", "Preparing image…");
     shot.showModal();
     send("photo");
@@ -183,7 +184,7 @@ export function workshop(
   shot.onclose = () => {
     if (image.hasAttribute("src")) URL.revokeObjectURL(image.src);
     image.removeAttribute("src");
-    download.removeAttribute("href");
+    link.removeAttribute("href");
   };
   const photo = (data?: {
     blob: Blob;
@@ -201,9 +202,16 @@ export function workshop(
       return;
     }
     const { blob, width, height, seed, tick } = data;
-    download.href = image.src = URL.createObjectURL(blob);
-    download.download = "PixelWorld-" + seed + "-" + tick + ".png";
-    image.hidden = download.hidden = false;
+    link.href = image.src = URL.createObjectURL(blob);
+    link.download = "PixelWorld-" + seed + "-" + tick + ".png";
+    link.onclick = (e) => {
+      if (!window.PixelHost) return;
+      e.preventDefault();
+      void download(blob, link.download).then((place) => {
+        details.textContent = l("Снимок сохранён · ", "Picture saved · ") + place;
+      }, (error) => (details.textContent = String(error)));
+    };
+    image.hidden = link.hidden = false;
     details.textContent =
       width +
       " × " +

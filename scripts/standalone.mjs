@@ -17,6 +17,12 @@ code = code.replace(
     JSON.stringify(read(worker[1])) +
     '],{type:"text/javascript"}))',
 );
+// Vite bundles the worker as a classic script. A page opened straight from
+// disk has an opaque origin, where a classic blob worker is the safe choice.
+code = code.replace(
+  /(\],\{type:"text\/javascript"\}\)\)),\{type:"module"\}/,
+  "$1",
+);
 html = html
   .replace(script[0], "")
   .replace(css[0], () => "<style>" + read(css[1]) + "</style>")
