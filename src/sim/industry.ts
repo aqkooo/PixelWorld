@@ -69,7 +69,7 @@ export function develop(g: Game, t: Town) {
   if (solar) {
     const sun = 1 - darkness(g.w.c, g.tick, t.x + 0.5, t.y + 0.5);
     const sky = climate(g.w, g.tick, g.laws, g.fronts, t.x, t.y).sky;
-    const transmission = sky === 4 ? 0.24 : sky === 1 || sky === 3 ? 0.55 : 1;
+    const transmission = sky === 4 || sky === 5 ? 0.24 : sky === 1 || sky === 3 ? 0.55 : 1;
     e.solar = Math.round((green ? 22 : 15) * sun * transmission);
   } else e.battery = 0;
   e.power = e.solar + e.wind;

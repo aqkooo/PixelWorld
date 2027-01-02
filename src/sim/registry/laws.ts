@@ -192,4 +192,6 @@ export const weatherTypes = [
   ["Засуха", "Drought"],
   ["Снегопад", "Snow"],
   ["Гроза", "Thunderstorm"],
+  ["Ливень", "Downpour"],
+  ["Жара", "Heat wave"],
 ] as const;

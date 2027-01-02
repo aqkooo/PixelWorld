@@ -19,6 +19,10 @@ export type Weather = {
   wind: number;
   yield: number;
 };
+// Kinds of sky, in the order of weatherTypes.
+export const downpour = 5,
+  heat = 6;
+export const raining = (sky: number) => sky === 1 || sky === 4 || sky === downpour;
 export function seasonAt(tick: number, southern: boolean, enabled: boolean) {
   return enabled ? (Math.floor(tick / 40) + (southern ? 2 : 0)) % 4 : 1;
 }
@@ -65,6 +69,13 @@ export function climate(
           : chance > 87 - age.drought + h * 0.048
             ? 2
             : 0;
+    // The core of a strong front pours. High summer can bring a heat wave.
+    if (sky === 1 && (cell >>> 10) % 100 < 22 + age.rain) sky = downpour;
+    else if (
+      (sky === 0 || sky === 2) &&
+      (cell >>> 12) % 100 < (shift > 7 && baseTemp >= 22 ? 16 : baseTemp >= 33 ? 7 : 0) + (baseTemp >= 22 ? age.drought : 0)
+    )
+      sky = heat;
   }
   // The most recent weather brush takes precedence for its lifetime.
   for (let k = fronts.length - 1; k >= 0; k--) {
@@ -74,11 +85,11 @@ export function climate(
       break;
     }
   }
-  if ((sky === 1 || sky === 4) && baseTemp < 1) sky = 3;
+  if (raining(sky) && baseTemp < 1) sky = 3;
   const degrees = Math.round(
-    baseTemp + (sky === 2 ? 6 : sky === 1 || sky === 4 ? -3 : 0),
+    baseTemp + (sky === heat ? 9 : sky === 2 ? 6 : raining(sky) ? -3 : 0),
   );
-  const wet = Math.max(0, Math.min(255, h + age.wet + (sky === 2 ? -85 : sky ? 68 : 0)));
+  const wet = Math.max(0, Math.min(255, h + age.wet + (sky === 2 ? -85 : sky === heat ? -60 : sky ? 68 : 0)));
   const growth =
     age.yield *
     (season === 3 ? 1 - amp * 0.78 : season === 2 ? 1 + amp * 0.46 : 1) *
