@@ -5,6 +5,7 @@ import { adultAge } from "./entities/people";
 import { hash } from "./math/rng";
 import { library, monument, passages, relicKinds, relicName, tongueName, topics } from "./registry/culture";
 import { reservedStone } from "./projects";
+import { lay, owed, planned } from "./works";
 import { accessRoad, buildSite } from "./world/settlements";
 import { lastEra } from "./registry/eras";
 
@@ -130,7 +131,7 @@ export function culture(g: Game, t: Town, i: number, level: number) {
   const s = t.stock,
     n = g.nations[t.nation];
   const raise = (kind: number, timber: number, stone: number) => {
-    if (s[1] < timber + 3 || s[2] < stone + 2 + reservedStone(g, t)) return;
+    if (s[1] < timber + 3 + owed(t, 1) || s[2] < stone + 2 + owed(t, 2) + reservedStone(g, t)) return;
     const site = buildSite(g, t, kind);
     if (!site) return;
     t.houses.push({ ...site, kind, level: 1, hp: 100 });
@@ -153,9 +154,9 @@ export function culture(g: Game, t: Town, i: number, level: number) {
       for (const b of t.books) if (t.tongue === undefined || rootOf(g, b.tongue) === rootOf(g, t.tongue)) gain += topics[b.topic].gain;
       n.knowledge = Math.min(lastEra * 100, n.knowledge + Math.min(2, Math.ceil(gain / 8)));
     }
-  } else if (g.laws.projects && level >= 3 && t.pop >= 16 && t.houses.length >= 8) {
-    const site = raise(library, 7, 5);
-    if (site) g.log(site, 15, "Библиотека · " + t.name);
+  } else if (g.laws.projects && level >= 3 && t.pop >= 16 && t.houses.length >= 8 && !planned(t, library) && s[1] >= 10 + owed(t, 1) && s[2] >= 7 + owed(t, 2) + reservedStone(g, t)) {
+    const site = buildSite(g, t, library);
+    if (site) lay(t, site, library, 7, 5, 10);
   }
   if (t.memorial && !has(t, monument)) delete t.memorial;
   if (t.memorial) t.loyalty = Math.min(100, t.loyalty + 1);

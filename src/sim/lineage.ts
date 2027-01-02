@@ -22,12 +22,14 @@ export function enchant(g: Game, i: number, kind: number) {
 export const marked = (g: Game, i: number) => (g.p.markUntil[i] > g.tick ? g.p.mark[i] : 0);
 
 // A child takes after its parent, now and then in an unexpected way.
-export function descend(g: Game, t: Town, parent: number, child: number) {
+export function descend(g: Game, t: Town, parent: number, child: number, other = -1) {
   const { p, r } = g;
   let bits = 0;
-  if (p.gene[parent])
+  // What both parents have almost always stays in the family.
+  const pool = p.gene[parent] | (other < 0 ? 0 : p.gene[other]);
+  if (pool)
     genes.forEach((a, k) => {
-      if (p.gene[parent] & (1 << k) && r.next() < a.keep) bits |= 1 << k;
+      if (pool & (1 << k) && r.next() < a.keep) bits |= 1 << k;
     });
   if (t.breed !== undefined && r.next() < 0.55) bits |= 1 << t.breed;
   if (g.laws.mutations && r.next() < 0.012 * (g.wonder ? 6 : 1)) bits |= mutate(g, bits);

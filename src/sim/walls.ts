@@ -7,6 +7,7 @@ import { projectStart, sites } from "./registry/projects";
 import { temple } from "./registry/faith";
 import { watchtower } from "./registry/services";
 import { knows } from "./registry/discoveries";
+import { lay, shake } from "./works";
 import { journey } from "./world/navigation";
 import { era } from "./registry/eras";
 
@@ -119,6 +120,7 @@ export function fortify(g: Game, t: Town, id: number, level: number, reserve: nu
 export function batter(g: Game, x: number, y: number, r: number, force: number) {
   for (const t of g.towns) {
     const a = t.wall;
+    shake(t, x, y, r, 3);
     if (!a || a.hp <= 0) continue;
     const d = ring(t, x, y);
     if (d - r <= a.r && d + r >= a.r) a.hp = Math.max(0, a.hp - force);
@@ -200,8 +202,8 @@ export function collapse(g: Game, t: Town, b: { x: number; y: number; kind: numb
   if (g.ruins.length > maxRuins) g.ruins.shift();
 }
 // A town clears its own rubble first and puts the house back on the old spot.
-export function rebuild(g: Game, t: Town, timber: number, reserve: number) {
-  if (!g.ruins.length || t.stock[1] < timber || t.stock[2] < 1 + reserve) return false;
+export function rebuild(g: Game, t: Town, timber: number, reserve: number, spare = 0) {
+  if (!g.ruins.length || t.stock[1] < timber + spare || t.stock[2] < 1 + reserve) return false;
   const k = g.ruins.findIndex((q) => Math.abs(q.x - t.x) <= 26 && Math.abs(q.y - t.y) <= 26);
   if (k < 0) return false;
   const q = g.ruins[k];
@@ -210,9 +212,9 @@ export function rebuild(g: Game, t: Town, timber: number, reserve: number) {
   const lone = q.kind >= 11 || q.kind === 8;
   if ((lone && has(t, q.kind)) || q.kind === 8 || (q.kind >= projectStart && q.kind < temple)) return false;
   if (t.houses.some((h) => (h.x - q.x) ** 2 + (h.y - q.y) ** 2 < 10)) return false;
-  t.stock[1] -= Math.ceil(timber / 2);
-  t.stock[2]--;
-  t.houses.push({ x: q.x, y: q.y, kind: q.kind === 9 || q.kind === 10 ? 1 : q.kind, level: 1, hp: 100 });
+  if (t.works?.some((h) => (h.x - q.x) ** 2 + (h.y - q.y) ** 2 < 10 || (lone && h.kind === q.kind))) return false;
+  // Walls that still stand save half of the material and of the work.
+  lay(t, q, q.kind === 9 || q.kind === 10 ? 1 : q.kind, Math.ceil(timber / 2), 1, 4);
   return true;
 }
 export function weather(g: Game) {

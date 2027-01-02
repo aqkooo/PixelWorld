@@ -13,7 +13,7 @@ import {
 } from "./waterCycle";
 import { climate, placeFront, type Front } from "./climate";
 import { newLaws } from "./registry/laws";
-import { accessRoad, buildSite, fishRoute, harbour } from "./world/settlements";
+import { buildSite, fishRoute, harbour } from "./world/settlements";
 import { spring, heightAt } from "./world/rivers";
 import { habitat, fieldBonus } from "./wildlife";
 import { HomeField } from "./world/path";
@@ -59,6 +59,8 @@ import {
   type Ruin, type Wall,
   arriveHome, batter, collapse, fortify, held, passage, rebuild, retreat, shaken, solid as masonry, stands, storm, weather as weatherRuins,
 } from "./walls";
+import { bereave, bond, court, stroll } from "./couples";
+import { type Work, duty, erect, lay, owed, planned, roomFor } from "./works";
 import { construct, reservedStone } from "./projects";
 import { sites, type Project } from "./registry/projects";
 import { nature, Point, Beast } from "./nature";
@@ -101,6 +103,7 @@ export type Town = Point & {
   breed?: number; // gene the player favours here
   strain?: number; // gene that most residents share
   wall?: Wall;
+  works?: Work[]; // houses under construction
   cheer?: number; // average mood of the residents
   race?: number;
   name: string;
@@ -545,6 +548,7 @@ export class Game {
     p.hp[i] = 0;
     t.pop--;
     mourn(this, i);
+    bereave(this, i);
     bequeath(this, i);
     // What the land gave returns to the land.
     if (this.laws.regrowth && this.w.read(p.x[i], p.y[i]) === 4) this.w.write(p.x[i], p.y[i], 25, heightAt(this.w, p.x[i], p.y[i]), 180, false);
@@ -571,6 +575,7 @@ export class Game {
     delete t.camp;
     delete t.strain;
     delete t.wall;
+    delete t.works;
     // An empty town stays on the map as a field of ruins for a generation.
     for (const b of t.houses) collapse(this, t, b, 30);
     t.houses = [];
@@ -693,7 +698,7 @@ export class Game {
         p.targetX[i] = rest.x;
         p.targetY[i] = rest.y;
       } else if (!shelter && p.age[i] < adultAge) raiseChild(this, t, i);
-      else if (!shelter) {
+      else if (!shelter && !(p.mate[i] >= 0 && stroll(this, t, i))) {
         if (p.cargo[i] && Math.abs(x - t.x) + Math.abs(y - t.y) < 3) {
           const load =
             (trait === 0 || trait >= 6 || spell === blessing ? 5 : spell === curse ? 1 : 3) +
@@ -711,8 +716,10 @@ export class Game {
         }
         // Home is a delivery point only. A fresh order must send the worker
         // outside before any goods can be picked up, even on the first tick.
+        const call = p.cargo[i] || !t.works ? undefined : duty(this, t, i);
         if (
           !p.cargo[i] &&
+          !call &&
           (x !== t.x || y !== t.y) &&
           x === p.targetX[i] &&
           y === p.targetY[i]
@@ -743,7 +750,11 @@ export class Game {
             p.cargo[i] = 5;
           } else p.cargo[i] = [1, 2, 3, 2, 4, 3, 1, 1][job];
         }
-        if (p.cargo[i]) {
+        if (call) {
+          // Whoever is needed at a building site stays there until it stands.
+          p.targetX[i] = call.x;
+          p.targetY[i] = call.y;
+        } else if (p.cargo[i]) {
           p.targetX[i] = t.x;
           p.targetY[i] = t.y;
         } else if (
@@ -869,7 +880,7 @@ export class Game {
       if (!p.hp[j] || home.nation !== t.nation) continue;
       const score =
         (p.age[j] >= adultAge ? 8 : 0) +
-        (p.parent[j] === who ? 4 : 0) +
+        (p.parent[j] === who || p.second[j] === who ? 4 : 0) +
         (home.mayor === j ? 2 : 0) +
         (p.trait[j] === 1 ? 1 : 0) +
         (p.clan[i] && p.clan[j] === p.clan[i] ? 3 : 0);
@@ -907,6 +918,7 @@ export class Game {
       s = t.stock,
       k = this.p.trait[n.king],
       w = this.w;
+    if (this.turn % 80 === 40) court(this, t, i);
     const level = era(n.knowledge);
     const timber = knows(n, "frames") ? 3 : 4, repair = knows(n, "joints") ? 1 : 2;
     const weather = climate(w, this.tick, this.laws, this.fronts, t.x, t.y);
@@ -914,7 +926,7 @@ export class Game {
     // Otherwise routine upgrades can consume every last stone indefinitely.
     const priority = t.project && !t.project.auto;
     if (priority) construct(this, t, level);
-    const reserve = reservedStone(this, t);
+    const reserve = reservedStone(this, t) + owed(t, 2);
     t.houses = t.houses.filter((b) => {
       if (w.read(b.x, b.y) === 9 || !this.walk(b.x, b.y)) b.hp -= 40;
       if (b.hp <= 0) {
@@ -969,11 +981,15 @@ export class Game {
       delete t.port;
     if (!t.houses.length && !this.walk(t.x, t.y)) return;
     fortify(this, t, i, level, reserve);
-    const restored = rebuild(this, t, timber, reserve);
-    const standard = t.houses.filter((h) => h.kind < 11 && h.kind !== 8);
+    erect(this, t, i, level);
+    const open = roomFor(t),
+      spare = owed(t, 1);
+    const restored = open && rebuild(this, t, timber, reserve, spare);
+    const standard = [...t.houses, ...(t.works ?? [])].filter((h) => h.kind < 11 && h.kind !== 8);
     if (
+      open &&
       !restored &&
-      s[1] >= timber &&
+      s[1] >= timber + spare &&
       s[2] >= 2 + reserve &&
       standard.length < Math.min(40, t.pop + 2)
     ) {
@@ -990,24 +1006,20 @@ export class Game {
         a >= 8 &&
         level >= 3 &&
         !t.houses.some((h) => h.kind === 20) &&
+        !planned(t, 20) &&
         t.houses.some((h) => h.kind === 2)
       )
         kind = 20;
+      // People without a roof come before the next workshop.
+      const coming = 4 * (t.works?.filter((h) => h.kind === 1).length ?? 0);
+      if (a >= 3 && t.pop + 4 > housing(t) + coming) kind = 1;
       const berth =
-        level >= 4 && !t.port && a >= 4 && (a === 4 || this.turn % 200 === 0)
+        level >= 4 && !t.port && !planned(t, 8) && a >= 4 && (a === 4 || this.turn % 200 === 0)
           ? harbour(this, t)
           : undefined;
       const site = berth ?? buildSite(this, t, kind);
       if (site) {
-        const { x, y } = site;
-        if (berth) {
-          t.port = berth.water;
-          kind = 8;
-        }
-        s[1] -= timber;
-        s[2] -= 2;
-        t.houses.push({ x, y, kind, level: 1, hp: 100 });
-        accessRoad(this, t, site, level);
+        lay(t, site, berth ? 8 : kind, timber, 2, 6, berth?.water);
       }
     }
     if (this.turn % 100 === 0) publicWorks(this, t, level);
@@ -1067,7 +1079,9 @@ export class Game {
         const child = this.p.add(t.x, t.y, i, w.c.seed, race);
         this.p.parent[child] = this.p.serial[parent];
         stir(this, parent, 15);
-        descend(this, t, parent, child);
+        const other = bond(this, parent, child);
+        if (other >= 0) stir(this, other, 15);
+        descend(this, t, parent, child, other);
         if (this.r.next() < 0.4) this.p.trait[child] = this.p.trait[parent];
         if (this.p.stars.includes(parent))
           this.log(t, 6, this.p.name(parent) + " · " + this.p.name(child));

@@ -7,6 +7,7 @@ import { heightAt } from "./rivers";
 import { projectStart } from "../registry/projects";
 import { era } from "../registry/eras";
 const reserved = (t: Town, x: number, y: number) =>
+  !!t.works?.some((b) => (b.x - x) ** 2 + (b.y - y) ** 2 < 16) ||
   (t.project && (t.project.x - x) ** 2 + (t.project.y - y) ** 2 < 18) ||
   (t.camp && (t.camp.x - x) ** 2 + (t.camp.y - y) ** 2 < 12);
 function clearance(g: Game, t: Town) {

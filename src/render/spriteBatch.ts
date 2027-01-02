@@ -11,6 +11,7 @@ import { darkness } from "../sim/solar";
 import { building } from "./architecture";
 import { streets } from "./streets";
 import { scaffold } from "./landmarks";
+import { drawWork } from "./works";
 import { drawCritters, drawPeople, drawTransport, marked } from "./life";
 import { seasonAt } from "../sim/climate";
 import { era } from "../sim/registry/eras";
@@ -137,6 +138,11 @@ export function sprites(
       g.w.c.template === 6 && t.y > g.w.c.height * 0.5,
       g.laws.seasons,
     );
+    for (const b of t.works ?? []) {
+      const { x, y } = c.worldToScreen(b.x + 0.5, b.y + 0.5);
+      if (x > -90 && x < w + 90 && y > -25 && y < h + 232)
+        skyline.push({ y, draw: () => drawWork(ctx, t, b, age, x, y, z, phase, season) });
+    }
     const ordered = t.project ? [...t.houses, t.project] : t.houses;
     for (const b of ordered) {
       const { x, y } = c.worldToScreen(b.x + 0.5, b.y + 0.5);

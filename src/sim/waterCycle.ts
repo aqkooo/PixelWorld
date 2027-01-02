@@ -1,3 +1,4 @@
+import { shake } from "./works";
 import { surgeRadius, cycloneRadius } from "./registry/brushes";
 import type { Game } from "./game";
 import { hash } from "./math/rng";
@@ -233,6 +234,7 @@ function spin(g: Game, c: Cyclone) {
       for (const b of t.houses)
         if ((x - b.x) ** 2 + (y - b.y) ** 2 < r * r)
           b.hp = Math.max(0, b.hp - 16);
+      if (tick % 12 === 0) shake(t, x, y, r, 1);
     }
     for (let j = 0; j < r * 4; j++) {
       const seed = hash(j, x + y, tick),

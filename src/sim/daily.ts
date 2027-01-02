@@ -8,6 +8,7 @@ import { library, monument } from "./registry/culture";
 import { temple } from "./registry/faith";
 import { park } from "./registry/services";
 import { blessing, curse } from "./lineage";
+import { grieving, household } from "./couples";
 
 // ---------- sleep ----------
 type Feeling = [number, string, string];
@@ -65,11 +66,11 @@ export function bed(g: Game, i: number): (Point & { indoors: boolean }) | undefi
     a = night(g, id),
     who = p.serial[i];
   // People turn in one after another. Every second warrior keeps watch.
-  if (a.dark < 0.55 + (who % 8) * 0.05 || a.alarm || i === g.avatar?.slot) return;
+  if (a.dark < 0.55 || a.dark < 0.55 + (household(g, i) % 8) * 0.05 || a.alarm || i === g.avatar?.slot) return;
   if (p.job[i] === 6 && p.age[i] >= adultAge && who % 2 === 0) return;
   const t = g.towns[id];
   if (a.homes.length) {
-    const h = a.homes[share(who, a.homes.length)];
+    const h = a.homes[share(household(g, i), a.homes.length)];
     return { x: h.x, y: h.y, indoors: true };
   }
   const x = t.x + (who % 7) - 3,
@@ -128,6 +129,8 @@ export function feelings(g: Game, i: number): Feeling[] {
   add(p.hunger[i] <= 10 && t.stock[0] > t.pop * 2, 8, "еды вдоволь", "plenty of food");
   add(p.sick[i], -18, "болезнь", "illness");
   add(p.hp[i] < 50, -12, "раны", "wounds");
+  add(p.mate[i] >= 0, 4, "вместе с любимым человеком", "life with a partner");
+  add(grieving(g, i), -12, "траур", "mourning");
   add(p.mark[i] === blessing && p.markUntil[i] > g.tick, 22, "благословение", "a blessing");
   add(p.mark[i] === curse && p.markUntil[i] > g.tick, -28, "проклятие", "a curse");
   return out;
@@ -153,7 +156,7 @@ export function mourn(g: Game, i: number) {
   const { p } = g;
   p.near(p.x[i], p.y[i], 26, (j) => {
     if (j === i) return;
-    if (p.parent[j] === p.serial[i] || p.serial[j] === p.parent[i]) stir(g, j, -30);
+    if (p.parent[j] === p.serial[i] || p.second[j] === p.serial[i] || p.serial[j] === p.parent[i] || p.serial[j] === p.second[i]) stir(g, j, -30);
     else if (p.clan[i] && p.clan[j] === p.clan[i]) stir(g, j, -5);
   });
 }

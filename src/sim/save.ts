@@ -6,7 +6,9 @@ import { validMonsters } from "./monsters";
 import { validHeroes } from "./heroes";
 import { validBreeds, validLineage } from "./lineage";
 import { validWonders } from "./wonders";
+import { validWorks } from "./works";
 import { validWalls } from "./walls";
+import { grief, validCouples } from "./couples";
 import { validFaith } from "./faith";
 import { validCulture, speak } from "./culture";
 import { lastBuilding } from "./registry/culture";
@@ -85,7 +87,8 @@ export function restore(json: string) {
     d.people.safeUntil = new Array(count).fill(0);
   if (d.people.skill === undefined) d.people.skill = new Array(count).fill(0);
   if (d.people.mood === undefined) d.people.mood = new Array(count).fill(60);
-  for (const k of ["race", "gene", "clan", "mark", "markUntil"])
+  for (const k of ["mate", "second"]) if (d.people[k] === undefined) d.people[k] = new Array(count).fill(-1);
+  for (const k of ["race", "gene", "clan", "mark", "markUntil", "vow"])
     if (d.people[k] === undefined) d.people[k] = new Array(count).fill(0);
   if (
     !Number.isSafeInteger(d.nextSerial) ||
@@ -172,6 +175,12 @@ export function restore(json: string) {
       a.markUntil[i] > d.data.tick + 960 ||
       a.mood[i] < 0 ||
       a.mood[i] > 100 ||
+      a.mate[i] < -1 ||
+      a.mate[i] >= d.nextSerial ||
+      a.second[i] < -1 ||
+      a.second[i] >= d.nextSerial ||
+      a.vow[i] < 0 ||
+      a.vow[i] > d.data.tick + grief ||
       a.skill[i] < 0 ||
       a.skill[i] > 100
     )
@@ -281,7 +290,7 @@ export function restore(json: string) {
   }
   if (!validWonders(g)) invalid();
   if (d.data.ruins !== undefined) g.ruins = d.data.ruins;
-  if (!validWalls(g)) invalid();
+  if (!validWalls(g) || !validWorks(g)) invalid();
   w.age = g.age?.kind ?? 0;
   if (!validFaith(g) || !validBreeds(g) || !validCulture(g)) invalid();
   // Worlds from before the languages find their voice on loading.
@@ -505,6 +514,7 @@ export function restore(json: string) {
   p.names = d.names;
   p.stars = d.stars;
   for (const k of fields) p[k].set(d.people[k]);
+  if (!validCouples(g)) invalid();
   const populations = new Uint32Array(g.towns.length);
   for (let i = 0; i < p.count; i++) {
     if (!g.towns[p.town[i]] || !w.inside(p.x[i], p.y[i])) throw Error("Житель");

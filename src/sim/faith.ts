@@ -4,7 +4,8 @@ import { accord } from "./culture";
 import { hash } from "./math/rng";
 import { creeds, omens, temple, wishes } from "./registry/faith";
 import { reservedStone } from "./projects";
-import { accessRoad, buildSite } from "./world/settlements";
+import { lay, owed, planned } from "./works";
+import { buildSite } from "./world/settlements";
 
 export type Prayer = { wish: number; until: number };
 export const patience = 600;
@@ -87,21 +88,16 @@ export function worship(g: Game, t: Town, i: number, level: number) {
     }
   } else if (
     g.laws.projects &&
+    !planned(t, temple) &&
     faith >= 45 &&
     level >= 1 &&
     t.pop >= 14 &&
     t.houses.length >= 6 &&
-    s[1] >= 9 &&
-    s[2] >= 6 + reservedStone(g, t)
+    s[1] >= 9 + owed(t, 1) &&
+    s[2] >= 6 + owed(t, 2) + reservedStone(g, t)
   ) {
     const site = buildSite(g, t, temple);
-    if (site) {
-      t.houses.push({ ...site, kind: temple, level: 1, hp: 100 });
-      accessRoad(g, t, site, level);
-      s[1] -= 6;
-      s[2] -= 5;
-      g.log(site, 12, "Храм · " + t.name + " · " + creeds[creedOf(g, t.nation)][0]);
-    }
+    if (site) lay(t, site, temple, 6, 5, 10);
   }
   // Without signs from above faith settles: temples keep it, science cools it.
   if (g.towns.find((a) => a.pop && a.nation === t.nation) === t) {

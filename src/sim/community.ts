@@ -3,7 +3,8 @@ import type { Game, Town } from "./game";
 import { adultAge } from "./entities/people";
 import { hash } from "./math/rng";
 import { firehouse, school, services, serviceStart } from "./registry/services";
-import { accessRoad, buildSite } from "./world/settlements";
+import { lay, owed, planned, roomFor } from "./works";
+import { buildSite } from "./world/settlements";
 import { heightAt } from "./world/rivers";
 import { sites } from "./registry/projects";
 
@@ -44,16 +45,13 @@ export function publicWorks(g: Game, t: Town, age: number) {
     return;
   const i = services.findIndex(
     ([, , minAge, minPop], j) =>
-      age >= minAge && t.pop >= minPop && !has(t, serviceStart + j),
+      age >= minAge && t.pop >= minPop && !has(t, serviceStart + j) && !planned(t, serviceStart + j),
   );
-  if (i < 0) return;
+  if (i < 0 || !roomFor(t) || s[1] < 6 + owed(t, 1) || s[2] < 4 + owed(t, 2)) return;
   const kind = serviceStart + i,
     site = buildSite(g, t, kind);
   if (!site) return;
-  t.houses.push({ ...site, kind, level: 1, hp: 100 });
-  s[1] -= 4;
-  s[2] -= 3;
-  accessRoad(g, t, site, age);
+  lay(t, site, kind, 4, 3, 8);
 }
 export function fightFires(g: Game) {
   if (!g.w.fires.size) return;
@@ -100,7 +98,8 @@ export function parents(g: Game, due: number[]) {
     )
       continue;
     const j = p.town[i],
-      priority = hash(p.serial[i], g.tick, g.w.c.seed);
+      // Couples come first, yet a town without any still raises children.
+      priority = (hash(p.serial[i], g.tick, g.w.c.seed) >>> 1) + (p.mate[i] < 0 ? 0x7fffffff : 0);
     if (priority >= best[j]) continue;
     best[j] = priority;
     result[j] = i;

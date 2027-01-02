@@ -605,6 +605,13 @@ function vanes(phase: number) {
     p.box(16, 16, 2, 2, "#fdda82");
   });
 }
+// How large a picture stands on the map, compared to an ordinary house.
+export const sizeOf = (kind: number, age: number) =>
+  kind === 5
+    ? age >= 8 ? 1.08 : 1.32
+    : kind === 1
+      ? age >= 8 ? 1 : 0.9
+      : kind === 2 ? 1.09 : kind === 4 ? 0.76 : kind >= 11 ? 1.04 : 1;
 export function building(
   ctx: Context,
   t: Town,
@@ -620,21 +627,7 @@ export function building(
 ) {
   const variant = hash(b.x, b.y, 5) % 3,
     kind = b.kind;
-  const s = Math.min(4, z / 8),
-    f =
-      kind === 5
-        ? 1.32
-        : kind === 2
-          ? 1.09
-          : kind === 4
-            ? 0.76
-            : kind === 1
-              ? 0.9
-              : kind >= 11
-                ? 1.04
-                : 1;
-  const scale =
-    s * (age >= 8 && kind === 5 ? 1.08 : age >= 8 && kind === 1 ? 1 : f);
+  const scale = Math.min(4, z / 8) * sizeOf(kind, age);
   const base = y + 4 * scale;
   const rect = (
     dx: number,

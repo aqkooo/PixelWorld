@@ -9,7 +9,8 @@ import {
   storageCapacity,
 } from "./registry/eras";
 import { clamp } from "./world/world";
-import { buildSite, accessRoad } from "./world/settlements";
+import { lay, owed, planned, roomFor } from "./works";
+import { buildSite } from "./world/settlements";
 import { has } from "./community";
 import { clinic, school, park } from "./registry/services";
 import { adultAge } from "./entities/people";
@@ -44,21 +45,15 @@ export function develop(g: Game, t: Town) {
       .map((b) => b.kind - 11),
   );
   const works = (i: number) => age >= 8 + i && plants.has(i);
-  const reserve = reservedStone(g, t);
-  if (age >= 8 && s[1] >= 3 && s[2] >= 2 + reserve) {
+  const reserve = reservedStone(g, t) + owed(t, 2);
+  if (age >= 8 && roomFor(t) && s[1] >= 3 + owed(t, 1) && s[2] >= 2 + reserve) {
     const missing = facilities.findIndex(
-      (_, i) => age >= 8 + i && !plants.has(i),
+      (_, i) => age >= 8 + i && !plants.has(i) && !planned(t, 11 + i),
     );
     if (missing >= 0) {
       const kind = 11 + missing,
         site = buildSite(g, t, kind);
-      if (site) {
-        t.houses.push({ ...site, kind, hp: 100, level: 1 });
-        accessRoad(g, t, site, age);
-        s[1] -= 3;
-        s[2] -= 2;
-        plants.add(missing);
-      }
+      if (site) lay(t, site, kind, 3, 2, 8);
     }
   }
   const labor = Math.min(6, Math.ceil(t.pop / 10));

@@ -25,6 +25,9 @@ export const fields = [
   "mark",
   "markUntil",
   "mood",
+  "mate",
+  "second",
+  "vow",
 ] as const;
 const cell = (x: number, y: number) => (y >> 4) * 1024 + (x >> 4);
 export class People {
@@ -54,10 +57,19 @@ export class People {
   mark = this.hp.slice(); // a blessing or a curse
   markUntil = new Uint32Array(capacity);
   mood = this.hp.slice(); // 0 to 100
+  mate = new Int32Array(capacity).fill(-1); // serial of the partner
+  second = new Int32Array(capacity).fill(-1); // serial of the other parent
+  vow = new Uint32Array(capacity); // day of the wedding, or end of the mourning
   count = 0;
   grid = new Map<number, Set<number>>();
   names: Record<number, string> = {};
   stars: number[] = [];
+  // Slots and serials agree until the first 65,536 births.
+  slot(serial: number) {
+    if (serial < this.count && this.serial[serial] === serial) return serial;
+    const i = this.serial.subarray(0, this.count).indexOf(serial);
+    return i;
+  }
   private free(start: number) {
     let i = this.hp.indexOf(0, start);
     while (i >= 0 && this.stars.includes(i)) i = this.hp.indexOf(0, i + 1);
@@ -104,7 +116,8 @@ export class People {
     const id = this.nextSerial++;
     this.serial[i] = id;
     this.safeUntil[i] = 0;
-    this.parent[i] = -1;
+    this.parent[i] = this.mate[i] = this.second[i] = -1;
+    this.vow[i] = 0;
     this.hunger[i] =
       this.sick[i] =
       this.cargo[i] =
