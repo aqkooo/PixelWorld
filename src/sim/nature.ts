@@ -3,8 +3,14 @@ import { climate } from "./climate";
 import { index } from "./world/world";
 import { materials, water } from "./registry/materials";
 import { roam } from "./wildlife";
+import { groves } from "./groves";
 export type Point = { x: number; y: number };
-export type Beast = Point & { kind: string; food: number };
+export type Beast = Point & {
+  kind: string;
+  food: number;
+  rest?: number; // a bird sits here until this tick
+  to?: Point; // where a flying bird is going to land
+};
 export function nature(g: Game) {
   const { w, r, tick, fx: effect, laws } = g;
   if (g.fronts.length) g.fronts = g.fronts.filter((f) => f.end > tick);
@@ -34,6 +40,7 @@ export function nature(g: Game) {
       w.write(u, v, 11, undefined, undefined, false);
   }
   roam(g);
+  groves(g);
   if (!laws.regrowth) return;
   budget = Math.min(12, w.active.size);
   for (const id of w.active) {

@@ -3,6 +3,8 @@ import type { Game } from "./game";
 import { materials, water } from "./registry/materials";
 import { seasonAt } from "./climate";
 import { hash } from "./math/rng";
+import { flock } from "./birds";
+import { lush } from "./groves";
 import { index, key, samplePixel } from "./world/world";
 
 export function habitat(g: Game, kind: string, x: number, y: number) {
@@ -46,11 +48,13 @@ export function roam(g: Game) {
   }
   const season = seasonAt(tick, false, g.laws.seasons);
   const births: Beast[] = [];
+  if (animals.some((a) => a.kind === "Птица")) flock(g, animals.filter(hunter));
   for (const a of animals) {
     if (a.food <= 0) continue;
     if (a.kind === "Медведь" && g.laws.seasons && tick % 160 >= 120) continue;
     let dx = Math.floor(r.next() * 3) - 1,
       dy = Math.floor(r.next() * 3) - 1;
+    if (a.kind === "Птица") continue;
     const m = w.read(a.x, a.y),
       predator = hunter(a),
       prey = grazer(a);
@@ -69,14 +73,7 @@ export function roam(g: Game) {
         dy = season === 3 || (hungry && way & 8) ? 1 : season === 0 ? -1 : ((way >>> 5) % 3) - 1;
       }
     }
-    if (a.kind === "Птица") {
-      // Birds rest in the trees between long straight flights.
-      const way = hash(tick >> 5, Math.abs(a.food), births.length + (a.x >> 7));
-      if (m === 5 && way % 3 === 0) continue;
-      dx = ((way >>> 3) % 3) - 1;
-      dy = ((way >>> 6) % 3) - 1;
-    }
-    if ((m === 9 || m === 11) && !["Птица", "Пчёлы"].includes(a.kind)) {
+    if ((m === 9 || m === 11) && a.kind !== "Пчёлы") {
       a.food -= 75;
       if (a.food <= 0) continue;
     }
@@ -156,6 +153,7 @@ export function fieldBonus(g: Game, x: number, y: number) {
     wet = a?.humidity[index(x, y)] ?? samplePixel(g.w.c, x, y).h;
   let value = 0;
   if (wet > 150) value++;
+  value += lush(g, x, y);
   if (g.laws.foodChain)
     for (const b of g.animals) {
       if (Math.abs(b.x - x) > 7 || Math.abs(b.y - y) > 7) continue;

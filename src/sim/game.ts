@@ -63,6 +63,7 @@ import { construct, reservedStone } from "./projects";
 import { sites, type Project } from "./registry/projects";
 import { nature, Point, Beast } from "./nature";
 import { shore } from "./shores";
+import { mired, stuckCart } from "./groves";
 import { relations } from "./registry/tools";
 import { advance } from "./industry";
 import { economy, era } from "./registry/eras";
@@ -819,7 +820,7 @@ export class Game {
         if (dx && this.walk(u, y) && !masonry(this, t, u, y)) v = y;
         else if (dy && this.walk(x, v) && !masonry(this, t, x, v)) u = x;
       }
-      if (this.walk(u, v)) {
+      if (this.walk(u, v) && !mired(this, i, m)) {
         p.move(i, u, v);
         if (bits & gene.swift && !via && p.age[i] >= adultAge && this.walk(u + dx, v + dy) &&
           (u !== p.targetX[i] || v !== p.targetY[i])) {
@@ -1185,6 +1186,7 @@ export class Game {
         refund(this, a);
         return false;
       }
+      if (stuckCart(this, a)) return true;
       if (a.route.length) {
         for (let step = 0; step < boost && a.route.length; step++) {
           const q = a.route.pop()!;

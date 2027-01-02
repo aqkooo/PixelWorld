@@ -7,6 +7,7 @@ import { validHeroes } from "./heroes";
 import { validBreeds, validLineage } from "./lineage";
 import { validWonders } from "./wonders";
 import { validWalls } from "./walls";
+import { validBeast } from "./birds";
 import { validFaith } from "./faith";
 import { validCulture, speak } from "./culture";
 import { lastBuilding } from "./registry/culture";
@@ -579,7 +580,7 @@ export function restore(json: string) {
     if (!w.inside(a.x, a.y)) invalid();
   if (
     g.animals.some(
-      (a) => !fauna.includes(a.kind) || !Number.isFinite(a.food),
+      (a) => !fauna.includes(a.kind) || !Number.isFinite(a.food) || !validBeast(g, a),
     ) ||
     g.history.some(
       (a) =>
