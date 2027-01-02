@@ -256,6 +256,9 @@ export function restore(json: string) {
   }
   if (d.data.undead !== undefined || d.data.dragons !== undefined) {
     const { undead = [], dragons = [] } = d.data;
+    // Up to 0.5 a dragon could circle past the eastern edge of the map.
+    for (const a of Array.isArray(dragons) ? dragons : [])
+      if (a?.x >= w.c.width && a.x < w.c.width + 8) a.x = w.c.width - 1;
     if (!validMonsters(g, undead, dragons)) invalid();
     g.undead = undead;
     g.dragons = dragons;
@@ -449,7 +452,7 @@ export function restore(json: string) {
            shot.damage<3 || shot.damage>52) invalid();
       }
       if(!t||![t.x,t.y,t.kind,t.hp,t.born,t.frozen].every(Number.isSafeInteger)||!w.inside(t.x,t.y)||
-        t.kind<0||t.kind>2||t.hp<=0||t.hp>300||t.born<0||t.born>g.tick||t.frozen<0||t.frozen>g.tick+100 ||
+        t.kind<0||t.kind>2||t.hp>300||t.born<0||t.born>g.tick||t.frozen<0||t.frozen>g.tick+100 ||
         t.hide!==undefined&&!(typeof t.hide==="number"&&t.hide>=1&&t.hide<=4)) invalid()
     }
     g.titans=a

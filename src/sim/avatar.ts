@@ -309,7 +309,7 @@ export function embody(g: Game) {
         if (d > 3) return;
         const enemy = foe(g, p.x[j], p.y[j]);
         if (enemy?.beast) enemy.beast.food -= 40;
-        if (enemy?.army && g.r.next() < 0.3) enemy.army.power--;
+        if (enemy?.army && g.r.next() < 0.3 && --enemy.army.power <= 0) g.trips = g.trips.filter((t) => t !== enemy.army);
         if (enemy?.titan) enemy.titan.hp -= 2;
         if (enemy?.dead) enemy.dead.hp -= 12;
         if (enemy?.dragon) enemy.dragon.hp -= 3;

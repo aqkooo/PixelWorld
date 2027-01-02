@@ -177,7 +177,7 @@ function soar(g: Game) {
       const t = g.towns[d.goal];
       if (d.mood === 1) {
         if (!t?.pop) d.mood = 3;
-        else if (fly(d, { x: t.x + 7, y: t.y })) {
+        else if (fly(d, { x: Math.min(w.c.width - 1, t.x + 7), y: t.y })) {
           d.mood = 2;
           d.until = tick + 90;
         }
@@ -282,13 +282,15 @@ export function monsters(g: Game) {
   if (g.dragons.length) soar(g);
   if (g.laws.monsters && g.tick % 1600 === 0) awaken(g);
 }
+// A hero or the player can strike after the monsters have had their turn. The
+// body then lies there until the next tick, and a world saved meanwhile is fine.
 export function validMonsters(g: Game, undead: Undead[], dragons: Dragon[]) {
   const here = (q: Point) => !!q && g.w.inside(q.x, q.y);
   return (
     Array.isArray(undead) &&
     undead.length <= maxUndead &&
     undead.every(
-      (z) => here(z) && Number.isInteger(z.hp) && z.hp > 0 && z.hp <= undeadLife && [0, 1, 2, 3].includes(z.race),
+      (z) => here(z) && Number.isInteger(z.hp) && z.hp <= undeadLife && [0, 1, 2, 3].includes(z.race),
     ) &&
     Array.isArray(dragons) &&
     dragons.length <= maxDragons &&
@@ -297,7 +299,6 @@ export function validMonsters(g: Game, undead: Undead[], dragons: Dragon[]) {
         here(d) &&
         here(d.nest) &&
         [d.hp, d.born, d.mood, d.goal, d.until, d.hoard].every(Number.isSafeInteger) &&
-        d.hp > 0 &&
         d.hp <= dragonLife &&
         d.born <= g.tick &&
         d.mood >= 0 &&
