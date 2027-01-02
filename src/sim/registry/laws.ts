@@ -153,6 +153,27 @@ export const rules = [
     "Молнии, метеориты, вихри и паводки приходят сами",
     "Lightning, meteors, twisters and floods come by themselves",
   ],
+  [
+    "disputes",
+    "Споры за землю",
+    "Border disputes",
+    "Соседние державы спорят о пограничных землях и договариваются или ссорятся",
+    "Neighbouring realms argue over borderlands and come to terms or fall out",
+  ],
+  [
+    "revolts",
+    "Восстания",
+    "Revolts",
+    "Недовольный город может отделиться от державы",
+    "An unhappy town can break away from its realm",
+  ],
+  [
+    "awakening",
+    "Пробуждение разума",
+    "Awakening",
+    "Изредка стадо зверей обретает разум и учится жить сообща",
+    "Now and then a herd of animals gains reason and learns to live together",
+  ],
 ] as const;
 export type Rule = (typeof rules)[number][0];
 export type Laws = Record<Rule, boolean>;
