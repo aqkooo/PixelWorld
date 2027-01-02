@@ -8,6 +8,7 @@ import type { Game } from "../sim/game";
 import type { Camera } from "./camera";
 import { oak, pine, palm, rock, undergrowth, acacia, crystal, toadstool } from "./flora";
 import { type Context, Pen, stamp } from "./pixel";
+import { beach, beachCell, flotsam, tideline, sea, seaside, shallows, swash } from "./coast";
 
 const SIDE = 32,
   D = 8,
@@ -20,6 +21,7 @@ type Patch = {
   rev: number;
   season: number;
   sparkles: number[];
+  waves: number[]; // x, y and the sides where the sea meets a beach
 };
 const cache = new Map<number, Patch>();
 let current: ChunkStore | undefined;
@@ -63,7 +65,8 @@ function paintPatch(
   const sheet = old?.sheet ?? new OffscreenCanvas(DIM, DIM);
   const ctx = sheet.getContext("2d")!,
     p = new Pen(ctx);
-  const sparkles: number[] = [];
+  const sparkles: number[] = [],
+    waves: number[] = [];
   ctx.clearRect(0, 0, DIM, DIM);
   ctx.imageSmoothingEnabled = false;
   const x1 = Math.max(0, left - 3),
@@ -80,10 +83,17 @@ function paintPatch(
         j = v + ((r >>> 9) % 6);
       if (m !== 24 && m !== 27) texture(ctx,m,r,u,v);
       if (water(m)) {
-        const l = x > 0 && !wet(w.read(x - 1, y)),
-          right = x + 1 < w.c.width && !wet(w.read(x + 1, y)),
-          up = y > 0 && !wet(w.read(x, y - 1)),
-          down = y + 1 < w.c.height && !wet(w.read(x, y + 1));
+        const edge = sea(m) ? shallows(p, w, x, y, u, v) : 0;
+        if (edge) waves.push(u, v, edge);
+        const hard = (i: number, j: number) => {
+          if (!w.inside(i, j)) return false;
+          const side = w.read(i, j);
+          return !wet(side) && !(edge && beach(side));
+        };
+        const l = hard(x - 1, y),
+          right = hard(x + 1, y),
+          up = hard(x, y - 1),
+          down = hard(x, y + 1);
         if (up) {
           p.box(u, v, D, 2, m === 21 ? "#366e51" : "#af815b");
           bank(p, u, v + 2, D, 1, false);
@@ -92,6 +102,7 @@ function paintPatch(
         if (down) bank(p, u, v + D - 1, D, 1, true);
         if (l) bank(p, u, v, 1, D, true);
         if (right) bank(p, u + D - 1, v, 1, D, true);
+        if (edge) continue;
         if ((r & 7) === 0 || up || down || l || right) sparkles.push(u, v, r);
         if (r % 5 === 0)
           p.box(
@@ -171,7 +182,9 @@ function paintPatch(
         continue;
       }
       if (m === 3 || m === 26) {
-        if (water(w.read(x, y - 1))) p.box(u, v, 8, 2, "#dba65b");
+        const shore = seaside(w, x, y);
+        if (shore) beachCell(p, x, y, u, v, m, shore, r);
+        else if (water(w.read(x, y - 1))) p.box(u, v, 8, 2, "#dba65b");
         p.box(i, j, (r % 3) + 1, 1, "#ba763752");
         p.box(i, j - 1, (r % 3) + 1, 1, "#fff1bb97");
         if (r % 12 === 2) p.box(i + 1, j + 1, 2, 1, "#fff4d2");
@@ -213,6 +226,11 @@ function paintPatch(
       ) {
         const north = w.read(x, y - 1),
           south = w.read(x, y + 1);
+        const shore = seaside(w, x, y);
+        if (shore) {
+          beachCell(p, x, y, u, v, m, shore, r);
+          continue;
+        }
         if (south === 3 || water(south)) {
           p.box(u, v + 6, D, 2, "#966737");
           p.box(u, v + 5, D, 1, "#456b38");
@@ -304,8 +322,10 @@ function paintPatch(
           stampTree(ctx, p, oak(variant, season === 2 ? 7 : 0), u, v, 0.64);
       } else if (m === 3 && r % 79 === 0)
         stamp(ctx, rock(variant, false, false), u, v, 0.58);
+      // The tide line comes last, over sand and thin turf alike.
+      if (r % 9 === 2 && beach(m) && tideline(w, x, y)) stamp(ctx, flotsam((r >>> 14) % 6), u, v, 0.8);
     }
-  return { sheet, rev, season, sparkles };
+  return { sheet, rev, season, sparkles, waves };
 }
 const reach = [
   [0, 0],
@@ -383,6 +403,10 @@ export function landscape(ctx: Context, g: Game, c: Camera, animated: boolean) {
         Math.round(q.y + SIDE * z) - v,
       );
       if (!animated || z < 4) continue;
+      if (z >= 5 && tile.waves.length) {
+        swash(ctx, c, tile.waves, tick, x, y);
+        ctx.fillStyle = "#e0fff8bd";
+      }
       for (let i = 0; i < tile.sparkles.length; i += 3) {
         const a = tile.sparkles[i],
           b = tile.sparkles[i + 1],

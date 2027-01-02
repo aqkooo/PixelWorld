@@ -62,6 +62,7 @@ import {
 import { construct, reservedStone } from "./projects";
 import { sites, type Project } from "./registry/projects";
 import { nature, Point, Beast } from "./nature";
+import { shore } from "./shores";
 import { relations } from "./registry/tools";
 import { advance } from "./industry";
 import { economy, era } from "./registry/eras";
@@ -536,6 +537,7 @@ export class Game {
         else if (tool === "Молния" && (!d || materials[m].burn))
           w.write(u, v, 9);
       }
+    shore(this, tool, x, y, r, square);
   }
   death(i: number) {
     const p = this.p,

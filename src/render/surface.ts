@@ -3,6 +3,7 @@ import { clamp, type Chunk } from "../sim/world/world";
 import { materials, water } from "../sim/registry/materials";
 import { biomes } from "../sim/registry/biomes";
 import { hash } from "../sim/math/rng";
+import { sea } from "./coast";
 
 const palette = materials.map((m) => parseInt(m.color.slice(1), 16)),
   colors = biomes.map((b) => parseInt(b.color.slice(1), 16));
@@ -15,7 +16,7 @@ export function mix(a: number, b: number, f: number) {
     (((a & 255) * s + (b & 255) * t) | 0)
   );
 }
-function sea(e: number) {
+function depth(e: number) {
   if (e < 48) return mix(0x162f64, 0x18568a, (e - 5) / 43);
   if (e < 77) return mix(0x18568a, 0x1f8cb3, (e - 48) / 29);
   return mix(0x1f8cb3, 0x6dd9c4, (e - 77) / 22);
@@ -39,7 +40,7 @@ function surface(
     case 1:
     case 2:
     case 18:
-      return sea(e);
+      return depth(e);
     case 28:
       return mix(0x30739c, 0x5fbbcb, (n + 12) / 24);
     case 21:
@@ -153,7 +154,7 @@ export function pixels(a: Chunk, layer: number, area = fullTile) {
             : 0x344344;
       else if (layer === 9) {
         rgb = water(m)
-          ? sea(e)
+          ? depth(e)
           : e < 144
             ? mix(0x519764, 0xe3c87d, (e - 99) / 45)
             : mix(0xb5754b, 0xfcfaec, (e - 144) / 84);
@@ -175,13 +176,17 @@ export function pixels(a: Chunk, layer: number, area = fullTile) {
             rgb = mix(
               rgb,
               m === 21 ? 0x88e3cf : 0xb4f3d9,
-              m === 21 ? 0.45 : 0.69,
+              m === 21 ? 0.45 : 0.52,
             );
           light = Math.round(
             speck * 0.46 + Math.sin(wy * 1.45 + wx * 0.22) * 2,
           );
         } else if (grass(m)) {
           light = n * 0.88 + clamp(relief, -10, 10);
+          if (sea(mats[l]) || sea(mats[rgt]) || sea(mats[u]) || sea(mats[d])) {
+            rgb = mix(rgb, 0xf0cf8e, 0.72);
+            light = 19 + n * 0.5;
+          }
           if (m !== 5 && (mats[u] === 5 || mats[l] === 5)) light -= 14;
           if (water(mats[d])) light -= 19;
         } else if (m === 6 || m === 7 || m === 12 || m === 13 || m === 30) {
