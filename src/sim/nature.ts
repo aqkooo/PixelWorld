@@ -2,6 +2,7 @@ import type { Game } from "./game";
 import { climate } from "./climate";
 import { index } from "./world/world";
 import { materials, water } from "./registry/materials";
+import { heightAt } from "./world/rivers";
 import { roam } from "./wildlife";
 export type Point = { x: number; y: number };
 export type Beast = Point & { kind: string; food: number };
@@ -30,7 +31,8 @@ export function nature(g: Game) {
     } else if (water(b) || r.next() < 0.05) {
       w.write(x, y, 19, undefined, undefined, false);
       effect(x, y, 1);
-    } else if (materials[b].walk && b !== 19 && r.next() < 0.12)
+    } else if (materials[b].walk && b !== 19 && r.next() < 0.12 && heightAt(w, u, v) <= heightAt(w, x, y))
+      // Lava looks for lower ground.
       w.write(u, v, 11, undefined, undefined, false);
   }
   roam(g);

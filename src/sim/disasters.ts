@@ -148,7 +148,7 @@ function impact(g: Game, h: Hazard, inner: number, outer: number) {
       const d = Math.hypot(u - x, v - y) / r,
         roll = hash(u, v, h.hit) % 100;
       if (gravity) {
-        w.write(u, v, d < 0.72 ? 0 : 19);
+        w.write(u, v, d < 0.72 ? 0 : 19, undefined, undefined, false);
         continue;
       }
       if (water(w.read(u, v))) {
@@ -161,9 +161,11 @@ function impact(g: Game, h: Hazard, inner: number, outer: number) {
           v,
           id === 2 ? 1 : id >= 4 ? 19 : 10,
           Math.round(55 + d * 80),
+          undefined,
+          false,
         );
-      else if (d < 0.72 || roll < 55) w.write(u, v, roll < 12 ? 9 : 10);
-      else if (roll < 70) w.write(u, v, 8);
+      else if (d < 0.72 || roll < 55) w.write(u, v, roll < 12 ? 9 : 10, undefined, undefined, false);
+      else if (roll < 70) w.write(u, v, 8, undefined, undefined, false);
     }
   }
   for (const t of g.towns)

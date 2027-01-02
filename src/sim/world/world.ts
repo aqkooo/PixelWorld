@@ -208,6 +208,8 @@ export class Chunk {
     public stride = 1,
   ) {}
 }
+// What grows or lies on dry land without changing its height.
+const cover = new Set([5, 9, 10, 14, 15, 16, 17, 20, 25]);
 export const index = (x: number, y: number) => (y & 255) * 256 + (x & 255);
 export const key = (x: number, y: number) => (y >> 8) * 40 + (x >> 8);
 export class ChunkStore {
@@ -338,6 +340,14 @@ export class ChunkStore {
     }
     return this.memo[slot];
   }
+  private below(x: number, y: number) {
+    for (let r = 1; r < 4; r++)
+      for (const [u, v] of [[x + r, y], [x - r, y], [x, y + r], [x, y - r]]) {
+        const m = this.read(u, v);
+        if (this.inside(u, v) && water(m) && m !== 28) return m === 18 ? 1 : m;
+      }
+    return 21;
+  }
   write(
     x: number,
     y: number,
@@ -350,8 +360,17 @@ export class ChunkStore {
     const a =
         this.chunks.get(key(x, y)) ?? this.getOrCreateChunk(x >> 8, y >> 8),
       n = index(x, y),
-      p = y * 10000 + x;
-    const z = clamp(e ?? materials[m].height) | 0,
+      p = y * 10000 + x,
+      old = a.material[n];
+    // A bridge that burns or is blown up falls into the water it spanned.
+    if (old === 24 && (m === 9 || m === 10 || (!player && (m === 8 || m === 11 || m === 19)))) {
+      m = this.below(x, y);
+      e = undefined;
+    }
+    // Plants, paths and fire lie on the ground and do not move it. Only the
+    // player's own landscaping gives a cell the usual height of its material.
+    const lies = e === undefined && !water(old) && !water(m) && (!player || cover.has(m));
+    const z = clamp(e ?? (lies ? a.elevation[n] : materials[m].height)) | 0,
       w = clamp(h ?? a.humidity[n]) | 0;
     if (a.material[n] !== m) a.repaint(n);
     const b = biome(m, a.temperature[n], w);
